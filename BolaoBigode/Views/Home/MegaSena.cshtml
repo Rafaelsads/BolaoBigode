@@ -1,0 +1,41 @@
+﻿@model BolaoBigode.Models.BolaoBigodeBusinnesObject
+@{
+    var time = Model.IntervaloScriptExecucao;
+}
+
+<div class="text-center">
+    <h1 class="display-4">Bolão no Bigode</h1>
+    <p><a href="https://docs.microsoft.com/aspnet/core">Não deixe sua sorte escapar.</a>.</p>
+    <p><a href="/Home/DuplaSena">Dupla Sena</a>.</p>
+    <p><a href="/Home/MegaSena">Mega Sena</a>.</p>
+
+    <p>Total de Jogos: @Model.JogosDaSorte.Count()</p>
+    <div class="row">
+        @foreach (var n in Model.JogosDaSorte)
+        {
+            <div class="col-sm-2">@n</div>
+        }
+
+    </div>
+</div>
+
+<script>
+    
+    function gravarJogo(myStr) {
+        var strArray = myStr.split(",");
+        for (var i = 0; i < strArray.length; i++) {
+            let num = strArray[i];
+            if (num > 9)
+                $('#n' + num).click();
+            else
+                $('#n0' + num).click();
+        }
+        $("#colocarnocarrinho").click();
+    }
+    let arrayNumeros =  "@Model.JogosDaSorteStringPipe".split("|");
+    function verificaPares(elemento){        
+        gravarJogo(elemento);
+    }
+    arrayNumeros.forEach(verificaPares);
+
+</script>
