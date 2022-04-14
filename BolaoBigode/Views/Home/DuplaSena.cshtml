@@ -9,7 +9,11 @@
     <p><a href="/Home/DuplaSena">Dupla Sena</a>.</p>
     <p><a href="/Home/MegaSena">Mega Sena</a>.</p>
     <div>
-        <input type="text" name="numerosExcluir" value="09,50,20,48" />
+        <input type="text" name="numerosExcluir" value="" />
+        <input type="text" name="jogosDe" value="@Model.ConsiderarDe" />
+        <input type="text" name="jogosAte" value="@Model.ConsiderarAte" />
+        <input type="text" name="totalJogosEnviar" value="@Model.TotalJogosEnviar" />
+        <input type="submit" value="Pesquisar" />
         </input>
         <p>Total de Jogos: @Model.JogosDaSorte.Count()</p>
         <div class="row">
@@ -20,10 +24,9 @@
 
         </div>
     </div>
-    <input type="submit" value="Pesquisar" />
 </form>
 
-<script>
+<div>
 
     function gravarJogo(myStr) {
         var strArray = myStr.split(",");
@@ -36,10 +39,10 @@
         }
         $("#colocarnocarrinho").click();
     }
-    let arrayNumeros =  "@Model.JogosDaSorteStringPipe".split("|");
+    let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
     function verificaPares(elemento){
         gravarJogo(elemento);
     }
     arrayNumeros.forEach(verificaPares);
 
-</script>
+</div>

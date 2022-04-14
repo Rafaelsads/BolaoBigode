@@ -38,10 +38,10 @@ namespace BolaoBigode.Controllers
             return View(obj);
         }
 
-        public IActionResult DuplaSena(string numerosExcluir=null)
+        public IActionResult DuplaSena(string numerosExcluir, int jogosDe, int jogosAte, int totalJogosEnviar)
         {
             var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject();
-            obj.CarregarDuplaSena(numerosExcluir, 1, 300);
+            obj.CarregarDuplaSena(numerosExcluir, jogosDe, jogosAte, totalJogosEnviar);
             return View(obj);
         }
 

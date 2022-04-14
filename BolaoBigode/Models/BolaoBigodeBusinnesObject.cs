@@ -11,9 +11,9 @@ namespace BolaoBigode.Models
 
         public int IntervaloScriptExecucao { get; set; }
 
-        private List<int> _numerosIgnorarJogo;
-        private int _considerarDe;
-        private int _considerarAte;
+        public List<int> NumerosIgnorarJogo;
+        public int ConsiderarDe;
+        public int ConsiderarAte;
         private int _quantidadeDezenasJogoMaxComPremio;
         private int _quantidadeDezenasRepetidasSemPremio;
         private int _dezenaMaximaPossivel;
@@ -34,9 +34,9 @@ namespace BolaoBigode.Models
 
         public void CarregarMega(string numerosUltimoSorteio, int considerarDe, int considerarAte)
         {
-            _numerosIgnorarJogo = string.IsNullOrEmpty(numerosUltimoSorteio) ? new List<int>() : numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
-            _considerarAte = considerarAte;
-            _considerarDe = considerarDe;
+            NumerosIgnorarJogo = string.IsNullOrEmpty(numerosUltimoSorteio) ? new List<int>() : numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
+            ConsiderarAte = considerarAte;
+            ConsiderarDe = considerarDe;
             _quantidadeDezenasJogoMaxComPremio = 6;
             _quantidadeDezenasRepetidasSemPremio = 4;
             IntervaloScriptExecucao = 300;
@@ -46,11 +46,12 @@ namespace BolaoBigode.Models
             NumerosBolaoMega();
         }
 
-        public void CarregarDuplaSena(string numerosUltimoSorteio, int considerarDe, int considerarAte)
+        public void CarregarDuplaSena(string numerosUltimoSorteio = "04,02", int considerarDe= 1, int considerarAte =100, int totalJogosEnviar = 100)
         {
-            _numerosIgnorarJogo = string.IsNullOrEmpty(numerosUltimoSorteio) ? new List<int>() : numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
-            _considerarAte = considerarAte;
-            _considerarDe = considerarDe;
+            NumerosIgnorarJogo = string.IsNullOrEmpty(numerosUltimoSorteio) ? new List<int>() : numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
+            this.TotalJogosEnviar = totalJogosEnviar;
+            ConsiderarAte = considerarAte;
+            ConsiderarDe = considerarDe;
             _quantidadeDezenasJogoMaxComPremio = 6;
             _quantidadeDezenasRepetidasSemPremio = 3;
             IntervaloScriptExecucao = 300;
@@ -62,9 +63,9 @@ namespace BolaoBigode.Models
 
         public void CarregarLotoFacil(string numerosUltimoSorteio, int considerarDe, int considerarAte)
         {
-            _numerosIgnorarJogo = numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
-            _considerarAte = considerarAte;
-            _considerarDe = considerarDe;
+            NumerosIgnorarJogo = numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
+            ConsiderarAte = considerarAte;
+            ConsiderarDe = considerarDe;
             _quantidadeDezenasJogoMaxComPremio = 15;
             _quantidadeDezenasRepetidasSemPremio = 4;
             _dezenaMaximaPossivel = 25;
@@ -101,7 +102,7 @@ namespace BolaoBigode.Models
             var list = new List<int>();
             var ultimoResultados = new List<string>();
 
-            for (var j = _considerarDe; j <= _considerarAte; j++)
+            for (var j = ConsiderarDe; j <= ConsiderarAte; j++)
                 ultimoResultados.Add(historicoSorteios[j]);
 
             #endregion
@@ -165,7 +166,7 @@ namespace BolaoBigode.Models
             var list = new List<int>();
             var ultimoResultados = new List<string>();
             var historicoSorteios = GetHistoricoDeSorteiosLoteFacil("UltimosJogosLotoFacil.txt");
-            for (var j = _considerarDe; j <= _considerarAte; j++)
+            for (var j = ConsiderarDe; j <= ConsiderarAte; j++)
                 ultimoResultados.Add(historicoSorteios[j]);
 
             #endregion
@@ -189,7 +190,7 @@ namespace BolaoBigode.Models
                     numerosJogoAlternado.Add(AchaNumeroPremiado(numeros[pos], numerosRand[pos]));
 
                 numerosJogoAlternado = numerosJogoAlternado
-                    .Where(w => !_numerosIgnorarJogo.Contains(w))
+                    .Where(w => !NumerosIgnorarJogo.Contains(w))
                     .Distinct().OrderBy(o => o).ToList();
 
                 while (numerosJogoAlternado.Count() < _quantidadeDezenasJogoMaxComPremio)
@@ -231,9 +232,12 @@ namespace BolaoBigode.Models
         {
             get
             {
-                return string.Join("|", JogosDaSorte);
+                return string.Join("|", JogosDaSorte.Take(TotalJogosEnviar));
             }
         }
+
+        public int TotalJogosEnviar { get; set; }
+
         public List<string> JogosSimilares;
 
         private void RetiraJogosComBaixaProbabilidadePorSemelhanca(List<string> jogos)
@@ -398,7 +402,7 @@ namespace BolaoBigode.Models
                 numero = (numero * -1) + (DateTime.Now.Second / 2);
             }
 
-            if (_numerosIgnorarJogo.Contains(numero))
+            if (NumerosIgnorarJogo.Contains(numero))
             {
                 if (numero < 7)
                 {
