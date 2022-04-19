@@ -44,6 +44,12 @@ namespace BolaoBigode.Controllers
             obj.CarregarDuplaSena(numerosExcluir, jogosDe, jogosAte, totalJogosEnviar);
             return View(obj);
         }
+        public IActionResult TimeMania(string numerosExcluir, int jogosDe, int jogosAte, int totalJogosEnviar)
+        {
+            var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject();
+            obj.CarregarTimeMania(numerosExcluir, jogosDe, jogosAte, totalJogosEnviar);
+            return View(obj);
+        }
 
         public IActionResult Privacy()
         {

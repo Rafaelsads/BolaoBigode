@@ -3,24 +3,32 @@
     var time = Model.IntervaloScriptExecucao;
 }
 
-<div class="text-center">
+<form class="text-center" action="/Home/MegaSena">
     <h1 class="display-4">Bolão no Bigode</h1>
     <p><a href="https://docs.microsoft.com/aspnet/core">Não deixe sua sorte escapar.</a>.</p>
-    <p><a href="/Home/DuplaSena">Dupla Sena</a>.</p>
+     <p><a href="/Home/DuplaSena">Dupla Sena</a>.</p>
     <p><a href="/Home/MegaSena">Mega Sena</a>.</p>
+    <p><a href="/Home/TimeMania">TimeMania</a>.</p>
+    <div>
+        <input type="text" name="numerosExcluir" value="" />
+        <input type="text" name="jogosDe" value="@Model.ConsiderarDe" />
+        <input type="text" name="jogosAte" value="@Model.ConsiderarAte" />
+        <input type="text" name="totalJogosEnviar" value="@Model.TotalJogosEnviar" />
+        <input type="submit" value="Pesquisar" />
+        </input>
+        <p>Total de Jogos: @Model.JogosDaSorte.Count()</p>
+        <div class="row">
+            @foreach (var n in Model.JogosDaSorte)
+            {
+                <div class="col-sm-2">@n</div>
+            }
 
-    <p>Total de Jogos: @Model.JogosDaSorte.Count()</p>
-    <div class="row">
-        @foreach (var n in Model.JogosDaSorte)
-        {
-            <div class="col-sm-2">@n</div>
-        }
-
+        </div>
     </div>
-</div>
+</form>
 
-<script>
-    
+<div>
+
     function gravarJogo(myStr) {
         var strArray = myStr.split(",");
         for (var i = 0; i < strArray.length; i++) {
@@ -32,10 +40,14 @@
         }
         $("#colocarnocarrinho").click();
     }
-    let arrayNumeros =  "@Model.JogosDaSorteStringPipe".split("|");
-    function verificaPares(elemento){        
-        gravarJogo(elemento);
+    let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
+
+    let tempoEspera = 1000;
+    function verificaPares(elemento){
+        tempoEspera += 1000;
+        setTimeout(function() { gravarJogo(elemento); }, tempoEspera);        
     }
+
     arrayNumeros.forEach(verificaPares);
 
-</script>
+</div>
