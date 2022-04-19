@@ -7,14 +7,13 @@ namespace BolaoBigode.Models
     public class BolaoBigodeBusinnesObject
     {
 
-        private string _localArquivos = "C:\\Users\\santa\\source\\repos\\BolaoBigode\\BolaoBigode\\JogosAnteriores\\";
+        private string _localArquivos = "C:\\Users\\santa\\Source\\Repos\\BolaoBigodeOficial\\BolaoBigode\\JogosAnteriores\\";
 
         public int IntervaloScriptExecucao { get; set; }
-
         public List<int> NumerosIgnorarJogo;
         public int ConsiderarDe;
         public int ConsiderarAte;
-        private int _quantidadeDezenasJogoMaxComPremio;
+        private int _quantidadeDezenasJogoMinimoNumerosEscolher;
         private int _quantidadeDezenasRepetidasSemPremio;
         private int _dezenaMaximaPossivel;
         private int _randNumeroAleadorioDe;
@@ -35,9 +34,13 @@ namespace BolaoBigode.Models
         public void CarregarMega(string numerosUltimoSorteio, int considerarDe, int considerarAte)
         {
             NumerosIgnorarJogo = string.IsNullOrEmpty(numerosUltimoSorteio) ? new List<int>() : numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
+            if (NumerosIgnorarJogo == null)
+            {
+                NumerosIgnorarJogo = new List<int>();
+            }
             ConsiderarAte = considerarAte;
             ConsiderarDe = considerarDe;
-            _quantidadeDezenasJogoMaxComPremio = 6;
+            _quantidadeDezenasJogoMinimoNumerosEscolher = 6;
             _quantidadeDezenasRepetidasSemPremio = 4;
             IntervaloScriptExecucao = 300;
             _dezenaMaximaPossivel = 59;
@@ -49,10 +52,14 @@ namespace BolaoBigode.Models
         public void CarregarDuplaSena(string numerosUltimoSorteio = "", int considerarDe= 1, int considerarAte =100, int totalJogosEnviar = 100)
         {
             NumerosIgnorarJogo = string.IsNullOrEmpty(numerosUltimoSorteio) ? new List<int>() : numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
+            if (NumerosIgnorarJogo == null)
+            {
+                NumerosIgnorarJogo = new List<int>();
+            }
             this.TotalJogosEnviar = totalJogosEnviar;
             ConsiderarAte = considerarAte;
             ConsiderarDe = considerarDe;
-            _quantidadeDezenasJogoMaxComPremio = 6;
+            _quantidadeDezenasJogoMinimoNumerosEscolher = 6;
             _quantidadeDezenasRepetidasSemPremio = 3;
             IntervaloScriptExecucao = 300;
             _dezenaMaximaPossivel = 50;
@@ -64,24 +71,32 @@ namespace BolaoBigode.Models
         public void CarregarTimeMania(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 500, int totalJogosEnviar = 200)
         {
             NumerosIgnorarJogo = string.IsNullOrEmpty(numerosUltimoSorteio) ? new List<int>() : numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
+            if(NumerosIgnorarJogo == null) {
+                NumerosIgnorarJogo = new List<int>();
+            }
+            
             this.TotalJogosEnviar = totalJogosEnviar;
             ConsiderarAte = considerarAte;
             ConsiderarDe = considerarDe;
-            _quantidadeDezenasJogoMaxComPremio = 10;
+            _quantidadeDezenasJogoMinimoNumerosEscolher = 10;
             _quantidadeDezenasRepetidasSemPremio = 5;
             IntervaloScriptExecucao = 300;
             _dezenaMaximaPossivel = 80;
             _randNumeroAleadorioDe = 1;
             _randNumeroAleadorioAte = 80;
-            NumerosDuplaSena();
+            NumerosTimeMania();
         }
 
         public void CarregarLotoFacil(string numerosUltimoSorteio, int considerarDe, int considerarAte)
         {
-            NumerosIgnorarJogo = numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
+            NumerosIgnorarJogo = string.IsNullOrEmpty(numerosUltimoSorteio) ? new List<int>() : numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
+            if (NumerosIgnorarJogo == null)
+            {
+                NumerosIgnorarJogo = new List<int>();
+            }
             ConsiderarAte = considerarAte;
             ConsiderarDe = considerarDe;
-            _quantidadeDezenasJogoMaxComPremio = 15;
+            _quantidadeDezenasJogoMinimoNumerosEscolher = 15;
             _quantidadeDezenasRepetidasSemPremio = 4;
             _dezenaMaximaPossivel = 25;
             IntervaloScriptExecucao = 1000;
@@ -111,7 +126,7 @@ namespace BolaoBigode.Models
             NumerosBolaoMegaEDuplaSena(historicoSorteios3);
         }
 
-        public void NumerosTimeMania()
+        private void NumerosTimeMania()
         {
             var historicoSorteios = GetHistoricoDeSorteiosMegaSena("TimeMania.txt");
 
@@ -135,15 +150,15 @@ namespace BolaoBigode.Models
                 var numeros = s.Split(',').Select(Int32.Parse).ToList();
                 var numerosRand = new List<int>();
                 var numerosJogoAlternado = new List<int>();
-                Random randNum = new Random();
 
-                while (numerosRand.Count() < _quantidadeDezenasJogoMaxComPremio)
+                Random randNum = new Random();
+                while (numerosRand.Count() < _quantidadeDezenasJogoMinimoNumerosEscolher)
                 {
                     numerosRand.Add(randNum.Next(1, 20));
                     numerosRand = numerosRand.Distinct().ToList();
                 }
 
-                for (var pos = 0; pos < _quantidadeDezenasJogoMaxComPremio; pos++)
+                for (var pos = 0; pos < _quantidadeDezenasJogoMinimoNumerosEscolher; pos++)
                 {
                     if (pos < numeros.Count())
                     {
@@ -151,27 +166,16 @@ namespace BolaoBigode.Models
                     }
                 }
 
-                numerosJogoAlternado = numerosJogoAlternado.Distinct().OrderBy(o => o).ToList();
+                numerosJogoAlternado = CompletarJogo(numerosJogoAlternado);
 
-                while (numerosJogoAlternado.Count() < _quantidadeDezenasJogoMaxComPremio)
-                {
-                    randNum = new Random();
-                    var numRL = randNum.Next(_randNumeroAleadorioDe, _randNumeroAleadorioAte);
-                    if (!numerosJogoAlternado.Contains(numRL))
-                    {
-                        numerosJogoAlternado.Add(numRL);
-                    }
-                }
 
-                numerosJogoAlternado = numerosJogoAlternado.Distinct().OrderBy(o => o).ToList();
-
-                if (numerosJogoAlternado.Count() == _quantidadeDezenasJogoMaxComPremio)
+                if (numerosJogoAlternado.Count() == _quantidadeDezenasJogoMinimoNumerosEscolher)
                 {
                     var jogo = string.Empty;
-                    for (var nn = 0; nn < _quantidadeDezenasJogoMaxComPremio; nn++)
+                    for (var nn = 0; nn < _quantidadeDezenasJogoMinimoNumerosEscolher; nn++)
                     {
                         jogo += numerosJogoAlternado[nn].ToString();
-                        if (_quantidadeDezenasJogoMaxComPremio - 1 > nn)
+                        if (_quantidadeDezenasJogoMinimoNumerosEscolher - 1 > nn)
                             jogo += ",";
                     }
 
@@ -184,6 +188,30 @@ namespace BolaoBigode.Models
 
             var jogosGerados = listJogos.Distinct().OrderBy(o => o).ToList();
             RetiraJogosComBaixaProbabilidadePorSemelhanca(jogosGerados);
+        }
+
+        private List<int> CompletarJogo(List<int> numerosJogoAlternado)
+        {
+            Random randNum = new Random();
+
+            numerosJogoAlternado = numerosJogoAlternado
+                .Where(w => !NumerosIgnorarJogo.Contains(w))
+                .Distinct().OrderBy(o => o).ToList();
+
+            numerosJogoAlternado = numerosJogoAlternado.Distinct().OrderBy(o => o).ToList();
+
+            while (numerosJogoAlternado.Count() < _quantidadeDezenasJogoMinimoNumerosEscolher)
+            {
+                randNum = new Random();
+                var numRL = randNum.Next(_randNumeroAleadorioDe, _randNumeroAleadorioAte);
+                if (!numerosJogoAlternado.Contains(numRL) && !NumerosIgnorarJogo.Contains(numRL))
+                {
+                    numerosJogoAlternado.Add(numRL);
+                }
+            }
+
+            numerosJogoAlternado = numerosJogoAlternado.Distinct().OrderBy(o => o).ToList();
+            return numerosJogoAlternado;
         }
 
         public void NumerosBolaoTimeMania(List<string> historicoSorteios)
@@ -205,36 +233,29 @@ namespace BolaoBigode.Models
                 var numerosJogoAlternado = new List<int>();
                 Random randNum = new Random();
 
-                while (numerosRand.Count() < _quantidadeDezenasJogoMaxComPremio)
+                while (numerosRand.Count() < _quantidadeDezenasJogoMinimoNumerosEscolher)
                 {
                     numerosRand.Add(randNum.Next(1, 20));
                     numerosRand = numerosRand.Distinct().ToList();
                 }
 
-                for (var pos = 0; pos < _quantidadeDezenasJogoMaxComPremio; pos++)
-                    numerosJogoAlternado.Add(AchaNumeroPremiado(numeros[pos], numerosRand[pos]));
-
-                numerosJogoAlternado = numerosJogoAlternado.Distinct().OrderBy(o => o).ToList();
-
-                while (numerosJogoAlternado.Count() < _quantidadeDezenasJogoMaxComPremio)
+                for (var pos = 0; pos < _quantidadeDezenasJogoMinimoNumerosEscolher; pos++)
                 {
-                    randNum = new Random();
-                    var numRL = randNum.Next(_randNumeroAleadorioDe, _randNumeroAleadorioAte);
-                    if (!numerosJogoAlternado.Contains(numRL))
+                    if (pos < numeros.Count())
                     {
-                        numerosJogoAlternado.Add(numRL);
+                        numerosJogoAlternado.Add(AchaNumeroPremiado(numeros[pos], numerosRand[pos]));
                     }
                 }
 
-                numerosJogoAlternado = numerosJogoAlternado.Distinct().OrderBy(o => o).ToList();
+                numerosJogoAlternado = CompletarJogo(numerosJogoAlternado);
 
-                if (numerosJogoAlternado.Count() == _quantidadeDezenasJogoMaxComPremio)
+                if (numerosJogoAlternado.Count() == _quantidadeDezenasJogoMinimoNumerosEscolher)
                 {
                     var jogo = string.Empty;
-                    for (var nn = 0; nn < _quantidadeDezenasJogoMaxComPremio; nn++)
+                    for (var nn = 0; nn < _quantidadeDezenasJogoMinimoNumerosEscolher; nn++)
                     {
                         jogo += numerosJogoAlternado[nn].ToString();
-                        if (_quantidadeDezenasJogoMaxComPremio - 1 > nn)
+                        if (_quantidadeDezenasJogoMinimoNumerosEscolher - 1 > nn)
                             jogo += ",";
                     }
 
@@ -269,39 +290,25 @@ namespace BolaoBigode.Models
                 var numerosJogoAlternado = new List<int>();
                 Random randNum = new Random();
 
-                while (numerosRand.Count() < _quantidadeDezenasJogoMaxComPremio)
+                while (numerosRand.Count() < _quantidadeDezenasJogoMinimoNumerosEscolher)
                 {
                     // regras
                     numerosRand.Add(randNum.Next(1, 20));
                     numerosRand = numerosRand.Distinct().ToList();
                 }
 
-                for (var pos = 0; pos < _quantidadeDezenasJogoMaxComPremio; pos++)
+                for (var pos = 0; pos < _quantidadeDezenasJogoMinimoNumerosEscolher; pos++)
                     numerosJogoAlternado.Add(AchaNumeroPremiado(numeros[pos], numerosRand[pos]));
 
-                numerosJogoAlternado = numerosJogoAlternado
-                    .Where(w => !NumerosIgnorarJogo.Contains(w))
-                    .Distinct().OrderBy(o => o).ToList();
+                numerosJogoAlternado = CompletarJogo(numerosJogoAlternado);
 
-                while (numerosJogoAlternado.Count() < _quantidadeDezenasJogoMaxComPremio)
-                {
-                    randNum = new Random();
-                    var numRL = randNum.Next(_randNumeroAleadorioDe, _randNumeroAleadorioAte);
-                    if (!numerosJogoAlternado.Contains(numRL))
-                    {
-                        numerosJogoAlternado.Add(numRL);
-                    }
-                }
-
-                numerosJogoAlternado = numerosJogoAlternado.Distinct().OrderBy(o => o).ToList();
-
-                if (numerosJogoAlternado.Count() == _quantidadeDezenasJogoMaxComPremio)
+                if (numerosJogoAlternado.Count() == _quantidadeDezenasJogoMinimoNumerosEscolher)
                 {
                     var jogo = string.Empty;
-                    for (var nn = 0; nn < _quantidadeDezenasJogoMaxComPremio; nn++)
+                    for (var nn = 0; nn < _quantidadeDezenasJogoMinimoNumerosEscolher; nn++)
                     {
                         jogo += numerosJogoAlternado[nn].ToString();
-                        if (_quantidadeDezenasJogoMaxComPremio - 1 > nn)
+                        if (_quantidadeDezenasJogoMinimoNumerosEscolher - 1 > nn)
                             jogo += ",";
                     }
 
@@ -358,7 +365,7 @@ namespace BolaoBigode.Models
                 // fim SEQUENCIA
 
                 // RETIRA jogos com só pares ou só impares
-                var maximoParImpartTotais = (_quantidadeDezenasJogoMaxComPremio - 1);
+                var maximoParImpartTotais = (_quantidadeDezenasJogoMinimoNumerosEscolher - 1);
                 foreach (var checkS in jogos)
                 {
                     if (jogosSimilares.Contains(checkS) || stringEmAnalise == checkS)

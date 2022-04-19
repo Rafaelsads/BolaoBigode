@@ -1,4 +1,5 @@
 ﻿@model BolaoBigode.Models.BolaoBigodeBusinnesObject
+@using System.Linq
 @{
     var time = Model.IntervaloScriptExecucao;
 }
@@ -10,7 +11,8 @@
     <p><a href="/Home/MegaSena">Mega Sena</a>.</p>
     <p><a href="/Home/TimeMania">TimeMania</a>.</p>
     <div>
-        <input type="text" name="numerosExcluir" value="" />
+        <input type="text" name="numerosExcluir" value="" style="width: 600px" />
+        <br />
         <input type="text" name="jogosDe" value="@Model.ConsiderarDe" />
         <input type="text" name="jogosAte" value="@Model.ConsiderarAte" />
         <input type="text" name="totalJogosEnviar" value="@Model.TotalJogosEnviar" />
@@ -18,7 +20,7 @@
         </input>
         <p>Total de Jogos: @Model.JogosDaSorte.Count()</p>
         <div class="row">
-            @foreach (var n in Model.JogosDaSorte)
+            @foreach (var n in Model.JogosDaSorte.Take(Model.TotalJogosEnviar))
             {
                 <div class="col-sm-4">@n</div>
             }
@@ -28,7 +30,7 @@
 </form>
 
 <div>
-
+    
     function gravarJogo(myStr) {
         var strArray = myStr.split(",");
         for (var i = 0; i < strArray.length; i++) {
@@ -38,16 +40,28 @@
             else
                 $('#n0' + num).click();
         }
+
+        $(".data-selecionar-time-do-coracao")[timeCoracao].click();
+        
+        timeCoracao++;
+        
+        if(timeCoracao > timeCoracaoMax)
+        {
+           timeCoracao = 0;
+        }
+
         $("#colocarnocarrinho").click();
     }
     let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
-
+    let timeCoracaoMax = $(".data-selecionar-time-do-coracao").size();
+    let timeCoracao = 40;
     let tempoEspera = 1000;
     function verificaPares(elemento){
-        tempoEspera += 1000;
+        tempoEspera += 1500;
         setTimeout(function() { gravarJogo(elemento); }, tempoEspera);        
     }
 
     arrayNumeros.forEach(verificaPares);
+
 
 </div>
