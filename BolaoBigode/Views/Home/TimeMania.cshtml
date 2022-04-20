@@ -5,11 +5,7 @@
 }
 
 <form class="text-center" action="/Home/TimeMania">
-    <h1 class="display-4">Bolão no Bigode</h1>
-    <p><a href="https://docs.microsoft.com/aspnet/core">Não deixe sua sorte escapar.</a>.</p>
-    <p><a href="/Home/DuplaSena">Dupla Sena</a>.</p>
-    <p><a href="/Home/MegaSena">Mega Sena</a>.</p>
-    <p><a href="/Home/TimeMania">TimeMania</a>.</p>
+    <h1 class="display-4">@ViewBag.JogoTitulo</h1>    
     <div>
         <input type="text" name="numerosExcluir" value="" style="width: 600px" />
         <br />
@@ -54,7 +50,7 @@
     }
     let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
     let timeCoracaoMax = $(".data-selecionar-time-do-coracao").size();
-    let timeCoracao = 40;
+    let timeCoracao = 0;
     let tempoEspera = 1000;
     function verificaPares(elemento){
         tempoEspera += 1500;

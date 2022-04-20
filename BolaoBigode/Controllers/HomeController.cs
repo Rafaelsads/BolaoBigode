@@ -33,19 +33,29 @@ namespace BolaoBigode.Controllers
 
         public IActionResult MegaSena()
         {
+            ViewBag.JogoTitulo = "Mega Sena";
             var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject();
             obj.CarregarMega("01", 1, 100);
+            return View(obj);
+        }
+        public IActionResult LotoFacil()
+        {
+            ViewBag.JogoTitulo = "Loto Fácil";
+            var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject();
+            obj.CarregarLotoFacil("01", 1, 100);
             return View(obj);
         }
 
         public IActionResult DuplaSena(string numerosExcluir, int jogosDe, int jogosAte, int totalJogosEnviar)
         {
+            ViewBag.JogoTitulo = "Dupla Sena";
             var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject();
             obj.CarregarDuplaSena(numerosExcluir, jogosDe, jogosAte, totalJogosEnviar);
             return View(obj);
         }
         public IActionResult TimeMania(string numerosExcluir, int jogosDe, int jogosAte, int totalJogosEnviar)
         {
+            ViewBag.JogoTitulo = "Time Mania";
             var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject();
             obj.CarregarTimeMania(numerosExcluir, jogosDe, jogosAte, totalJogosEnviar);
             return View(obj);
@@ -53,8 +63,7 @@ namespace BolaoBigode.Controllers
 
         public IActionResult Privacy()
         {
-            var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject();
-            return View(obj);
+            return View();
         }
 
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

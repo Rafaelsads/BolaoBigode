@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace BolaoBigode.Models
@@ -7,7 +8,13 @@ namespace BolaoBigode.Models
     public class BolaoBigodeBusinnesObject
     {
 
-        private string _localArquivos = "C:\\Users\\santa\\Source\\Repos\\BolaoBigodeOficial\\BolaoBigode\\JogosAnteriores\\";
+        private string _localArquivos { 
+            get {
+                string path = Path.Combine(Environment.CurrentDirectory, @"JogosAnteriores\");
+                return path;
+            } 
+        }
+            
 
         public int IntervaloScriptExecucao { get; set; }
         public List<int> NumerosIgnorarJogo;

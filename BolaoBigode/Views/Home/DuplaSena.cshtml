@@ -1,16 +1,14 @@
 ﻿@model BolaoBigode.Models.BolaoBigodeBusinnesObject
+@using System.Linq
 @{
     var time = Model.IntervaloScriptExecucao;
 }
 
 <form class="text-center" action="/Home/DuplaSena">
-    <h1 class="display-4">Bolão no Bigode</h1>
-    <p><a href="https://docs.microsoft.com/aspnet/core">Não deixe sua sorte escapar.</a>.</p>
-     <p><a href="/Home/DuplaSena">Dupla Sena</a>.</p>
-    <p><a href="/Home/MegaSena">Mega Sena</a>.</p>
-    <p><a href="/Home/TimeMania">TimeMania</a>.</p>
+    <h1 class="display-4">@ViewBag.JogoTitulo</h1>    
     <div>
-        <input type="text" name="numerosExcluir" value="" />
+        <input type="text" name="numerosExcluir" value="" style="width: 600px" />
+        <br />
         <input type="text" name="jogosDe" value="@Model.ConsiderarDe" />
         <input type="text" name="jogosAte" value="@Model.ConsiderarAte" />
         <input type="text" name="totalJogosEnviar" value="@Model.TotalJogosEnviar" />
@@ -18,9 +16,9 @@
         </input>
         <p>Total de Jogos: @Model.JogosDaSorte.Count()</p>
         <div class="row">
-            @foreach (var n in Model.JogosDaSorte)
+            @foreach (var n in Model.JogosDaSorte.Take(Model.TotalJogosEnviar))
             {
-                <div class="col-sm-2">@n</div>
+                <div class="col-sm-4">@n</div>
             }
 
         </div>
@@ -28,7 +26,7 @@
 </form>
 
 <div>
-
+    
     function gravarJogo(myStr) {
         var strArray = myStr.split(",");
         for (var i = 0; i < strArray.length; i++) {
@@ -38,16 +36,18 @@
             else
                 $('#n0' + num).click();
         }
+
         $("#colocarnocarrinho").click();
     }
     let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
-
+    
     let tempoEspera = 1000;
     function verificaPares(elemento){
-        tempoEspera += 1000;
+        tempoEspera += 1500;
         setTimeout(function() { gravarJogo(elemento); }, tempoEspera);        
     }
 
     arrayNumeros.forEach(verificaPares);
+
 
 </div>
