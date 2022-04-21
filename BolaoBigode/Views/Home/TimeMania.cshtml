@@ -5,7 +5,7 @@
 }
 
 <form class="text-center" action="/Home/TimeMania">
-    <h1 class="display-4">@ViewBag.JogoTitulo</h1>    
+    <h1 class="display-4">@ViewBag.JogoTitulo</h1>
     <div>
         <input type="text" name="numerosExcluir" value="" style="width: 600px" />
         <br />
@@ -25,39 +25,51 @@
     </div>
 </form>
 
-<div>
-    
-    function gravarJogo(myStr) {
-        var strArray = myStr.split(",");
-        for (var i = 0; i < strArray.length; i++) {
-            let num = strArray[i];
-            if (num > 9)
+@if (Model.TotalJogosEnviar > 0)
+{
+    <input type=button value="Exibir Script" onclick="myFunction()"/>
+    <div id="conteudoScritp" style="display: block;">
+
+        function gravarJogo(myStr) {
+            var strArray = myStr.split(",");
+            for (var i = 0; i < strArray.length; i++) {
+                let num = strArray[i];
+                if (num > 9)
                 $('#n' + num).click();
-            else
+                else
                 $('#n0' + num).click();
+            }
+
+            $(".data-selecionar-time-do-coracao")[timeCoracao].click();
+
+            timeCoracao++;
+
+            if(timeCoracao > timeCoracaoMax)
+            {
+                timeCoracao = 0;
+            }
+
+             $("#colocarnocarrinho").click();
         }
 
-        $(".data-selecionar-time-do-coracao")[timeCoracao].click();
-        
-        timeCoracao++;
-        
-        if(timeCoracao > timeCoracaoMax)
-        {
-           timeCoracao = 0;
+        let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
+        let timeCoracaoMax = $(".data-selecionar-time-do-coracao").size();
+        let timeCoracao = 0;
+        let tempoEspera = 1000;
+
+        function verificaPares(elemento){
+            tempoEspera += 1500;
+            setTimeout(function() { gravarJogo(elemento); }, tempoEspera);
         }
 
-        $("#colocarnocarrinho").click();
-    }
-    let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
-    let timeCoracaoMax = $(".data-selecionar-time-do-coracao").size();
-    let timeCoracao = 0;
-    let tempoEspera = 1000;
-    function verificaPares(elemento){
-        tempoEspera += 1500;
-        setTimeout(function() { gravarJogo(elemento); }, tempoEspera);        
-    }
+        arrayNumeros.forEach(verificaPares);
 
-    arrayNumeros.forEach(verificaPares);
-
-
-</div>
+    </div>
+}
+<script>
+ 
+function myFunction() {
+    $("#conteudoScritp").show();
+    
+}
+</script>

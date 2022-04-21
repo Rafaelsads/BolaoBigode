@@ -24,10 +24,11 @@
         </div>
     </div>
 </form>
-
+@if (Model.TotalJogosEnviar > 0)
+{
 <div>
     
-    function gravarJogo(myStr) {
+     function gravarJogo(myStr) {
         var strArray = myStr.split(",");
         for (var i = 0; i < strArray.length; i++) {
             let num = strArray[i];
@@ -39,15 +40,15 @@
 
         $("#colocarnocarrinho").click();
     }
+
     let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
-    
+
     let tempoEspera = 1000;
     function verificaPares(elemento){
-        tempoEspera += 1500;
-        setTimeout(function() { gravarJogo(elemento); }, tempoEspera);        
+        tempoEspera += 3000;
+        setTimeout(function() { gravarJogo(elemento); }, tempoEspera);
     }
 
     arrayNumeros.forEach(verificaPares);
-
-
 </div>
+}
