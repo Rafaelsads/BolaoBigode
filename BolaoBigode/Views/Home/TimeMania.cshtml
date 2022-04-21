@@ -9,9 +9,10 @@
     <div>
         <input type="text" name="numerosExcluir" value="" style="width: 600px" />
         <br />
-        <input type="text" name="jogosDe" value="@Model.ConsiderarDe" />
-        <input type="text" name="jogosAte" value="@Model.ConsiderarAte" />
-        <input type="text" name="totalJogosEnviar" value="@Model.TotalJogosEnviar" />
+        <input type="text" name="ConsiderarDe" value="@Model.ConsiderarDe" />
+        <input type="text" name="ConsiderarAte" value="@Model.ConsiderarAte" />
+        <input type="text" name="TotalJogosEnviar" value="@Model.TotalJogosEnviar" />
+        <input type="text" name="TimeManiaTimeInio" value="@Model.TimeManiaTimeInio" />
         <input type="submit" value="Pesquisar" />
         </input>
         <p>Total de Jogos: @Model.JogosDaSorte.Count()</p>
@@ -27,8 +28,8 @@
 
 @if (Model.TotalJogosEnviar > 0)
 {
-    <input type=button value="Exibir Script" onclick="myFunction()"/>
-    <div id="conteudoScritp" style="display: block;">
+    <input type=button value="Exibir Script" onclick="$('#conteudoScritp').show()"/>
+    <textarea id="conteudoScritp" style="display: none;" rows="20" cols="120">
 
         function gravarJogo(myStr) {
             var strArray = myStr.split(",");
@@ -54,7 +55,7 @@
 
         let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
         let timeCoracaoMax = $(".data-selecionar-time-do-coracao").size();
-        let timeCoracao = 0;
+        let timeCoracao = @Model.TimeManiaTimeInio;
         let tempoEspera = 1000;
 
         function verificaPares(elemento){
@@ -64,12 +65,5 @@
 
         arrayNumeros.forEach(verificaPares);
 
-    </div>
+    </textarea>
 }
-<script>
- 
-function myFunction() {
-    $("#conteudoScritp").show();
-    
-}
-</script>

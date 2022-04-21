@@ -7,7 +7,6 @@ namespace BolaoBigode.Models
 {
     public class BolaoBigodeBusinnesObject
     {
-
         private string _localArquivos { 
             get {
                 string path = Path.Combine(Environment.CurrentDirectory, @"JogosAnteriores\");
@@ -29,6 +28,8 @@ namespace BolaoBigode.Models
         {
             JogosDaSorte = new List<string>();
             JogosSimilares = new List<string>();
+            ConsiderarDe = 1;
+            ConsiderarAte = 100;
         }
 
         public void CheckConjuntoJogos()
@@ -38,8 +39,9 @@ namespace BolaoBigode.Models
 
         }
 
-        public void CarregarMega(string numerosUltimoSorteio, int considerarDe, int considerarAte)
+        public void CarregarMega(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 100, int totalJogosEnviar = 100)
         {
+            this.TotalJogosEnviar = totalJogosEnviar;
             NumerosIgnorarJogo = string.IsNullOrEmpty(numerosUltimoSorteio) ? new List<int>() : numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
             if (NumerosIgnorarJogo == null)
             {
@@ -94,8 +96,9 @@ namespace BolaoBigode.Models
             NumerosTimeMania();
         }
 
-        public void CarregarLotoFacil(string numerosUltimoSorteio, int considerarDe, int considerarAte)
+        public void CarregarLotoFacil(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 100, int totalJogosEnviar = 100)
         {
+            this.TotalJogosEnviar = totalJogosEnviar;
             NumerosIgnorarJogo = string.IsNullOrEmpty(numerosUltimoSorteio) ? new List<int>() : numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
             if (NumerosIgnorarJogo == null)
             {
@@ -273,7 +276,7 @@ namespace BolaoBigode.Models
                 }
             }
 
-            var jogosGerados = listJogos.Distinct().OrderBy(o => o).ToList();
+            var jogosGerados = listJogos.Distinct().ToList();
             RetiraJogosComBaixaProbabilidadePorSemelhanca(jogosGerados);
         }
 
@@ -341,6 +344,8 @@ namespace BolaoBigode.Models
         }
 
         public int TotalJogosEnviar { get; set; }
+
+        public int TimeManiaTimeInio { get; set; }
 
         public List<string> JogosSimilares;
 
