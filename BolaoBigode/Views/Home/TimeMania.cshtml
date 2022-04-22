@@ -6,25 +6,30 @@
 
 <form class="text-center" action="/Home/TimeMania">
     <h1 class="display-4">@ViewBag.JogoTitulo</h1>
-    <div>
-        <input type="text" name="numerosExcluir" value="" style="width: 600px" />
+    <fieldset>
+        <input type="text" name="numerosExcluir" value="" style="width: 600px" placeholder="Excluir os seguintes números"/>
         <br />
-        <input type="text" name="numerosUsar" value="" style="width: 600px" />
+        <input type="text" name="numerosUsar" value="" style="width: 600px" placeholder="Utilizar os seguintes números"/>
         <br />
-        <input type="text" name="ConsiderarDe" value="@Model.ConsiderarDe" />
-        <input type="text" name="ConsiderarAte" value="@Model.ConsiderarAte" />
-        <input type="text" name="TotalJogosEnviar" value="@Model.TotalJogosEnviar" />
-        <input type="text" name="TimeManiaTimeInio" value="@Model.TimeManiaTimeInio" />
+        <input type="text" name="ConsiderarDe" placeholder="Considerar a partir de" value="@Model.ConsiderarDe" />
+        <br />
+        <input type="text" name="ConsiderarAte" placeholder="Considerar ate" value="@Model.ConsiderarAte" />
+        <br />
+        <input type="text" name="TotalJogosEnviar" placeholder="Utilizar X jogos" value="@Model.TotalJogosEnviar" />
+        <br />
+        <input type="text" name="TimeManiaTimeInio" placeholder="Time a partir de" value="@Model.TimeManiaTimeInio" />
+        <br />
         <input type="submit" value="Pesquisar" />
         </input>
         <p>Total de Jogos: @Model.JogosDaSorte.Count()</p>
         <div class="row">
+        <fieldset>
             @foreach (var n in Model.JogosDaSorte.Take(Model.TotalJogosEnviar))
             {
                 <div class="col-sm-4">@n</div>
             }
-
-        </div>
+            </div>
+        </fieldset>
     </div>
 </form>
 
