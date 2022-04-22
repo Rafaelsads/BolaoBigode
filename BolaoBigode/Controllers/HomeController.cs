@@ -53,12 +53,13 @@ namespace BolaoBigode.Controllers
             obj.CarregarDuplaSena(numerosExcluir, jogosDe, jogosAte, totalJogosEnviar);
             return View(obj);
         }
-        public IActionResult TimeMania(string numerosExcluir, int ConsiderarDe, int ConsiderarAte, int TotalJogosEnviar, int TimeManiaTimeInio)
+        public IActionResult TimeMania(string numerosExcluir, int ConsiderarDe,
+            int ConsiderarAte, int TotalJogosEnviar, int TimeManiaTimeInio, string numerosUsar)
         {
             ViewBag.JogoTitulo = "Time Mania";
             var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject();
             obj.TimeManiaTimeInio = TimeManiaTimeInio;
-            obj.CarregarTimeMania(numerosExcluir, ConsiderarDe, ConsiderarAte, TotalJogosEnviar);
+            obj.CarregarTimeMania(numerosExcluir, ConsiderarDe, ConsiderarAte, TotalJogosEnviar, numerosUsar);
             return View(obj);
         }
 

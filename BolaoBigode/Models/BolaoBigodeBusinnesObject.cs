@@ -17,6 +17,7 @@ namespace BolaoBigode.Models
 
         public int IntervaloScriptExecucao { get; set; }
         public List<int> NumerosIgnorarJogo;
+        public List<int> NumerosUsarNoJogo;
         public int ConsiderarDe;
         public int ConsiderarAte;
         private int _quantidadeDezenasJogoMinimoNumerosEscolher;
@@ -77,13 +78,18 @@ namespace BolaoBigode.Models
             NumerosDuplaSena();
         }
 
-        public void CarregarTimeMania(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 500, int totalJogosEnviar = 200)
+        public void CarregarTimeMania(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 500, int totalJogosEnviar = 200, string numerosUltimoUsar = "")
         {
             NumerosIgnorarJogo = string.IsNullOrEmpty(numerosUltimoSorteio) ? new List<int>() : numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
-            if(NumerosIgnorarJogo == null) {
+            NumerosUsarNoJogo = string.IsNullOrEmpty(numerosUltimoUsar) ? new List<int>() : numerosUltimoUsar.Split(",").Select(s => int.Parse(s)).ToList();
+            if (NumerosIgnorarJogo == null) {
                 NumerosIgnorarJogo = new List<int>();
             }
-            
+            if (NumerosUsarNoJogo == null)
+            {
+                NumerosUsarNoJogo = new List<int>();
+            }
+
             this.TotalJogosEnviar = totalJogosEnviar;
             ConsiderarAte = considerarAte;
             ConsiderarDe = considerarDe;
@@ -206,6 +212,7 @@ namespace BolaoBigode.Models
 
             numerosJogoAlternado = numerosJogoAlternado
                 .Where(w => !NumerosIgnorarJogo.Contains(w))
+                .Where(w => NumerosUsarNoJogo.Contains(w))
                 .Distinct().OrderBy(o => o).ToList();
 
             numerosJogoAlternado = numerosJogoAlternado.Distinct().OrderBy(o => o).ToList();
@@ -214,7 +221,10 @@ namespace BolaoBigode.Models
             {
                 randNum = new Random();
                 var numRL = randNum.Next(_randNumeroAleadorioDe, _randNumeroAleadorioAte);
-                if (!numerosJogoAlternado.Contains(numRL) && !NumerosIgnorarJogo.Contains(numRL))
+                if (!numerosJogoAlternado.Contains(numRL) 
+                    && !NumerosIgnorarJogo.Contains(numRL)
+                    && NumerosUsarNoJogo.Contains(numRL)
+                    )
                 {
                     numerosJogoAlternado.Add(numRL);
                 }

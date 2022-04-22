@@ -9,6 +9,8 @@
     <div>
         <input type="text" name="numerosExcluir" value="" style="width: 600px" />
         <br />
+        <input type="text" name="numerosUsar" value="" style="width: 600px" />
+        <br />
         <input type="text" name="ConsiderarDe" value="@Model.ConsiderarDe" />
         <input type="text" name="ConsiderarAte" value="@Model.ConsiderarAte" />
         <input type="text" name="TotalJogosEnviar" value="@Model.TotalJogosEnviar" />
@@ -59,7 +61,7 @@
         let tempoEspera = 1000;
 
         function verificaPares(elemento){
-            tempoEspera += 1500;
+            tempoEspera += 5500;
             setTimeout(function() { gravarJogo(elemento); }, tempoEspera);
         }
 
