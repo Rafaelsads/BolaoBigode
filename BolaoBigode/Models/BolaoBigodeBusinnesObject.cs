@@ -46,13 +46,6 @@ namespace BolaoBigode.Models
             NumerosTimeMania();
         }
 
-        public void CarregarLotoFacil(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 100, int totalJogosEnviar = 100)
-        {
-            JogosCaixa = new JogoLotoFacil();
-            CarregarParametros(numerosUltimoSorteio, considerarDe, considerarAte, totalJogosEnviar, null);
-            NumerosBolaoLoteFacil();
-        }
-
         private void CarregarParametros(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 500, int totalJogosEnviar = 200, string numerosUltimoUsar = "")
         {
             JogosCaixa.NumerosIgnorarJogo = string.IsNullOrEmpty(numerosUltimoSorteio) ? new List<int>() : numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
@@ -61,47 +54,27 @@ namespace BolaoBigode.Models
             JogosCaixa.ConsiderarAte = considerarAte;
             JogosCaixa.ConsiderarDe = considerarDe;
         }
-
-        private List<string> TesteVerificacaoResultado()
+        public void CarregarLotoFacil(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 100, int totalJogosEnviar = 100)
         {
-            var MensagensTeste = new List<string>();
-            foreach (var sEmVerificacao in JogosCaixa.JogosDaSorte)
-            {
-                var numeroVerificar = sEmVerificacao.Split(',').Select(Int32.Parse).ToList();
-                foreach (var sCheck in JogosCaixa.JogosDaSorte.Where(w => w != sEmVerificacao))
-                {
-                    var numerosCheck = sCheck.Split(',').Select(Int32.Parse).ToList();
-                    if (numerosCheck.Where(w => numeroVerificar.Contains(w)).Count() > JogosCaixa.QuantidadeDezenasRepetidasSemPremio)
-                    {
-                        MensagensTeste.Add($"Jogos {sEmVerificacao} e {sCheck} contém mais de {JogosCaixa.QuantidadeDezenasRepetidasSemPremio} repetidos");
-                    }
-                }
-            }
-            return MensagensTeste;
+            JogosCaixa = new JogoLotoFacil();
+            CarregarParametros(numerosUltimoSorteio, considerarDe, considerarAte, totalJogosEnviar, null);
+            NumerosBolaoLoteFacil();
         }
         public void NumerosBolaoMega()
         {
-            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo("MegaSena.txt");
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
             NumerosBolaoMegaEDuplaSena(historicoSorteios);
         }
 
         public void NumerosDuplaSena()
         {
-            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo("DuplaSenaSorteio1.txt");
-            var historicoSorteios2 = _jogosRepository.GetListaItensPorArquivo("DuplaSenaSorteio2.txt");
-            List<string> historicoSorteios3 = new List<string>();
-            for (var i = JogosCaixa.ConsiderarDe; i <= JogosCaixa.ConsiderarAte; i++)
-            {
-                historicoSorteios3.Add(historicoSorteios[i]);
-                historicoSorteios3.Add(historicoSorteios2[i]);
-            }
-
-            NumerosBolaoMegaEDuplaSena(historicoSorteios3);
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
+            NumerosBolaoMegaEDuplaSena(historicoSorteios);
         }
 
         private void NumerosTimeMania()
         {
-            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo("TimeMania.txt");
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
 
             NumerosBolaoTimeMania(historicoSorteios);
         }
@@ -252,7 +225,7 @@ namespace BolaoBigode.Models
             #region
             var list = new List<int>();
             var ultimoResultados = new List<string>();
-            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo("UltimosJogosLotoFacil.txt");
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
             for (var j = JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
                 ultimoResultados.Add(historicoSorteios[j]);
 
@@ -492,13 +465,29 @@ namespace BolaoBigode.Models
             return numero;
         }
 
-      
+        private List<string> TesteVerificacaoResultado()
+        {
+            var MensagensTeste = new List<string>();
+            foreach (var sEmVerificacao in JogosCaixa.JogosDaSorte)
+            {
+                var numeroVerificar = sEmVerificacao.Split(',').Select(Int32.Parse).ToList();
+                foreach (var sCheck in JogosCaixa.JogosDaSorte.Where(w => w != sEmVerificacao))
+                {
+                    var numerosCheck = sCheck.Split(',').Select(Int32.Parse).ToList();
+                    if (numerosCheck.Where(w => numeroVerificar.Contains(w)).Count() > JogosCaixa.QuantidadeDezenasRepetidasSemPremio)
+                    {
+                        MensagensTeste.Add($"Jogos {sEmVerificacao} e {sCheck} contém mais de {JogosCaixa.QuantidadeDezenasRepetidasSemPremio} repetidos");
+                    }
+                }
+            }
+            return MensagensTeste;
+        }
+
         public bool UltimosSorteios(string jogo)
         {
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
 
-            var ultimoResultados = _jogosRepository.GetListaItensPorArquivo("MegaSena.txt");
-
-            if (ultimoResultados.Contains(jogo))
+            if (historicoSorteios.Contains(jogo))
             {
                 return false;
             }

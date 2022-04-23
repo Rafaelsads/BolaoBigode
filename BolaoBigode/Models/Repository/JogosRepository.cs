@@ -25,6 +25,47 @@ namespace BolaoBigode.Models.Repository
             var ultimoResultados = System.IO.File.ReadAllLines(LocalArquivos + arquivo);
             return ultimoResultados.ToList();
         }
+
+        public List<string> GetListaItensPorArquivo(JogosCaixa jogo)
+        {
+            var arquivo = typeof(JogoTimeMania).Name;
+            if (jogo.GetType().Name == typeof(JogoTimeMania).Name)
+            {
+                arquivo = "TimeMania.txt";
+            }
+            else if (jogo.GetType().Name == typeof(JogoLotoFacil).Name)
+            {
+                arquivo = "LotoFacil.txt";
+            }
+            else if (jogo.GetType().Name == typeof(JogoMegaSena).Name)
+            {
+                arquivo = "MegaSena.txt";
+            }
+
+            if (!string.IsNullOrEmpty(arquivo))
+            {
+                var ultimoResultados = System.IO.File.ReadAllLines(LocalArquivos + arquivo);
+                return ultimoResultados.ToList();
+            }
+
+
+            if (arquivo == typeof(JogoDuplaSena).Name)
+            {
+                var historicoSorteios = System.IO.File.ReadAllLines(LocalArquivos + "DuplaSenaSorteio1.txt");
+                var historicoSorteios2 = System.IO.File.ReadAllLines(LocalArquivos + "DuplaSenaSorteio2.txt");
+                List<string> historicoSorteios3 = new List<string>();
+                for (var i = 0; i <= historicoSorteios.Count() - 1; i++)
+                {
+                    historicoSorteios3.Add(historicoSorteios[i]);
+                    historicoSorteios3.Add(historicoSorteios2[i]);
+                }
+                return historicoSorteios3;
+            }
+
+            return new List<string>();
+        }
+
+
     }
 
 }
