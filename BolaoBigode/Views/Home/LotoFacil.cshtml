@@ -1,4 +1,4 @@
-﻿@model BolaoBigode.Models.BolaoBigodeBusinnesObject
+﻿@model BolaoBigode.Models.JogosCaixa
 @using System.Linq
 @{
     var time = Model.IntervaloScriptExecucao;
@@ -27,7 +27,7 @@
 
 @if (Model.TotalJogosEnviar > 0)
 {
-    <input type=button value="Exibir Script" onclick="$('#conteudoScritp').show()"/>
+    <input type=button value="Exibir Script" onclick="$('#conteudoScritp').show()" />
     <textarea id="conteudoScritp" style="display: none;" rows="20" cols="120">
 
         function gravarJogo(myStr) {
