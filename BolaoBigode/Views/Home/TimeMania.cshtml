@@ -20,24 +20,22 @@
         <input type="text" name="TimeManiaTimeInio" placeholder="Time a partir de" value="@Model.TimeManiaTimeInio" />
         <br />
         <input type="submit" value="Pesquisar" />
-        </input>
+        
         <p>Total de Jogos: @Model.JogosDaSorte.Count()</p>
         <div class="row">
-            <fieldset>
                 @foreach (var n in Model.JogosDaSorte.Take(Model.TotalJogosEnviar))
                 {
                     <div class="col-sm-4">@n</div>
                 }
         </div>
     </fieldset>
-    </div>
 </form>
+
 
 @if (Model.TotalJogosEnviar > 0)
 {
     <input type=button value="Exibir Script" onclick="$('#conteudoScritp').show()" />
     <textarea id="conteudoScritp" style="display: none;" rows="20" cols="120">
-
         function gravarJogo(myStr) {
             var strArray = myStr.split(",");
             for (var i = 0; i < strArray.length; i++) {
@@ -65,12 +63,19 @@
         let timeCoracao = @Model.TimeManiaTimeInio;
         let tempoEspera = 1000;
 
+        let usarJogoDe = 0;
+        let usarJogoAte = 0;
+        let posJogo = -1;
         function verificaPares(elemento){
+            posJogo++;
+            if(usarJogoAte > 0 && (posJogo > usarJogoAte || usarJogoDe > posJogo) )
+            {
+               return false;
+            }
             tempoEspera += 5500;
-            setTimeout(function() { gravarJogo(elemento); }, tempoEspera);
+            setTimeout(function() { gravarJogo(elemento); }, tempoEspera);            
         }
 
         arrayNumeros.forEach(verificaPares);
-
     </textarea>
 }
