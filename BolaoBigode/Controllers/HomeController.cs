@@ -26,35 +26,10 @@ namespace BolaoBigode.Controllers
         {
             return View();
         }
-
-        public IActionResult MegaSena(string numerosExcluir, int jogosDe, int jogosAte, int totalJogosEnviar)
-        {
-            ViewBag.JogoTitulo = "Mega Sena";
-            var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject();
-            obj.CarregarMega(numerosExcluir, jogosDe, jogosAte, totalJogosEnviar);
-            return View(obj.JogosCaixa);
-        }
-        public IActionResult LotoFacil(string numerosExcluir, int jogosDe, int jogosAte, int totalJogosEnviar)
-        {
-            ViewBag.JogoTitulo = "Loto Fácil";
-            var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject();
-            obj.CarregarLotoFacil(numerosExcluir, jogosDe, jogosAte, totalJogosEnviar);
-            return View(obj.JogosCaixa);
-        }
-
-        public IActionResult DuplaSena(string numerosExcluir, int jogosDe, int jogosAte, int totalJogosEnviar)
-        {
-            ViewBag.JogoTitulo = "Dupla Sena";
-            var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject();
-            obj.CarregarDuplaSena(numerosExcluir, jogosDe, jogosAte, totalJogosEnviar);
-            return View(obj.JogosCaixa);
-        }
-        public IActionResult TimeMania(string numerosExcluir, int ConsiderarDe,
-            int ConsiderarAte, int TotalJogosEnviar, int TimeManiaTimeInio, string numerosUsar)
-        {
-            ViewBag.JogoTitulo = "Time Mania";
-            var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject();
-            obj.CarregarTimeMania(numerosExcluir, ConsiderarDe, ConsiderarAte, TotalJogosEnviar, numerosUsar);
+        public IActionResult JogoBase(JogosCaixa jogoCaixa = null)
+        {            
+            var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject(jogoCaixa);
+            ViewBag.JogoTitulo = obj.TituloPagina;
             return View(obj.JogosCaixa);
         }
 
