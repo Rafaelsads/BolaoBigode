@@ -17,6 +17,7 @@ namespace BolaoBigode.Models
             TotalJogosEnviar = 100;
         }
         public int? TotalJogosEnviar { get; set; }
+        public int TotalEmSequenciaMaxima { get; set; }
 
         public TipoConcurso TipoConcurso { get; set; }
 

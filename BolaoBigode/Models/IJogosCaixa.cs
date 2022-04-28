@@ -32,5 +32,6 @@ namespace BolaoBigode.Models
         List<string> JogosDaSorte { get; set; }
 
         string JogosDaSorteStringPipe { get; }
+        int TotalEmSequenciaMaxima { get; }
     }
 }

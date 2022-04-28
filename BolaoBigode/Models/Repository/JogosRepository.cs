@@ -28,7 +28,7 @@ namespace BolaoBigode.Models.Repository
 
         public List<string> GetListaItensPorArquivo(JogosCaixa jogo)
         {
-            var arquivo = typeof(JogoTimeMania).Name;
+            var arquivo = string.Empty;
             if (jogo.GetType().Name == typeof(JogoTimeMania).Name)
             {
                 arquivo = "TimeMania.txt";
@@ -49,7 +49,7 @@ namespace BolaoBigode.Models.Repository
             }
 
 
-            if (arquivo == typeof(JogoDuplaSena).Name)
+            if (jogo.GetType().Name == typeof(JogoDuplaSena).Name)
             {
                 var historicoSorteios = System.IO.File.ReadAllLines(LocalArquivos + "DuplaSenaSorteio1.txt");
                 var historicoSorteios2 = System.IO.File.ReadAllLines(LocalArquivos + "DuplaSenaSorteio2.txt");

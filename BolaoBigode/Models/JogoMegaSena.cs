@@ -4,14 +4,6 @@ namespace BolaoBigode.Models
 {
     public class JogoMegaSena : JogosCaixa, IJogosCaixa
     {
-        public JogoMegaSena() : base()
-        {
-            QuantidadeDezenasJogoMinimoNumerosEscolher = 6;
-            QuantidadeDezenasRepetidasSemPremio = 4;
-            DezenaMaximaPossivel = 59;
-            RandNumeroAleadorioDe = 1;
-            RandNumeroAleadorioAte = 59;
-        }
         public JogoMegaSena(IJogosCaixa jogo) : base()
         {
             QuantidadeDezenasJogoMinimoNumerosEscolher = jogo.QuantidadeDezenasJogoMinimoNumerosEscolher;
@@ -24,6 +16,13 @@ namespace BolaoBigode.Models
             NumerosUsarNoJogo = jogo.NumerosUsarNoJogo;
             NumerosUsarNoJogoView = jogo.NumerosUsarNoJogoView;
             TipoConcurso = jogo.TipoConcurso;
+
+            QuantidadeDezenasJogoMinimoNumerosEscolher = 6;
+            QuantidadeDezenasRepetidasSemPremio = 4;
+            DezenaMaximaPossivel = 59;
+            RandNumeroAleadorioDe = 1;
+            RandNumeroAleadorioAte = 59;
+            TotalEmSequenciaMaxima = 2;
         }
 
 

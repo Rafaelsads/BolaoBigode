@@ -138,7 +138,13 @@ namespace BolaoBigode.Models
             var ultimoResultados = new List<string>();
 
             for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
-                ultimoResultados.Add(historicoSorteios[j]);
+            {
+                try
+                {
+                    ultimoResultados.Add(historicoSorteios[j]);
+                }
+                catch { }
+            }
 
             #endregion
 
@@ -223,7 +229,13 @@ namespace BolaoBigode.Models
             var ultimoResultados = new List<string>();
 
             for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
-                ultimoResultados.Add(historicoSorteios[j]);
+            {
+                try
+                {
+                    ultimoResultados.Add(historicoSorteios[j]);
+                }
+                catch { }
+            }
 
             #endregion
 
@@ -279,7 +291,11 @@ namespace BolaoBigode.Models
             var ultimoResultados = new List<string>();
             var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
             for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
-                ultimoResultados.Add(historicoSorteios[j]);
+                try
+                {
+                    ultimoResultados.Add(historicoSorteios[j]);
+                }
+                catch { }
 
             #endregion
 
@@ -348,7 +364,7 @@ namespace BolaoBigode.Models
                     nseqAnterior = nseq;
                 }
 
-                if (totalSequencia > 3)
+                if (totalSequencia > JogosCaixa.TotalEmSequenciaMaxima)
                 {
                     jogosSimilares.Add(stringEmAnalise);
                     continue;

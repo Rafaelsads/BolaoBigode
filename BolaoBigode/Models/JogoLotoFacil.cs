@@ -2,14 +2,6 @@
 {
     public class JogoLotoFacil : JogosCaixa, IJogosCaixa
     {
-        public JogoLotoFacil() : base()
-        {
-            QuantidadeDezenasJogoMinimoNumerosEscolher = 15;
-            QuantidadeDezenasRepetidasSemPremio = 4;
-            DezenaMaximaPossivel = 25;
-            RandNumeroAleadorioDe = 1;
-            RandNumeroAleadorioAte = 20;
-        }
         public JogoLotoFacil(IJogosCaixa jogo) : base()
         {
             QuantidadeDezenasJogoMinimoNumerosEscolher = jogo.QuantidadeDezenasJogoMinimoNumerosEscolher;
@@ -22,6 +14,13 @@
             NumerosUsarNoJogo = jogo.NumerosUsarNoJogo;
             NumerosUsarNoJogoView = jogo.NumerosUsarNoJogoView;
             TipoConcurso = jogo.TipoConcurso;
+
+            QuantidadeDezenasJogoMinimoNumerosEscolher = 15;
+            QuantidadeDezenasRepetidasSemPremio = 4;
+            DezenaMaximaPossivel = 25;
+            RandNumeroAleadorioDe = 1;
+            RandNumeroAleadorioAte = 20;
+            TotalEmSequenciaMaxima = 8;
         }
     }
 
