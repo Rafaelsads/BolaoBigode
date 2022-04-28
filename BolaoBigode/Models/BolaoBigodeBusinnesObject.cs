@@ -62,26 +62,26 @@ namespace BolaoBigode.Models
             Start();
         }
 
-        // só aqui usa o tipo?
+        // Transforma o jogo no tipo informado
         private IJogosCaixa GetNew(IJogosCaixa jogoCaixa)
         {
             if (jogoCaixa.TipoConcurso == Enuns.TipoConcurso.TimeMania)
             {
-                return new JogoTimeMania();
+                return new JogoTimeMania(jogoCaixa);
             }
             else if (jogoCaixa.TipoConcurso == Enuns.TipoConcurso.MegaSena)
             {
-                return new JogoMegaSena();
+                return new JogoMegaSena(jogoCaixa);
             }
             else if (jogoCaixa.TipoConcurso == Enuns.TipoConcurso.DuplaSena)
             {
-                return new JogoDuplaSena();
+                return new JogoDuplaSena(jogoCaixa);
             }
             else if (jogoCaixa.TipoConcurso == Enuns.TipoConcurso.LotoFacil)
             {
-                return new JogoLotoFacil();
+                return new JogoLotoFacil(jogoCaixa);
             }
-            return new JogosCaixa();
+            return jogoCaixa;
         }
 
         private void Start()
@@ -329,6 +329,10 @@ namespace BolaoBigode.Models
             List<string> jogosSimilares = new List<string>();
             foreach (var stringEmAnalise in jogos)
             {
+                if (string.IsNullOrEmpty(stringEmAnalise))
+                {
+                    continue;
+                }
                 var numerosJogoEmAnalise = stringEmAnalise.Split(',').Select(Int32.Parse).ToList();
 
                 // retira jogos com números em sequencia

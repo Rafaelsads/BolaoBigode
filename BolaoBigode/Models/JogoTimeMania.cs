@@ -10,6 +10,19 @@
             RandNumeroAleadorioDe = 1;
             RandNumeroAleadorioAte = 80;
         }
+        public JogoTimeMania(IJogosCaixa jogo) : base()
+        {
+            QuantidadeDezenasJogoMinimoNumerosEscolher = jogo.QuantidadeDezenasJogoMinimoNumerosEscolher;
+            QuantidadeDezenasRepetidasSemPremio = jogo.QuantidadeDezenasRepetidasSemPremio;
+            DezenaMaximaPossivel = jogo.DezenaMaximaPossivel;
+            RandNumeroAleadorioDe = jogo.RandNumeroAleadorioDe;
+            RandNumeroAleadorioAte = jogo.RandNumeroAleadorioAte;
+            NumerosIgnorarJogo = jogo.NumerosIgnorarJogo;
+            NumerosIgnorarJogoView = jogo.NumerosIgnorarJogoView;
+            NumerosUsarNoJogo = jogo.NumerosUsarNoJogo;
+            NumerosUsarNoJogoView = jogo.NumerosUsarNoJogoView;
+            TipoConcurso = jogo.TipoConcurso;
+        }
     }
 
 }
