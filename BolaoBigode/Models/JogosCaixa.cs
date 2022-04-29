@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using BolaoBigode.Models.Enuns;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace BolaoBigode.Models
@@ -13,10 +14,37 @@ namespace BolaoBigode.Models
             IntervaloScriptExecucao = 5000;
             ConsiderarDe = 1;
             ConsiderarAte = 100;
+            TotalJogosEnviar = 100;
         }
-        public int TotalJogosEnviar { get; set; }
+        public JogosCaixa(IJogosCaixa jogo)
+        {
+            QuantidadeDezenasJogoMinimoNumerosEscolher = jogo.QuantidadeDezenasJogoMinimoNumerosEscolher;
+            QuantidadeDezenasRepetidasSemPremio = jogo.QuantidadeDezenasRepetidasSemPremio;
+            DezenaMaximaPossivel = jogo.DezenaMaximaPossivel;
+            RandNumeroAleadorioDe = jogo.RandNumeroAleadorioDe;
+            RandNumeroAleadorioAte = jogo.RandNumeroAleadorioAte;
+            NumerosIgnorarJogo = jogo.NumerosIgnorarJogo;
+            NumerosIgnorarJogoView = jogo.NumerosIgnorarJogoView;
+            NumerosUsarNoJogo = jogo.NumerosUsarNoJogo;
+            NumerosUsarNoJogoView = jogo.NumerosUsarNoJogoView;
+            ConsiderarDe = jogo.ConsiderarDe;
+            ConsiderarAte = jogo.ConsiderarAte;
+            TipoConcurso = jogo.TipoConcurso;
+        }
+
+        public int? TotalJogosEnviar { get; set; }
+        public int TotalEmSequenciaMaxima { get; set; }
+
+        public TipoConcurso TipoConcurso { get; set; }
 
         public int TimeManiaTimeInio { get; set; }
+        public int? ConsiderarDe { get; set; }
+        public int? ConsiderarAte { get; set; }
+        public int QuantidadeDezenasJogoMinimoNumerosEscolher { get; set; }
+        public int QuantidadeDezenasRepetidasSemPremio { get; set; }
+        public int DezenaMaximaPossivel { get; set; }
+        public int RandNumeroAleadorioDe { get; set; }
+        public int RandNumeroAleadorioAte { get; set; }
 
         public List<string> JogosSimilares { get; set; }
 
@@ -34,7 +62,10 @@ namespace BolaoBigode.Models
                     _numerosIgnorarJogo = value;
             }
         }
+        public string NumerosIgnorarJogoView { get; set; }
         private List<int> _numerosUsarNoJogo { get; set; }
+
+        public string NumerosUsarNoJogoView { get; set; }
         public List<int> NumerosUsarNoJogo
         {
             get { return _numerosUsarNoJogo; }
@@ -49,20 +80,32 @@ namespace BolaoBigode.Models
 
         public List<string> MensagensTeste { get; set; }
 
-        public int ConsiderarDe { get; set; }
-        public int ConsiderarAte { get; set; }
-        public int QuantidadeDezenasJogoMinimoNumerosEscolher { get; set; }
-        public int QuantidadeDezenasRepetidasSemPremio { get; set; }
-        public int DezenaMaximaPossivel { get; set; }
-        public int RandNumeroAleadorioDe { get; set; }
-        public int RandNumeroAleadorioAte { get; set; }
         public List<string> JogosDaSorte { get; set; }
+
+        public List<string> JogosDaSorteExibir
+        {
+            get
+            {
+                var t = TotalJogosEnviar;
+                if (t == null || t == 0)
+                {
+                    return new List<string>();
+                }
+                return JogosDaSorte.Take((int)t).ToList();
+            }
+        }
 
         public string JogosDaSorteStringPipe
         {
             get
             {
-                return string.Join("|", JogosDaSorte.Take(TotalJogosEnviar));
+                var t = TotalJogosEnviar;
+                if (t == null || t == 0)
+                {
+                    return string.Join("|", JogosDaSorte);
+                }
+
+                return string.Join("|", JogosDaSorte.Take((int)t));
             }
         }
     }

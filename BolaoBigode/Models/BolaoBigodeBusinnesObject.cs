@@ -20,30 +20,88 @@ namespace BolaoBigode.Models
                 return path;
             }
         }
-        public BolaoBigodeBusinnesObject()
+
+        public dynamic TituloPagina
+        {
+            get
+            {
+                if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.TimeMania)
+                {
+                    return "Time Mania";
+                }
+                else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.MegaSena)
+                {
+                    return "Mega Sena";
+                }
+                else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.DuplaSena)
+                {
+                    return "Dupla Sena";
+                }
+                else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.LotoFacil)
+                {
+                    return "Loto Fácil";
+                }
+                return "Não definido";
+            }
+        }
+
+        public BolaoBigodeBusinnesObject(IJogosCaixa jogoCaixa)
         {
             _jogosRepository = new JogosRepository();
+            CarregarJogo(jogoCaixa);
         }
 
-        public void CarregarMega(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 100, int totalJogosEnviar = 100)
+        public void CarregarJogo(IJogosCaixa jogoCaixa)
         {
-            JogosCaixa = new JogoMegaSena();
-            CarregarParametros(numerosUltimoSorteio, considerarDe, considerarAte, totalJogosEnviar);
-            NumerosBolaoMega();
+            JogosCaixa = GetNew(jogoCaixa);
+            JogosCaixa.NumerosIgnorarJogo = string.IsNullOrEmpty(jogoCaixa.NumerosIgnorarJogoView) ? new List<int>() : jogoCaixa.NumerosIgnorarJogoView.Split(",").Select(s => int.Parse(s)).ToList();
+            JogosCaixa.NumerosUsarNoJogo = string.IsNullOrEmpty(jogoCaixa.NumerosUsarNoJogoView) ? new List<int>() : jogoCaixa.NumerosUsarNoJogoView.Split(",").Select(s => int.Parse(s)).ToList();
+            JogosCaixa.TotalJogosEnviar = jogoCaixa.TotalJogosEnviar ?? 0;
+            JogosCaixa.ConsiderarDe = jogoCaixa.ConsiderarDe;
+            JogosCaixa.ConsiderarAte = jogoCaixa.ConsiderarAte;
+            Start();
         }
 
-        public void CarregarDuplaSena(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 100, int totalJogosEnviar = 100)
+        // Transforma o jogo no tipo informado
+        private IJogosCaixa GetNew(IJogosCaixa jogoCaixa)
         {
-            JogosCaixa = new JogoDuplaSena();
-            CarregarParametros(numerosUltimoSorteio, considerarDe, considerarAte, totalJogosEnviar, null);
-            NumerosDuplaSena();
+            if (jogoCaixa.TipoConcurso == Enuns.TipoConcurso.TimeMania)
+            {
+                return new JogoTimeMania(jogoCaixa);
+            }
+            else if (jogoCaixa.TipoConcurso == Enuns.TipoConcurso.MegaSena)
+            {
+                return new JogoMegaSena(jogoCaixa);
+            }
+            else if (jogoCaixa.TipoConcurso == Enuns.TipoConcurso.DuplaSena)
+            {
+                return new JogoDuplaSena(jogoCaixa);
+            }
+            else if (jogoCaixa.TipoConcurso == Enuns.TipoConcurso.LotoFacil)
+            {
+                return new JogoLotoFacil(jogoCaixa);
+            }
+            return jogoCaixa;
         }
 
-        public void CarregarTimeMania(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 500, int totalJogosEnviar = 200, string numerosUltimoUsar = "")
+        private void Start()
         {
-            JogosCaixa = new JogoTimeMania();
-            CarregarParametros(numerosUltimoSorteio, considerarDe, considerarAte, totalJogosEnviar, numerosUltimoUsar);
-            NumerosTimeMania();
+            if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.TimeMania)
+            {
+                NumerosTimeMania();
+            }
+            else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.MegaSena)
+            {
+                NumerosBolaoMega();
+            }
+            else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.DuplaSena)
+            {
+                NumerosDuplaSena();
+            }
+            else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.LotoFacil)
+            {
+                NumerosBolaoLoteFacil();
+            }
         }
 
         private void CarregarParametros(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 500, int totalJogosEnviar = 200, string numerosUltimoUsar = "")
@@ -53,12 +111,6 @@ namespace BolaoBigode.Models
             JogosCaixa.TotalJogosEnviar = totalJogosEnviar;
             JogosCaixa.ConsiderarAte = considerarAte;
             JogosCaixa.ConsiderarDe = considerarDe;
-        }
-        public void CarregarLotoFacil(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 100, int totalJogosEnviar = 100)
-        {
-            JogosCaixa = new JogoLotoFacil();
-            CarregarParametros(numerosUltimoSorteio, considerarDe, considerarAte, totalJogosEnviar, null);
-            NumerosBolaoLoteFacil();
         }
         public void NumerosBolaoMega()
         {
@@ -85,8 +137,14 @@ namespace BolaoBigode.Models
             var list = new List<int>();
             var ultimoResultados = new List<string>();
 
-            for (var j = JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
-                ultimoResultados.Add(historicoSorteios[j]);
+            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
+            {
+                try
+                {
+                    ultimoResultados.Add(historicoSorteios[j]);
+                }
+                catch { }
+            }
 
             #endregion
 
@@ -170,8 +228,14 @@ namespace BolaoBigode.Models
             var list = new List<int>();
             var ultimoResultados = new List<string>();
 
-            for (var j = JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
-                ultimoResultados.Add(historicoSorteios[j]);
+            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
+            {
+                try
+                {
+                    ultimoResultados.Add(historicoSorteios[j]);
+                }
+                catch { }
+            }
 
             #endregion
 
@@ -226,8 +290,12 @@ namespace BolaoBigode.Models
             var list = new List<int>();
             var ultimoResultados = new List<string>();
             var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
-            for (var j = JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
-                ultimoResultados.Add(historicoSorteios[j]);
+            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
+                try
+                {
+                    ultimoResultados.Add(historicoSorteios[j]);
+                }
+                catch { }
 
             #endregion
 
@@ -277,6 +345,10 @@ namespace BolaoBigode.Models
             List<string> jogosSimilares = new List<string>();
             foreach (var stringEmAnalise in jogos)
             {
+                if (string.IsNullOrEmpty(stringEmAnalise))
+                {
+                    continue;
+                }
                 var numerosJogoEmAnalise = stringEmAnalise.Split(',').Select(Int32.Parse).ToList();
 
                 // retira jogos com números em sequencia
@@ -292,7 +364,7 @@ namespace BolaoBigode.Models
                     nseqAnterior = nseq;
                 }
 
-                if (totalSequencia > 3)
+                if (totalSequencia > JogosCaixa.TotalEmSequenciaMaxima)
                 {
                     jogosSimilares.Add(stringEmAnalise);
                     continue;

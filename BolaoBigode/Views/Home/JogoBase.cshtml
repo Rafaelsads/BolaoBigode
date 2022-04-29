@@ -4,12 +4,12 @@
     var time = Model.IntervaloScriptExecucao;
 }
 
-<form class="text-center" action="/Home/TimeMania">
+<form class="text-center" action="/Home/JogoBase">
     <h1 class="display-4">@ViewBag.JogoTitulo</h1>
     <fieldset>
-        <input type="text" name="numerosExcluir" value="" style="width: 600px" placeholder="Excluir os seguintes números" />
+        <input type="text" name="NumerosIgnorarJogoView" value="" style="width: 600px" placeholder="Excluir os seguintes números" value="@Model.NumerosIgnorarJogoView" />
         <br />
-        <input type="text" name="numerosUsar" value="" style="width: 600px" placeholder="Utilizar os seguintes números" />
+        <input type="text" name="NumerosUsarNoJogoView" value="" style="width: 600px" placeholder="Utilizar os seguintes números"  value="@Model.NumerosUsarNoJogoView"/>
         <br />
         <input type="text" name="ConsiderarDe" placeholder="Considerar a partir de" value="@Model.ConsiderarDe" />
         <br />
@@ -23,12 +23,13 @@
         
         <p>Total de Jogos: @Model.JogosDaSorte.Count()</p>
         <div class="row">
-                @foreach (var n in Model.JogosDaSorte.Take(Model.TotalJogosEnviar))
+                @foreach (var n in Model.JogosDaSorteExibir)
                 {
                     <div class="col-sm-4">@n</div>
                 }
         </div>
     </fieldset>
+    <input type="hidden" name="TipoConcurso" value="@((int)Model.TipoConcurso)" />
 </form>
 
 

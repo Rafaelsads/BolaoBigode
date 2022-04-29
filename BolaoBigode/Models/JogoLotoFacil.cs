@@ -2,13 +2,14 @@
 {
     public class JogoLotoFacil : JogosCaixa, IJogosCaixa
     {
-        public JogoLotoFacil() : base()
+        public JogoLotoFacil(IJogosCaixa jogo) : base(jogo)
         {
             QuantidadeDezenasJogoMinimoNumerosEscolher = 15;
-            QuantidadeDezenasRepetidasSemPremio = 4;
+            QuantidadeDezenasRepetidasSemPremio = 13;
             DezenaMaximaPossivel = 25;
             RandNumeroAleadorioDe = 1;
             RandNumeroAleadorioAte = 20;
+            TotalEmSequenciaMaxima = 10;
         }
     }
 

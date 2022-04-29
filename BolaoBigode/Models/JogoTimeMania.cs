@@ -2,13 +2,14 @@
 {
     public class JogoTimeMania : JogosCaixa, IJogosCaixa
     {
-        public JogoTimeMania() : base()
+        public JogoTimeMania(IJogosCaixa jogo) : base(jogo)
         {
             QuantidadeDezenasJogoMinimoNumerosEscolher = 10;
-            QuantidadeDezenasRepetidasSemPremio = 5;            
+            QuantidadeDezenasRepetidasSemPremio = 5;
             DezenaMaximaPossivel = 80;
             RandNumeroAleadorioDe = 1;
             RandNumeroAleadorioAte = 80;
+            TotalEmSequenciaMaxima = 4;
         }
     }
 

@@ -4,7 +4,7 @@ namespace BolaoBigode.Models
 {
     public class JogoDuplaSena : JogosCaixa, IJogosCaixa
     {
-        public JogoDuplaSena() : base()
+        public JogoDuplaSena(IJogosCaixa jogo) : base(jogo)
         {
             QuantidadeDezenasJogoMinimoNumerosEscolher = 6;
             QuantidadeDezenasRepetidasSemPremio = 3;
@@ -12,6 +12,7 @@ namespace BolaoBigode.Models
             DezenaMaximaPossivel = 50;
             RandNumeroAleadorioDe = 1;
             RandNumeroAleadorioAte = 50;
+            TotalEmSequenciaMaxima = 2;
         }
     }
 
