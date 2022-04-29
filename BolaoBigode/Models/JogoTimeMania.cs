@@ -2,19 +2,8 @@
 {
     public class JogoTimeMania : JogosCaixa, IJogosCaixa
     {
-        public JogoTimeMania(IJogosCaixa jogo) : base()
+        public JogoTimeMania(IJogosCaixa jogo) : base(jogo)
         {
-            QuantidadeDezenasJogoMinimoNumerosEscolher = jogo.QuantidadeDezenasJogoMinimoNumerosEscolher;
-            QuantidadeDezenasRepetidasSemPremio = jogo.QuantidadeDezenasRepetidasSemPremio;
-            DezenaMaximaPossivel = jogo.DezenaMaximaPossivel;
-            RandNumeroAleadorioDe = jogo.RandNumeroAleadorioDe;
-            RandNumeroAleadorioAte = jogo.RandNumeroAleadorioAte;
-            NumerosIgnorarJogo = jogo.NumerosIgnorarJogo;
-            NumerosIgnorarJogoView = jogo.NumerosIgnorarJogoView;
-            NumerosUsarNoJogo = jogo.NumerosUsarNoJogo;
-            NumerosUsarNoJogoView = jogo.NumerosUsarNoJogoView;
-            TipoConcurso = jogo.TipoConcurso;
-
             QuantidadeDezenasJogoMinimoNumerosEscolher = 10;
             QuantidadeDezenasRepetidasSemPremio = 5;
             DezenaMaximaPossivel = 80;

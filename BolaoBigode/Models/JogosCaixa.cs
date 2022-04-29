@@ -16,6 +16,22 @@ namespace BolaoBigode.Models
             ConsiderarAte = 100;
             TotalJogosEnviar = 100;
         }
+        public JogosCaixa(IJogosCaixa jogo)
+        {
+            QuantidadeDezenasJogoMinimoNumerosEscolher = jogo.QuantidadeDezenasJogoMinimoNumerosEscolher;
+            QuantidadeDezenasRepetidasSemPremio = jogo.QuantidadeDezenasRepetidasSemPremio;
+            DezenaMaximaPossivel = jogo.DezenaMaximaPossivel;
+            RandNumeroAleadorioDe = jogo.RandNumeroAleadorioDe;
+            RandNumeroAleadorioAte = jogo.RandNumeroAleadorioAte;
+            NumerosIgnorarJogo = jogo.NumerosIgnorarJogo;
+            NumerosIgnorarJogoView = jogo.NumerosIgnorarJogoView;
+            NumerosUsarNoJogo = jogo.NumerosUsarNoJogo;
+            NumerosUsarNoJogoView = jogo.NumerosUsarNoJogoView;
+            ConsiderarDe = jogo.ConsiderarDe;
+            ConsiderarAte = jogo.ConsiderarAte;
+            TipoConcurso = jogo.TipoConcurso;
+        }
+
         public int? TotalJogosEnviar { get; set; }
         public int TotalEmSequenciaMaxima { get; set; }
 

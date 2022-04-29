@@ -4,19 +4,8 @@ namespace BolaoBigode.Models
 {
     public class JogoDuplaSena : JogosCaixa, IJogosCaixa
     {
-        public JogoDuplaSena(IJogosCaixa jogo) : base()
+        public JogoDuplaSena(IJogosCaixa jogo) : base(jogo)
         {
-            QuantidadeDezenasJogoMinimoNumerosEscolher = jogo.QuantidadeDezenasJogoMinimoNumerosEscolher;
-            QuantidadeDezenasRepetidasSemPremio = jogo.QuantidadeDezenasRepetidasSemPremio;
-            DezenaMaximaPossivel = jogo.DezenaMaximaPossivel;
-            RandNumeroAleadorioDe = jogo.RandNumeroAleadorioDe;
-            RandNumeroAleadorioAte = jogo.RandNumeroAleadorioAte;
-            NumerosIgnorarJogo = jogo.NumerosIgnorarJogo;
-            NumerosIgnorarJogoView = jogo.NumerosIgnorarJogoView;
-            NumerosUsarNoJogo = jogo.NumerosUsarNoJogo;
-            NumerosUsarNoJogoView = jogo.NumerosUsarNoJogoView;
-            TipoConcurso = jogo.TipoConcurso;
-
             QuantidadeDezenasJogoMinimoNumerosEscolher = 6;
             QuantidadeDezenasRepetidasSemPremio = 3;
             IntervaloScriptExecucao = 300;
