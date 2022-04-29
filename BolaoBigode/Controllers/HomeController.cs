@@ -11,6 +11,17 @@ namespace BolaoBigode.Controllers
     if("08,33,40,42,48,51".indexOf($( this ).text()) != -1){
         $( this ).css("color", "red");
     }
+    
+    
+    //lotomania não tem como fazer lógica
+let tempoEspera = 1000;
+        for(let i = 0; i < 30; i = i + 1 ) {
+            tempoEspera += 7500;
+            setTimeout(function() { $("#completeojogo").click(); }, tempoEspera);
+            setTimeout(function() { $("#apostaEspelho").click(); }, tempoEspera+300);
+            setTimeout(function() { $("#colocarnocarrinho").click(); }, tempoEspera+600);
+        }
+    
 });
      */
     public class HomeController : Controller
