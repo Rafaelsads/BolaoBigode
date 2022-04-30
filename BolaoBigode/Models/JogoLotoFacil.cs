@@ -8,8 +8,8 @@
             QuantidadeDezenasRepetidasSemPremio = 13;
             DezenaMaximaPossivel = 25;
             RandNumeroAleadorioDe = 1;
-            RandNumeroAleadorioAte = 20;
-            TotalEmSequenciaMaxima = 10;
+            RandNumeroAleadorioAte = 25;
+            TotalEmSequenciaMaxima = 11;
         }
     }
 

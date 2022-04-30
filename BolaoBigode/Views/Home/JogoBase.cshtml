@@ -47,25 +47,28 @@
                 $('#n0' + num).click();
             }
 
-            $(".data-selecionar-time-do-coracao")[timeCoracao].click();
+            if(timeCoracao > 0){
+                
+                $(".data-selecionar-time-do-coracao")[timeCoracao].click();
 
-            timeCoracao++;
+                timeCoracao++;
 
-            if(timeCoracao > timeCoracaoMax)
-            {
-                timeCoracao = 0;
+                if(timeCoracao > $(".data-selecionar-time-do-coracao").size())
+                {
+                    timeCoracao = 0;
+                }
             }
 
-             $("#colocarnocarrinho").click();
+            $("#colocarnocarrinho").click();
         }
 
         let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
-        let timeCoracaoMax = $(".data-selecionar-time-do-coracao").size();
+        
         let timeCoracao = @Model.TimeManiaTimeInio;
         let tempoEspera = 1000;
 
-        let usarJogoDe = 0;
-        let usarJogoAte = 0;
+        let usarJogoDe = @Model.ConsiderarDe;
+        let usarJogoAte = @Model.ConsiderarAte;
         let posJogo = -1;
         function verificaPares(elemento){
             posJogo++;

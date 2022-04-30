@@ -298,6 +298,7 @@ namespace BolaoBigode.Models
 
         public void NumerosBolaoLoteFacil()
         {
+            //var testeseq  = CheckTotalSequequencia();
             #region
             var list = new List<int>();
             var ultimoResultados = new List<string>();
@@ -437,6 +438,46 @@ namespace BolaoBigode.Models
 
             JogosCaixa.JogosSimilares = jogosSimilares;
             JogosCaixa.JogosDaSorte = jogos.Where(s => !jogosSimilares.Contains(s)).ToList();
+        }
+
+        public Dictionary<int, int> CheckTotalSequequencia()
+        {
+            var dicSequencias = new Dictionary<int,  int>();
+            for(var i = 0; i < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; i++)
+            {
+                dicSequencias.Add(i, 0);
+            }
+            var ultimoResultados = new List<string>();
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
+            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
+                try
+                {
+                    ultimoResultados.Add(historicoSorteios[j]);
+                }
+                catch { }
+
+            List<string> jogosSimilares = new List<string>();
+            foreach (var checkS in ultimoResultados)
+            {
+
+                var numerosJogoVerificar = checkS.Split(',').Select(Int32.Parse).ToList();
+
+                var totalSequencia = 0;
+                var nseqAnterior = 0;
+                foreach (var nseq in numerosJogoVerificar.OrderBy(o => o))
+                {
+                    if (nseqAnterior + 1 == nseq && nseq != 1)
+                    {
+                        totalSequencia++;
+                    }
+
+                    nseqAnterior = nseq;
+                }
+                var valor = dicSequencias.Select(s => s).Where(w => w.Key == totalSequencia).Select(s => s.Value).First();
+                dicSequencias.Remove(totalSequencia);
+                dicSequencias.Add(totalSequencia, valor + 1);
+            }
+            return dicSequencias;
         }
 
         public int AchaNumeroPremiado(int numero, int regra)
