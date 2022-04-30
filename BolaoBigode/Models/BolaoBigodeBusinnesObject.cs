@@ -41,6 +41,10 @@ namespace BolaoBigode.Models
                 {
                     return "Loto Fácil";
                 }
+                else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.DiaDeSorte)
+                {
+                    return "Dia de Sorte";
+                }
                 return "Não definido";
             }
         }
@@ -81,6 +85,10 @@ namespace BolaoBigode.Models
             {
                 return new JogoLotoFacil(jogoCaixa);
             }
+            else if (jogoCaixa.TipoConcurso == Enuns.TipoConcurso.DiaDeSorte)
+            {
+                return new JogoDiaDeSorte(jogoCaixa);
+            }
             return jogoCaixa;
         }
 
@@ -101,6 +109,10 @@ namespace BolaoBigode.Models
             else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.LotoFacil)
             {
                 NumerosBolaoLoteFacil();
+            }
+            else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.DiaDeSorte)
+            {
+                NumerosDuplaSena();
             }
         }
 

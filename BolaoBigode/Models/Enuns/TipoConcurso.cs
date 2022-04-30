@@ -11,5 +11,6 @@ namespace BolaoBigode.Models.Enuns
         TimeMania,
         LotoFacil,
         DuplaSena,
+        DiaDeSorte
     }
 }
