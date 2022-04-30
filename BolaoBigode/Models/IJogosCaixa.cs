@@ -25,6 +25,7 @@ namespace BolaoBigode.Models
         int? ConsiderarDe { get; set; }
         int? ConsiderarAte { get; set; }
         int QuantidadeDezenasJogoMinimoNumerosEscolher { get; set; }
+        int DiferencaMaximaParImpar { get; set; }
         int QuantidadeDezenasRepetidasSemPremio { get; set; }
         int DezenaMaximaPossivel { get; set; }
         int RandNumeroAleadorioDe { get; set; }

@@ -298,7 +298,7 @@ namespace BolaoBigode.Models
 
         public void NumerosBolaoLoteFacil()
         {
-            //var testeseq  = CheckTotalSequequencia();
+            var testeseq = CheckTotalSequequenciaMaxima();
             #region
             var list = new List<int>();
             var ultimoResultados = new List<string>();
@@ -349,7 +349,7 @@ namespace BolaoBigode.Models
                 }
             }
 
-            var jogosGerados = listJogos.Distinct().OrderBy(o => o).ToList();
+            var jogosGerados = listJogos.Distinct().ToList();
             RetiraJogosComBaixaProbabilidadePorSemelhanca(jogosGerados);
         }
 
@@ -364,28 +364,16 @@ namespace BolaoBigode.Models
                 }
                 var numerosJogoEmAnalise = stringEmAnalise.Split(',').Select(Int32.Parse).ToList();
 
-                // retira jogos com números em sequencia
-                var totalSequencia = 0;
-                var nseqAnterior = 0;
-                foreach (var nseq in numerosJogoEmAnalise.OrderBy(o => o))
-                {
-                    if (nseqAnterior + 1 == nseq && nseq != 1)
-                    {
-                        totalSequencia++;
-                    }
+                int maiorSequenciaDoJogo = AcharMaiorSequenciaJogo(numerosJogoEmAnalise);
 
-                    nseqAnterior = nseq;
-                }
-
-                if (totalSequencia > JogosCaixa.TotalEmSequenciaMaxima)
+                if (maiorSequenciaDoJogo > JogosCaixa.TotalEmSequenciaMaxima)
                 {
                     jogosSimilares.Add(stringEmAnalise);
                     continue;
                 }
                 // fim SEQUENCIA
 
-                // RETIRA jogos com só pares ou só impares
-                var maximoParImpartTotais = (JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher - 1);
+                // RETIRA jogos com só pares ou só impares                
                 foreach (var checkS in jogos)
                 {
                     if (jogosSimilares.Contains(checkS) || stringEmAnalise == checkS)
@@ -410,7 +398,7 @@ namespace BolaoBigode.Models
                     }
 
                     // maioria de número pares 'ou exclusivo' maioria de impar
-                    if (par > maximoParImpartTotais || impar > maximoParImpartTotais)
+                    if (Math.Abs(par - impar) > JogosCaixa.DiferencaMaximaParImpar)
                     {
                         jogosSimilares.Add(checkS);
                         continue;
@@ -440,10 +428,10 @@ namespace BolaoBigode.Models
             JogosCaixa.JogosDaSorte = jogos.Where(s => !jogosSimilares.Contains(s)).ToList();
         }
 
-        public Dictionary<int, int> CheckTotalSequequencia()
+        public Dictionary<int, int> CheckTotalSequequenciaMaxima()
         {
-            var dicSequencias = new Dictionary<int,  int>();
-            for(var i = 0; i < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; i++)
+            var dicSequencias = new Dictionary<int, int>();
+            for (var i = 0; i < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; i++)
             {
                 dicSequencias.Add(i, 0);
             }
@@ -459,25 +447,40 @@ namespace BolaoBigode.Models
             List<string> jogosSimilares = new List<string>();
             foreach (var checkS in ultimoResultados)
             {
-
                 var numerosJogoVerificar = checkS.Split(',').Select(Int32.Parse).ToList();
 
-                var totalSequencia = 0;
-                var nseqAnterior = 0;
-                foreach (var nseq in numerosJogoVerificar.OrderBy(o => o))
-                {
-                    if (nseqAnterior + 1 == nseq && nseq != 1)
-                    {
-                        totalSequencia++;
-                    }
+                int maiorSequenciaDoJogo = AcharMaiorSequenciaJogo(numerosJogoVerificar);
 
-                    nseqAnterior = nseq;
-                }
-                var valor = dicSequencias.Select(s => s).Where(w => w.Key == totalSequencia).Select(s => s.Value).First();
-                dicSequencias.Remove(totalSequencia);
-                dicSequencias.Add(totalSequencia, valor + 1);
+                var valor = dicSequencias.Select(s => s).Where(w => w.Key == maiorSequenciaDoJogo).Select(s => s.Value).First();
+                dicSequencias.Remove(maiorSequenciaDoJogo);
+                dicSequencias.Add(maiorSequenciaDoJogo, valor + 1);
             }
             return dicSequencias;
+        }
+
+        private int AcharMaiorSequenciaJogo(List<int> numerosJogoVerificar)
+        {
+            var totalSequencia = 1;
+            var nseqAnterior = 0;
+            var maiorSequenciaDoJogo = 0;
+            foreach (var nseq in numerosJogoVerificar.OrderBy(o => o))
+            {
+                if (nseqAnterior + 1 == nseq && nseq != 1)
+                {
+                    totalSequencia++;
+                }
+                else
+                {
+                    if (totalSequencia > maiorSequenciaDoJogo)
+                    {
+                        maiorSequenciaDoJogo = totalSequencia;
+                    }
+                    totalSequencia = 1;
+                }
+
+                nseqAnterior = nseq;
+            }
+            return maiorSequenciaDoJogo;
         }
 
         public int AchaNumeroPremiado(int numero, int regra)
@@ -587,6 +590,12 @@ namespace BolaoBigode.Models
             {
                 numero = 1;
             }
+
+            if (numero > JogosCaixa.DezenaMaximaPossivel)
+            {
+                return JogosCaixa.DezenaMaximaPossivel;
+            }
+
             return numero;
         }
 

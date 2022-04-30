@@ -15,6 +15,7 @@ namespace BolaoBigode.Models
             ConsiderarDe = 1;
             ConsiderarAte = 100;
             TotalJogosEnviar = 100;
+            DiferencaMaximaParImpar = 2;
         }
         public JogosCaixa(IJogosCaixa jogo)
         {
@@ -34,6 +35,7 @@ namespace BolaoBigode.Models
 
         public int? TotalJogosEnviar { get; set; }
         public int TotalEmSequenciaMaxima { get; set; }
+        public int DiferencaMaximaParImpar { get; set; }
 
         public TipoConcurso TipoConcurso { get; set; }
 
