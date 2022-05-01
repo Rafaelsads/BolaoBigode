@@ -33,7 +33,8 @@ namespace BolaoBigode.Models
         List<string> JogosDaSorte { get; set; }
 
         string JogosDaSorteStringPipe { get; }
-        int TotalEmSequenciaMaxima { get; }
+        int TotalEmSequenciaMaxima { get; set; }
+        int TotalEmSequenciaMinima { get; set; }
 
         /// <summary>
         /// Fornece o histório de sorteio com sequencias

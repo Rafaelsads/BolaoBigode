@@ -44,12 +44,14 @@
                 </tbody>
             </table>
         </div>
-
-        <div class="row">
-            @foreach (var n in Model.JogosDaSorteExibir)
-            {
-                <div class="col-sm-4">@n</div>
-            }
+        <h2>Jogos gerados pela IA Bigode</h2>
+        <div class="table-responsive">
+            <div class="row">
+                @foreach (var n in Model.JogosDaSorteExibir)
+                {
+                    <div class="col-sm-4">@n</div>
+                }
+            </div>
         </div>
     </fieldset>
     <input type="hidden" name="TipoConcurso" value="@((int)Model.TipoConcurso)" />
@@ -58,7 +60,7 @@
 
 @if (Model.TotalJogosEnviar > 0)
 {
-    <input type=button value="Exibir Script" onclick="$('#conteudoScritp').show()" />
+    <input type=button value="Script para cadastro de jogos no site Caixa" onclick="$('#conteudoScritp').show()" />
     <textarea id="conteudoScritp" style="display: none;" rows="20" cols="120">
         function gravarJogo(myStr) {
             var strArray = myStr.split(",");

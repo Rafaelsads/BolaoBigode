@@ -35,6 +35,8 @@ namespace BolaoBigode.Models
 
         public int? TotalJogosEnviar { get; set; }
         public int TotalEmSequenciaMaxima { get; set; }
+        
+        public int TotalEmSequenciaMinima { get; set; }
         public int DiferencaMaximaParImpar { get; set; }
 
         public TipoConcurso TipoConcurso { get; set; }

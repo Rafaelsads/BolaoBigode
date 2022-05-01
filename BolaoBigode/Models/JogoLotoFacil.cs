@@ -9,7 +9,7 @@
             DezenaMaximaPossivel = 25;
             RandNumeroAleadorioDe = 1;
             RandNumeroAleadorioAte = 25;
-            TotalEmSequenciaMaxima = 7;
+            //TotalEmSequenciaMaxima = 7;
             DiferencaMaximaParImpar = 4;
         }
     }

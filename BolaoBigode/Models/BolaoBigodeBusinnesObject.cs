@@ -94,6 +94,7 @@ namespace BolaoBigode.Models
 
         private void Start()
         {
+            CarregarHistoricoSequenciaMaximaMinima();
             if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.TimeMania)
             {
                 NumerosTimeMania();
@@ -114,7 +115,7 @@ namespace BolaoBigode.Models
             {
                 NumerosDuplaSena();
             }
-            CheckTotalSequequenciaMaxima();
+            
         }
 
         public void NumerosBolaoMega()
@@ -356,14 +357,11 @@ namespace BolaoBigode.Models
                 }
                 var numerosJogoEmAnalise = stringEmAnalise.Split(',').Select(Int32.Parse).ToList();
 
-                int maiorSequenciaDoJogo = AcharMaiorSequenciaJogo(numerosJogoEmAnalise);
-
-                if (maiorSequenciaDoJogo > JogosCaixa.TotalEmSequenciaMaxima)
+                if (!JogoEstaEntraASequenciaMaximaEMinima(numerosJogoEmAnalise))
                 {
                     jogosSimilares.Add(stringEmAnalise);
                     continue;
                 }
-                // fim SEQUENCIA
 
                 // maioria de número pares 'ou exclusivo' maioria de impar
                 if (ParImparInvalido(numerosJogoEmAnalise))
@@ -406,6 +404,17 @@ namespace BolaoBigode.Models
             JogosCaixa.JogosDaSorte = jogos.Where(s => !jogosSimilares.Contains(s)).ToList();
         }
 
+        private bool JogoEstaEntraASequenciaMaximaEMinima(List<int> numerosJogoEmAnalise)
+        {
+
+            int maiorSequenciaDoJogo = AcharMaiorSequenciaJogo(numerosJogoEmAnalise);
+            if(JogosCaixa.TotalEmSequenciaMinima >= maiorSequenciaDoJogo && JogosCaixa.TotalEmSequenciaMaxima <= maiorSequenciaDoJogo)
+            {
+                return true;
+            }
+            return false;
+        }
+
         private bool ParImparInvalido(List<int> numerosJogoEmAnalise)
         {
             var par = 0;
@@ -430,7 +439,7 @@ namespace BolaoBigode.Models
             return false;
         }
 
-        public void CheckTotalSequequenciaMaxima()
+        public void CarregarHistoricoSequenciaMaximaMinima()
         {
             var dicSequencias = new Dictionary<int, int>();
             for (var i = 1; i < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; i++)
@@ -458,8 +467,41 @@ namespace BolaoBigode.Models
                 dicSequencias.Add(maiorSequenciaDoJogo, valor + 1);
             }
             JogosCaixa.HistoricoSequenciaJogo = dicSequencias;
+            CarregarSequenciaMaximaEMiniama();
         }
 
+        /// <summary>
+        /// Todo tem uma insidencia de sequencias númercas, ex
+        /// Mega: 1,6,7,10,15,16
+        /// Este jogo possui duas dezes em sequencia, e essa sequencia aparece duas vezes;
+        /// Considerando o hsitórico podemos ver qual a sequencia que mais incide, ou seja 
+        /// podemos ignorar jogos que esteja com sequncias fora de um determinado range
+        /// </summary>
+        public void CarregarSequenciaMaximaEMiniama()
+        {
+            var perTotal = JogosCaixa.HistoricoSequenciaJogo.Select(s => s.Value).Sum();
+            List<int> rangeSequencia = new List<int>();
+            int totalSeq = 0;
+            foreach (var item in JogosCaixa.HistoricoSequenciaJogo.OrderByDescending(o => o.Value))
+            {
+                totalSeq += item.Value;
+                rangeSequencia.Add(item.Key);
+                // se atingiu 80% dos jogos que mais saem, considerando a sequencia termina a lista
+                if ((totalSeq * 100 / perTotal) > 80)
+                {
+                    break;
+                }
+            }
+            JogosCaixa.TotalEmSequenciaMinima = rangeSequencia.Select(s => s).Min();
+            JogosCaixa.TotalEmSequenciaMaxima = rangeSequencia.Select(s => s).Max();
+        }
+
+        /// <summary>
+        /// Encontro a maior sequencia em cada jogo, exemplo 1,2,4,5,6,8
+        /// A maior sequencia é 4,5,6 = 3 dezenas
+        /// </summary>
+        /// <param name="numerosJogoVerificar"></param>
+        /// <returns></returns>
         private int AcharMaiorSequenciaJogo(List<int> numerosJogoVerificar)
         {
             var totalSequencia = 1;
