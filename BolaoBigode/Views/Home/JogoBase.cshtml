@@ -9,7 +9,7 @@
     <fieldset>
         <input type="text" name="NumerosIgnorarJogoView" value="" style="width: 600px" placeholder="Excluir os seguintes números" value="@Model.NumerosIgnorarJogoView" />
         <br />
-        <input type="text" name="NumerosUsarNoJogoView" value="" style="width: 600px" placeholder="Utilizar os seguintes números"  value="@Model.NumerosUsarNoJogoView"/>
+        <input type="text" name="NumerosUsarNoJogoView" value="" style="width: 600px" placeholder="Utilizar os seguintes números" value="@Model.NumerosUsarNoJogoView" />
         <br />
         <input type="text" name="ConsiderarDe" placeholder="Considerar a partir de" value="@Model.ConsiderarDe" />
         <br />
@@ -20,13 +20,36 @@
         <input type="text" name="TimeManiaTimeInio" placeholder="Time a partir de" value="@Model.TimeManiaTimeInio" />
         <br />
         <input type="submit" value="Pesquisar" />
-        
+
         <p>Total de Jogos: @Model.JogosDaSorte.Count()</p>
+
+        <h2>Histórico de números em sequência</h2>
+        <div class="table-responsive">
+            <table class="table table-striped table-sm">
+                <thead>
+                    <tr>
+                        <th scope="col">Em sequência</th>
+                        <th scope="col">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var seq in Model.HistoricoSequenciaJogo)
+                    {
+                        <tr>
+                            <td>@seq.Key</td>
+                            <td>@seq.Value</td>
+                        </tr>
+                    }
+
+                </tbody>
+            </table>
+        </div>
+
         <div class="row">
-                @foreach (var n in Model.JogosDaSorteExibir)
-                {
-                    <div class="col-sm-4">@n</div>
-                }
+            @foreach (var n in Model.JogosDaSorteExibir)
+            {
+                <div class="col-sm-4">@n</div>
+            }
         </div>
     </fieldset>
     <input type="hidden" name="TipoConcurso" value="@((int)Model.TipoConcurso)" />

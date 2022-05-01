@@ -51,7 +51,7 @@ namespace BolaoBigode.Models
         public List<string> JogosSimilares { get; set; }
 
         public int IntervaloScriptExecucao { get; set; }
-
+        public Dictionary<int, int> HistoricoSequenciaJogo { get; set; }
         private List<int> _numerosIgnorarJogo { get; set; }
         public List<int> NumerosIgnorarJogo
         {

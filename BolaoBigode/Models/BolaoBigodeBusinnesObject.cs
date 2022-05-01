@@ -114,16 +114,9 @@ namespace BolaoBigode.Models
             {
                 NumerosDuplaSena();
             }
+            CheckTotalSequequenciaMaxima();
         }
 
-        private void CarregarParametros(string numerosUltimoSorteio = "", int considerarDe = 1, int considerarAte = 500, int totalJogosEnviar = 200, string numerosUltimoUsar = "")
-        {
-            JogosCaixa.NumerosIgnorarJogo = string.IsNullOrEmpty(numerosUltimoSorteio) ? new List<int>() : numerosUltimoSorteio.Split(",").Select(s => int.Parse(s)).ToList();
-            JogosCaixa.NumerosUsarNoJogo = string.IsNullOrEmpty(numerosUltimoUsar) ? new List<int>() : numerosUltimoUsar.Split(",").Select(s => int.Parse(s)).ToList();
-            JogosCaixa.TotalJogosEnviar = totalJogosEnviar;
-            JogosCaixa.ConsiderarAte = considerarAte;
-            JogosCaixa.ConsiderarDe = considerarDe;
-        }
         public void NumerosBolaoMega()
         {
             var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
@@ -298,7 +291,6 @@ namespace BolaoBigode.Models
 
         public void NumerosBolaoLoteFacil()
         {
-            var testeseq = CheckTotalSequequenciaMaxima();
             #region
             var list = new List<int>();
             var ultimoResultados = new List<string>();
@@ -373,6 +365,14 @@ namespace BolaoBigode.Models
                 }
                 // fim SEQUENCIA
 
+                // maioria de número pares 'ou exclusivo' maioria de impar
+                if (ParImparInvalido(numerosJogoEmAnalise))
+                {
+                    jogosSimilares.Add(stringEmAnalise);
+                    continue;
+                }
+                // FIM RETIRAR PAR IMPAR
+
                 // RETIRA jogos com só pares ou só impares                
                 foreach (var checkS in jogos)
                 {
@@ -383,32 +383,10 @@ namespace BolaoBigode.Models
 
                     var numerosJogoVerificar = checkS.Split(',').Select(Int32.Parse).ToList();
 
-                    var par = 0;
-                    var impar = 0;
-                    foreach (var n in numerosJogoVerificar)
-                    {
-                        if (n % 2 == 0)
-                        {
-                            par++;
-                        }
-                        else
-                        {
-                            impar++;
-                        }
-                    }
-
-                    // maioria de número pares 'ou exclusivo' maioria de impar
-                    if (Math.Abs(par - impar) > JogosCaixa.DiferencaMaximaParImpar)
-                    {
-                        jogosSimilares.Add(checkS);
-                        continue;
-                    }
-                    // FIM RETIRAR PAR IMPAR
-
                     numerosJogoVerificar.AddRange(numerosJogoEmAnalise);
                     // se nos 2 conjustos tenho 6 números, um distinct irá retornar lenth 12 se não houver repetição.
                     // quero evitar 3 repetidos 
-                    // O objetivo é que dois ou mais jogos não contenham a repetição de uma quadra.
+                    // O objetivo é que dois ou mais jogos não contenham a repetição de a partir do número mínimo de jogos.
                     var totNumeros = numerosJogoVerificar.Count();
                     var totNumerosUnicos = numerosJogoVerificar.Distinct().Count();
                     var totalNumerosRepetidos = (totNumeros - totNumerosUnicos);
@@ -428,10 +406,34 @@ namespace BolaoBigode.Models
             JogosCaixa.JogosDaSorte = jogos.Where(s => !jogosSimilares.Contains(s)).ToList();
         }
 
-        public Dictionary<int, int> CheckTotalSequequenciaMaxima()
+        private bool ParImparInvalido(List<int> numerosJogoEmAnalise)
+        {
+            var par = 0;
+            var impar = 0;
+            foreach (var n in numerosJogoEmAnalise)
+            {
+                if (n % 2 == 0)
+                {
+                    par++;
+                }
+                else
+                {
+                    impar++;
+                }
+            }
+
+            // maioria de número pares 'ou exclusivo' maioria de impar
+            if (Math.Abs(par - impar) > JogosCaixa.DiferencaMaximaParImpar)
+            {
+                return true;
+            }
+            return false;
+        }
+
+        public void CheckTotalSequequenciaMaxima()
         {
             var dicSequencias = new Dictionary<int, int>();
-            for (var i = 0; i < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; i++)
+            for (var i = 1; i < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; i++)
             {
                 dicSequencias.Add(i, 0);
             }
@@ -447,7 +449,7 @@ namespace BolaoBigode.Models
             List<string> jogosSimilares = new List<string>();
             foreach (var checkS in ultimoResultados)
             {
-                var numerosJogoVerificar = checkS.Split(',').Select(Int32.Parse).ToList();
+                var numerosJogoVerificar = checkS.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
 
                 int maiorSequenciaDoJogo = AcharMaiorSequenciaJogo(numerosJogoVerificar);
 
@@ -455,7 +457,7 @@ namespace BolaoBigode.Models
                 dicSequencias.Remove(maiorSequenciaDoJogo);
                 dicSequencias.Add(maiorSequenciaDoJogo, valor + 1);
             }
-            return dicSequencias;
+            JogosCaixa.HistoricoSequenciaJogo = dicSequencias;
         }
 
         private int AcharMaiorSequenciaJogo(List<int> numerosJogoVerificar)
