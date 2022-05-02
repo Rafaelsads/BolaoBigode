@@ -6,9 +6,21 @@ using System.Diagnostics;
 namespace BolaoBigode.Controllers
 {
     /*
+     * 
+      $( "span" ).each(function( index ) {
+  //console.log( $( this ).text() );
+    if("02,03,04,05,09,10,11,12,13,14,19,21,22,23,25".indexOf($( this ).text()) != -1){
+        $( this ).css("color", "red");
+    }
+ })
+     */
+    /*
+     * 
+     * 
+     * 
      $( ".margemVolante" ).each(function( index ) {
   //console.log( $( this ).text() );
-    if("08,33,40,42,48,51".indexOf($( this ).text()) != -1){
+    if("02,03,04,05,09,10,11,12,13,14,19,21,22,23,25".indexOf($( this ).text()) != -1){
         $( this ).css("color", "red");
     }
     

@@ -47,9 +47,9 @@
         <h2>Jogos gerados pela IA Bigode</h2>
         <div class="table-responsive">
             <div class="row">
-                @foreach (var n in Model.JogosDaSorteExibir)
+                @foreach (var numeros in Model.JogosDaSorteExibir)
                 {
-                    <div class="col-sm-4">@n</div>
+                    <div class="col-sm-4">@foreach (var ni in numeros.Split(',').Select(Int32.Parse).ToList()) { <span id="n@(ni)">@ni</span>}</div>
                 }
             </div>
         </div>
