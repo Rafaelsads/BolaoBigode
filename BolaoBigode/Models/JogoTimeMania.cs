@@ -10,6 +10,7 @@
             RandNumeroAleadorioDe = 1;
             RandNumeroAleadorioAte = 80;
             TotalEmSequenciaMaxima = 4;
+            DiferencaMaximaParImpar = 1;
         }
     }
 

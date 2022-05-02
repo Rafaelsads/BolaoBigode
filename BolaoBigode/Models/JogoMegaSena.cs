@@ -12,6 +12,7 @@ namespace BolaoBigode.Models
             RandNumeroAleadorioDe = 1;
             RandNumeroAleadorioAte = 59;
             TotalEmSequenciaMaxima = 2;
+            DiferencaMaximaParImpar = 2;
         }
 
 

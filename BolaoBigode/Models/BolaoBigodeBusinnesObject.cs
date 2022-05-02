@@ -333,12 +333,20 @@ namespace BolaoBigode.Models
             var perTotal = JogosCaixa.HistoricoSequenciaJogo.Select(s => s.Value).Sum();
             List<int> rangeSequencia = new List<int>();
             int totalSeq = 0;
+
+            var percentualIncidenciaSeq = 85;
+            if(JogosCaixa.TipoConcurso == Enuns.TipoConcurso.DiaDeSorte)
+            {
+                percentualIncidenciaSeq = 95;
+            }
             foreach (var item in JogosCaixa.HistoricoSequenciaJogo.OrderByDescending(o => o.Value))
             {
                 totalSeq += item.Value;
                 rangeSequencia.Add(item.Key);
                 // se atingiu 80% dos jogos que mais saem, considerando a sequencia termina a lista
-                if ((totalSeq * 100 / perTotal) > 85)
+
+
+                if ((totalSeq * 100 / perTotal) > percentualIncidenciaSeq)
                 {
                     break;
                 }

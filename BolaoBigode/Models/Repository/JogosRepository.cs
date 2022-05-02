@@ -41,6 +41,10 @@ namespace BolaoBigode.Models.Repository
             {
                 arquivo = "MegaSena.txt";
             }
+            else if (jogo.GetType().Name == typeof(JogoDiaDeSorte).Name)
+            {
+                arquivo = "DiaDeSorte.txt";
+            }
 
             if (!string.IsNullOrEmpty(arquivo))
             {

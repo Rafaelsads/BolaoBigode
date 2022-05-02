@@ -37,6 +37,8 @@ namespace BolaoBigode.Models
         public int TotalEmSequenciaMaxima { get; set; }
         
         public int TotalEmSequenciaMinima { get; set; }
+
+        // A maioria dos sorteios tem relacao equilibrada entre números impares e pares.
         public int DiferencaMaximaParImpar { get; set; }
 
         public TipoConcurso TipoConcurso { get; set; }
