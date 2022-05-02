@@ -95,109 +95,7 @@ namespace BolaoBigode.Models
         private void Start()
         {
             CarregarHistoricoSequenciaMaximaMinima();
-            if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.TimeMania)
-            {
-                NumerosTimeMania();
-            }
-            else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.MegaSena)
-            {
-                NumerosBolaoMega();
-            }
-            else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.DuplaSena)
-            {
-                NumerosDuplaSena();
-            }
-            else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.LotoFacil)
-            {
-                NumerosBolaoLoteFacil();
-            }
-            else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.DiaDeSorte)
-            {
-                NumerosDuplaSena();
-            }
-            
-        }
-
-        public void NumerosBolaoMega()
-        {
-            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
-            NumerosBolaoMegaEDuplaSena(historicoSorteios);
-        }
-
-        public void NumerosDuplaSena()
-        {
-            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
-            NumerosBolaoMegaEDuplaSena(historicoSorteios);
-        }
-
-        private void NumerosTimeMania()
-        {
-            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
-
-            NumerosBolaoTimeMania(historicoSorteios);
-        }
-
-        public void NumerosBolaoMegaEDuplaSena(List<string> historicoSorteios)
-        {
-            #region
-            var list = new List<int>();
-            var ultimoResultados = new List<string>();
-
-            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
-            {
-                try
-                {
-                    ultimoResultados.Add(historicoSorteios[j]);
-                }
-                catch { }
-            }
-
-            #endregion
-
-            var listJogos = new List<string>();
-            foreach (var s in ultimoResultados)
-            {
-                var numeros = s.Split(',').Select(Int32.Parse).ToList();
-                var numerosRand = new List<int>();
-                var numerosJogoAlternado = new List<int>();
-
-                Random randNum = new Random();
-                while (numerosRand.Count() < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher)
-                {
-                    numerosRand.Add(randNum.Next(1, 20));
-                    numerosRand = numerosRand.Distinct().ToList();
-                }
-
-                for (var pos = 0; pos < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; pos++)
-                {
-                    if (pos < numeros.Count())
-                    {
-                        numerosJogoAlternado.Add(AchaNumeroPremiado(numeros[pos], numerosRand[pos]));
-                    }
-                }
-
-                numerosJogoAlternado = CompletarJogo(numerosJogoAlternado);
-
-
-                if (numerosJogoAlternado.Count() == JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher)
-                {
-                    var jogo = string.Empty;
-                    for (var nn = 0; nn < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; nn++)
-                    {
-                        jogo += numerosJogoAlternado[nn].ToString();
-                        if (JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher - 1 > nn)
-                            jogo += ",";
-                    }
-
-                    if (UltimosSorteios(jogo))
-                    {
-                        listJogos.Add(jogo);
-                    }
-                }
-            }
-
-            var jogosGerados = listJogos.Distinct().OrderBy(o => o).ToList();
-            RetiraJogosComBaixaProbabilidadePorSemelhanca(jogosGerados);
+            NumerosBolaoGenerico();
         }
 
         private List<int> CompletarJogo(List<int> numerosJogoAlternado)
@@ -228,69 +126,7 @@ namespace BolaoBigode.Models
             return numerosJogoAlternado;
         }
 
-        public void NumerosBolaoTimeMania(List<string> historicoSorteios)
-        {
-            #region
-            var list = new List<int>();
-            var ultimoResultados = new List<string>();
-
-            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
-            {
-                try
-                {
-                    ultimoResultados.Add(historicoSorteios[j]);
-                }
-                catch { }
-            }
-
-            #endregion
-
-            var listJogos = new List<string>();
-            foreach (var s in ultimoResultados)
-            {
-                var numeros = s.Split(',').Select(Int32.Parse).ToList();
-                var numerosRand = new List<int>();
-                var numerosJogoAlternado = new List<int>();
-                Random randNum = new Random();
-
-                while (numerosRand.Count() < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher)
-                {
-                    numerosRand.Add(randNum.Next(1, 20));
-                    numerosRand = numerosRand.Distinct().ToList();
-                }
-
-                for (var pos = 0; pos < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; pos++)
-                {
-                    if (pos < numeros.Count())
-                    {
-                        numerosJogoAlternado.Add(AchaNumeroPremiado(numeros[pos], numerosRand[pos]));
-                    }
-                }
-
-                numerosJogoAlternado = CompletarJogo(numerosJogoAlternado);
-
-                if (numerosJogoAlternado.Count() == JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher)
-                {
-                    var jogo = string.Empty;
-                    for (var nn = 0; nn < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; nn++)
-                    {
-                        jogo += numerosJogoAlternado[nn].ToString();
-                        if (JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher - 1 > nn)
-                            jogo += ",";
-                    }
-
-                    if (UltimosSorteios(jogo))
-                    {
-                        listJogos.Add(jogo);
-                    }
-                }
-            }
-
-            var jogosGerados = listJogos.Distinct().ToList();
-            RetiraJogosComBaixaProbabilidadePorSemelhanca(jogosGerados);
-        }
-
-        public void NumerosBolaoLoteFacil()
+        public void NumerosBolaoGenerico()
         {
             #region
             var list = new List<int>();
@@ -321,7 +157,18 @@ namespace BolaoBigode.Models
                 }
 
                 for (var pos = 0; pos < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; pos++)
-                    numerosJogoAlternado.Add(AchaNumeroPremiado(numeros[pos], numerosRand[pos]));
+                {
+                    try
+                    {
+                        // no caso da timemania tem apenas 7 números sorteados mas 10 números são escolhidos
+                        if(pos >= numeros.Count())
+                        {
+                            break;
+                        }
+                        numerosJogoAlternado.Add(AchaNumeroPremiado(numeros[pos], numerosRand[pos]));
+                    }
+                    catch { }
+                }
 
                 numerosJogoAlternado = CompletarJogo(numerosJogoAlternado);
 
@@ -406,13 +253,17 @@ namespace BolaoBigode.Models
 
         private bool JogoEstaEntraASequenciaMaximaEMinima(List<int> numerosJogoEmAnalise)
         {
-
             int maiorSequenciaDoJogo = AcharMaiorSequenciaJogo(numerosJogoEmAnalise);
-            if(JogosCaixa.TotalEmSequenciaMinima >= maiorSequenciaDoJogo && JogosCaixa.TotalEmSequenciaMaxima <= maiorSequenciaDoJogo)
+           
+            if (maiorSequenciaDoJogo < JogosCaixa.TotalEmSequenciaMinima)
             {
-                return true;
+                return false;
             }
-            return false;
+            if (maiorSequenciaDoJogo > JogosCaixa.TotalEmSequenciaMaxima)
+            {
+                return false;
+            }
+            return true;
         }
 
         private bool ParImparInvalido(List<int> numerosJogoEmAnalise)
@@ -487,7 +338,7 @@ namespace BolaoBigode.Models
                 totalSeq += item.Value;
                 rangeSequencia.Add(item.Key);
                 // se atingiu 80% dos jogos que mais saem, considerando a sequencia termina a lista
-                if ((totalSeq * 100 / perTotal) > 80)
+                if ((totalSeq * 100 / perTotal) > 85)
                 {
                     break;
                 }
