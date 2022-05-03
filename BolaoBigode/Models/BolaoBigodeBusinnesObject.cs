@@ -268,6 +268,11 @@ namespace BolaoBigode.Models
             return true;
         }
 
+        /// <summary>
+        /// Retorna se o intevalo do jogo não é a melhor opção da relação peso par ímpar.
+        /// </summary>
+        /// <param name="numerosJogoEmAnalise"></param>
+        /// <returns></returns>
         private bool ParImparInvalido(List<int> numerosJogoEmAnalise)
         {
             var par = 0;
@@ -284,11 +289,14 @@ namespace BolaoBigode.Models
                 }
             }
 
-            // maioria de número pares 'ou exclusivo' maioria de impar
-            if (Math.Abs(par - impar) > JogosCaixa.DiferencaMaximaParImpar)
+            var total = par + impar;
+            var perc = par * 100 / total;
+
+            if (perc <= 30 || perc >= 70)
             {
                 return true;
             }
+
             return false;
         }
 

@@ -1,4 +1,5 @@
 ﻿using BolaoBigode.Models.Enuns;
+using System;
 using System.Collections.Generic;
 
 namespace BolaoBigode.Models
@@ -31,6 +32,7 @@ namespace BolaoBigode.Models
         int QuantidadeDezenasJogoMinimoNumerosEscolher { get; set; }
         int QuantidadeDezenasSorteadasEmConcurso { get; set; }
 
+        [Obsolete("Não é mais utilizado")]
         int DiferencaMaximaParImpar { get; set; }
         int QuantidadeDezenasRepetidasSemPremio { get; set; }
         int DezenaMaximaPossivel { get; set; }
