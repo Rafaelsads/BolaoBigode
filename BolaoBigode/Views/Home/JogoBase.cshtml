@@ -44,7 +44,7 @@
                 </tbody>
             </table>
         </div>
-         <h2>Histórico de totais pares e impares.</h2>
+        <h2>Histórico de totais pares e impares.</h2>
         <div class="table-responsive">
             <table class="table table-striped table-sm">
                 <thead>
@@ -55,11 +55,11 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var seq in Model.PercentuaisParHistorico.GroupBy(g => g).Select(s => new { percPar = s.Key,  totalSimiliar = s.Count()}).OrderByDescending(o => o.totalSimiliar))
+                    @foreach (var seq in Model.PercentuaisParHistorico.GroupBy(g => g).Select(s => new { percPar = s.Key, totalSimiliar = s.Count() }).OrderByDescending(o => o.totalSimiliar))
                     {
-                        var impar = 100 -seq.percPar;
+                        var impar = 100 - seq.percPar;
                         <tr>
-                            <td>@seq.percPar</td>                            
+                            <td>@seq.percPar</td>
                             <td>@impar</td>
                             <td>@seq.totalSimiliar</td>
                         </tr>
@@ -74,7 +74,8 @@
             <div class="row">
                 @foreach (var numeros in Model.JogosDaSorteExibir)
                 {
-                    <div class="col-sm-4">@foreach (var ni in numeros.Split(',').Select(Int32.Parse).ToList()) { <span id="n@(ni)">@ni</span>}</div>
+                    <div class="col-sm-4">@foreach (var ni in numeros.Split(',').Select(Int32.Parse).ToList())
+                    {<span class="n@(ni)">@ni</span>}</div>
                 }
             </div>
         </div>
@@ -132,4 +133,13 @@
 
         arrayNumeros.forEach(verificaPares);
     </textarea>
+    <hr />
+    <textarea>
+        $( ".n20" ).prop("style", "color:red");
+$( ".n33" ).prop("style", "color:red");
+$( ".n37" ).prop("style", "color:red");
+$( ".n38" ).prop("style", "color:red");
+$( ".n49" ).prop("style", "color:red");
+$( ".n50" ).prop("style", "color:red");
+</textarea>
 }
