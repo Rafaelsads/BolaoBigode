@@ -24,7 +24,13 @@ namespace BolaoBigode.Models
 
         int? ConsiderarDe { get; set; }
         int? ConsiderarAte { get; set; }
+
+        /// <summary>
+        /// Quantidade minima de dezenas que devem ser marcadas em cada jogo
+        /// </summary>
         int QuantidadeDezenasJogoMinimoNumerosEscolher { get; set; }
+        int QuantidadeDezenasSorteadasEmConcurso { get; set; }
+
         int DiferencaMaximaParImpar { get; set; }
         int QuantidadeDezenasRepetidasSemPremio { get; set; }
         int DezenaMaximaPossivel { get; set; }
@@ -40,5 +46,7 @@ namespace BolaoBigode.Models
         /// Fornece o histório de sorteio com sequencias
         /// </summary>
         Dictionary<int, int> HistoricoSequenciaJogo { get; set; }
+
+        List<decimal> PercentuaisParHistorico { get; set; }
     }
 }

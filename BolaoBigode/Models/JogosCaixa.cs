@@ -31,6 +31,7 @@ namespace BolaoBigode.Models
             ConsiderarDe = jogo.ConsiderarDe;
             ConsiderarAte = jogo.ConsiderarAte;
             TipoConcurso = jogo.TipoConcurso;
+            QuantidadeDezenasSorteadasEmConcurso = 6;
         }
 
         public int? TotalJogosEnviar { get; set; }
@@ -47,6 +48,7 @@ namespace BolaoBigode.Models
         public int? ConsiderarDe { get; set; }
         public int? ConsiderarAte { get; set; }
         public int QuantidadeDezenasJogoMinimoNumerosEscolher { get; set; }
+        public int QuantidadeDezenasSorteadasEmConcurso { get; set; }
         public int QuantidadeDezenasRepetidasSemPremio { get; set; }
         public int DezenaMaximaPossivel { get; set; }
         public int RandNumeroAleadorioDe { get; set; }
@@ -72,6 +74,7 @@ namespace BolaoBigode.Models
         private List<int> _numerosUsarNoJogo { get; set; }
 
         public string NumerosUsarNoJogoView { get; set; }
+        public List<decimal> PercentuaisParHistorico { get; set; }
         public List<int> NumerosUsarNoJogo
         {
             get { return _numerosUsarNoJogo; }

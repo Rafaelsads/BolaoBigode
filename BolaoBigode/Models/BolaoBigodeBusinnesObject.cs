@@ -95,6 +95,8 @@ namespace BolaoBigode.Models
         private void Start()
         {
             CarregarHistoricoSequenciaMaximaMinima();
+            CarregarSequenciaMaximaEMiniama();
+            CarregarHistoricoPercentualParImpar();
             NumerosBolaoGenerico();
         }
 
@@ -318,7 +320,42 @@ namespace BolaoBigode.Models
                 dicSequencias.Add(maiorSequenciaDoJogo, valor + 1);
             }
             JogosCaixa.HistoricoSequenciaJogo = dicSequencias;
-            CarregarSequenciaMaximaEMiniama();
+        }
+
+        public void CarregarHistoricoPercentualParImpar()
+        {           
+            var ultimoResultados = new List<string>();
+            var percentuaisParHistorico = new List<decimal>();
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
+            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
+                try
+                {
+                    ultimoResultados.Add(historicoSorteios[j]);
+                }
+                catch { }
+
+            List<string> jogosSimilares = new List<string>();
+           
+            foreach (var checkS in ultimoResultados)
+            {
+                var par = 0;
+                var impar = 0;
+                var numerosJogoVerificar = checkS.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
+                foreach(var n in numerosJogoVerificar)
+                {
+                    if ((n % 2) == 0) {
+                        par++;
+                    }
+                    else
+                    {
+                        impar++;
+                    }
+                }
+
+                var perc = (par * 100) / JogosCaixa.QuantidadeDezenasSorteadasEmConcurso;
+                percentuaisParHistorico.Add(perc);
+            }
+            JogosCaixa.PercentuaisParHistorico = percentuaisParHistorico;
         }
 
         /// <summary>
