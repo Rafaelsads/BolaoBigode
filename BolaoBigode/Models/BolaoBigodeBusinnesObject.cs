@@ -97,6 +97,7 @@ namespace BolaoBigode.Models
             CarregarHistoricoSequenciaMaximaMinima();
             CarregarSequenciaMaximaEMiniama();
             CarregarHistoricoPercentualParImpar();
+            CarregarIncidenciaRepeticaoColunaDezena();
             NumerosBolaoGenerico();
         }
 
@@ -163,7 +164,7 @@ namespace BolaoBigode.Models
                     try
                     {
                         // no caso da timemania tem apenas 7 números sorteados mas 10 números são escolhidos
-                        if(pos >= numeros.Count())
+                        if (pos >= numeros.Count())
                         {
                             break;
                         }
@@ -256,7 +257,7 @@ namespace BolaoBigode.Models
         private bool JogoEstaEntraASequenciaMaximaEMinima(List<int> numerosJogoEmAnalise)
         {
             int maiorSequenciaDoJogo = AcharMaiorSequenciaJogo(numerosJogoEmAnalise);
-           
+
             if (maiorSequenciaDoJogo < JogosCaixa.TotalEmSequenciaMinima)
             {
                 return false;
@@ -331,42 +332,6 @@ namespace BolaoBigode.Models
         }
 
         public void CarregarHistoricoPercentualParImpar()
-        {           
-            var ultimoResultados = new List<string>();
-            var percentuaisParHistorico = new List<decimal>();
-            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
-            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
-                try
-                {
-                    ultimoResultados.Add(historicoSorteios[j]);
-                }
-                catch { }
-
-            List<string> jogosSimilares = new List<string>();
-           
-            foreach (var checkS in ultimoResultados)
-            {
-                var par = 0;
-                var impar = 0;
-                var numerosJogoVerificar = checkS.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
-                foreach(var n in numerosJogoVerificar)
-                {
-                    if ((n % 2) == 0) {
-                        par++;
-                    }
-                    else
-                    {
-                        impar++;
-                    }
-                }
-
-                var perc = (par * 100) / JogosCaixa.QuantidadeDezenasSorteadasEmConcurso;
-                percentuaisParHistorico.Add(perc);
-            }
-            JogosCaixa.PercentuaisParHistorico = percentuaisParHistorico;
-        }
-
-        public void CarregarIncidenciaRepeticaoColunaDezena()
         {
             var ultimoResultados = new List<string>();
             var percentuaisParHistorico = new List<decimal>();
@@ -405,6 +370,56 @@ namespace BolaoBigode.Models
 
 
         /// <summary>
+        /// Localiza em que coluna de cada dezena está o número sorteado
+        /// Verificar qual a incidencia de uma mesma coluna de dezena estar no mesmo jogo.
+        /// </summary>
+        public void CarregarIncidenciaRepeticaoColunaDezena()
+        {
+            var ultimoResultados = new List<string>();
+            var totais = new Dictionary<int, int>();
+            for (var i = 0; i <= 9; i++)
+            {
+                totais.Add(i, 0);
+            }
+
+            var percentuaisParHistorico = new List<decimal>();
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
+            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
+                try
+                {
+                    ultimoResultados.Add(historicoSorteios[j]);
+                }
+                catch { }
+
+            List<string> jogosSimilares = new List<string>();
+
+            foreach (var checkS in ultimoResultados)
+            {
+                var numerosJogoVerificar = checkS.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
+                foreach (var n in numerosJogoVerificar)
+                {
+                    var key = 0;
+                    if (n <= 9)
+                    {
+                        key = 0;
+                    }
+                    else
+                    {
+                        var firstN = n.ToString().Substring(0, 1);
+                        key = int.Parse(firstN);
+                    }
+
+                    var item = totais.Where(w => w.Key == key).First();
+                    var v = item.Value;
+                    totais.Remove(item.Key);
+                    totais.Add(item.Key, v + 1);
+                }
+
+            }
+        }
+
+
+        /// <summary>
         /// Todo tem uma insidencia de sequencias númercas, ex
         /// Mega: 1,6,7,10,15,16
         /// Este jogo possui duas dezes em sequencia, e essa sequencia aparece duas vezes;
@@ -418,7 +433,7 @@ namespace BolaoBigode.Models
             int totalSeq = 0;
 
             var percentualIncidenciaSeq = 85;
-            if(JogosCaixa.TipoConcurso == Enuns.TipoConcurso.DiaDeSorte)
+            if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.DiaDeSorte)
             {
                 percentualIncidenciaSeq = 95;
             }
