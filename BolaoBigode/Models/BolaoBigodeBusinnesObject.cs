@@ -111,7 +111,7 @@ namespace BolaoBigode.Models
 
             numerosJogoAlternado = numerosJogoAlternado.Distinct().OrderBy(o => o).ToList();
 
-            while (numerosJogoAlternado.Count() < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher)
+            while (numerosJogoAlternado.Count() < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher)
             {
                 randNum = new Random();
                 var numRL = randNum.Next(JogosCaixa.RandNumeroAleadorioDe, JogosCaixa.RandNumeroAleadorioAte);
@@ -151,14 +151,14 @@ namespace BolaoBigode.Models
                 var numerosJogoAlternado = new List<int>();
                 Random randNum = new Random();
 
-                while (numerosRand.Count() < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher)
+                while (numerosRand.Count() < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher)
                 {
                     // regras
                     numerosRand.Add(randNum.Next(1, 20));
                     numerosRand = numerosRand.Distinct().ToList();
                 }
 
-                for (var pos = 0; pos < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; pos++)
+                for (var pos = 0; pos < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher; pos++)
                 {
                     try
                     {
@@ -174,13 +174,13 @@ namespace BolaoBigode.Models
 
                 numerosJogoAlternado = CompletarJogo(numerosJogoAlternado);
 
-                if (numerosJogoAlternado.Count() == JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher)
+                if (numerosJogoAlternado.Count() == JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher)
                 {
                     var jogo = string.Empty;
-                    for (var nn = 0; nn < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; nn++)
+                    for (var nn = 0; nn < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher; nn++)
                     {
                         jogo += numerosJogoAlternado[nn].ToString();
-                        if (JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher - 1 > nn)
+                        if (JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher - 1 > nn)
                             jogo += ",";
                     }
 
@@ -303,7 +303,7 @@ namespace BolaoBigode.Models
         public void CarregarHistoricoSequenciaMaximaMinima()
         {
             var dicSequencias = new Dictionary<int, int>();
-            for (var i = 1; i < JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher; i++)
+            for (var i = 1; i < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher; i++)
             {
                 dicSequencias.Add(i, 0);
             }
@@ -365,6 +365,44 @@ namespace BolaoBigode.Models
             }
             JogosCaixa.PercentuaisParHistorico = percentuaisParHistorico;
         }
+
+        public void CarregarIncidenciaRepeticaoColunaDezena()
+        {
+            var ultimoResultados = new List<string>();
+            var percentuaisParHistorico = new List<decimal>();
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
+            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
+                try
+                {
+                    ultimoResultados.Add(historicoSorteios[j]);
+                }
+                catch { }
+
+            List<string> jogosSimilares = new List<string>();
+
+            foreach (var checkS in ultimoResultados)
+            {
+                var par = 0;
+                var impar = 0;
+                var numerosJogoVerificar = checkS.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
+                foreach (var n in numerosJogoVerificar)
+                {
+                    if ((n % 2) == 0)
+                    {
+                        par++;
+                    }
+                    else
+                    {
+                        impar++;
+                    }
+                }
+
+                var perc = (par * 100) / JogosCaixa.QuantidadeDezenasSorteadasEmConcurso;
+                percentuaisParHistorico.Add(perc);
+            }
+            JogosCaixa.PercentuaisParHistorico = percentuaisParHistorico;
+        }
+
 
         /// <summary>
         /// Todo tem uma insidencia de sequencias númercas, ex

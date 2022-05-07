@@ -30,6 +30,7 @@ namespace BolaoBigode.Models
         /// Quantidade minima de dezenas que devem ser marcadas em cada jogo
         /// </summary>
         int QuantidadeDezenasJogoMinimoNumerosEscolher { get; set; }
+        int QuantidadeDezenasJogoMaximoNumerosEscolher { get; set; }
         int QuantidadeDezenasSorteadasEmConcurso { get; set; }
 
         [Obsolete("Não é mais utilizado")]

@@ -36,7 +36,7 @@ namespace BolaoBigode.Models
 
         public int? TotalJogosEnviar { get; set; }
         public int TotalEmSequenciaMaxima { get; set; }
-        
+
         public int TotalEmSequenciaMinima { get; set; }
 
         // A maioria dos sorteios tem relacao equilibrada entre números impares e pares.
@@ -48,6 +48,32 @@ namespace BolaoBigode.Models
         public int? ConsiderarDe { get; set; }
         public int? ConsiderarAte { get; set; }
         public int QuantidadeDezenasJogoMinimoNumerosEscolher { get; set; }
+
+        private int _quantidadeDezenasJogoMaximoNumerosEscolher { get; set; }
+        public int QuantidadeDezenasJogoMaximoNumerosEscolher
+        {
+            get
+            {
+                if (_quantidadeDezenasJogoMaximoNumerosEscolher == 0)
+                    return QuantidadeDezenasJogoMinimoNumerosEscolher;
+                return _quantidadeDezenasJogoMaximoNumerosEscolher;
+            }
+
+            set
+            {
+                _quantidadeDezenasJogoMaximoNumerosEscolher = value;
+            }
+        }
+
+        public int AumentarNumeroDeDezenasEscolher
+        {
+            get
+            {
+
+                return QuantidadeDezenasJogoMaximoNumerosEscolher - QuantidadeDezenasJogoMinimoNumerosEscolher;
+            }
+        }
+
         public int QuantidadeDezenasSorteadasEmConcurso { get; set; }
         public int QuantidadeDezenasRepetidasSemPremio { get; set; }
         public int DezenaMaximaPossivel { get; set; }
