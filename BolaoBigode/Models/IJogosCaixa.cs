@@ -51,5 +51,6 @@ namespace BolaoBigode.Models
         Dictionary<int, int> HistoricoSequenciaJogo { get; set; }
 
         List<decimal> PercentuaisParHistorico { get; set; }
+        Dictionary<int, int> RepeticoesColunaDezena { get; set; }
     }
 }

@@ -414,8 +414,8 @@ namespace BolaoBigode.Models
                     totais.Remove(item.Key);
                     totais.Add(item.Key, v + 1);
                 }
-
             }
+            JogosCaixa.RepeticoesColunaDezena = totais;
         }
 
 

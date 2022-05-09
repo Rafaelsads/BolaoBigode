@@ -143,6 +143,8 @@ namespace BolaoBigode.Models
                 return string.Join("|", JogosDaSorte.Take((int)t));
             }
         }
+
+        public Dictionary<int, int> RepeticoesColunaDezena { get; set; }
     }
 
 }

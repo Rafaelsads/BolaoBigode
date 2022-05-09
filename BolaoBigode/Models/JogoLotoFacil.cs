@@ -5,7 +5,7 @@
         public JogoLotoFacil(IJogosCaixa jogo) : base(jogo)
         {
             QuantidadeDezenasJogoMinimoNumerosEscolher = 15;
-            QuantidadeDezenasJogoMaximoNumerosEscolher = 15;
+            QuantidadeDezenasJogoMaximoNumerosEscolher = 16;
             QuantidadeDezenasRepetidasSemPremio = 13;
             DezenaMaximaPossivel = 25;
             RandNumeroAleadorioDe = 1;
