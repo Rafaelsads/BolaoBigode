@@ -9,6 +9,7 @@ namespace BolaoBigode.Models
         int? TotalJogosEnviar { get; set; }
 
         int TimeManiaTimeInio { get; set; }
+        int DiaDeSorteInio { get; set; }
 
         List<string> JogosSimilares { get; set; }
 

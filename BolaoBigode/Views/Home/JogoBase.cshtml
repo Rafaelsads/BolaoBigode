@@ -67,6 +67,19 @@
                     timeCoracao = 0;
                 }
             }
+            else if($(".data-selecionar-mes-de-sorte").size() > 0)
+            {
+                $(".data-selecionar-mes-de-sorte")[diaDeSorte].click()
+
+                diaDeSorte++;
+
+                if(diaDeSorte + 2 > $(".data-selecionar-mes-de-sorte").size())
+                {
+                    diaDeSorte = 0;
+                }
+             }
+
+            
 
             $("#colocarnocarrinho").click();
         }
@@ -74,6 +87,7 @@
         let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
         
         let timeCoracao = @Model.TimeManiaTimeInio;
+        let diaDeSorte = @Model.DiaDeSorteInio;
         let tempoEspera = 1000;
 
         let usarJogoDe = @Model.ConsiderarDe;

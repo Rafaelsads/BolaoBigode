@@ -45,6 +45,7 @@ namespace BolaoBigode.Models
         public TipoConcurso TipoConcurso { get; set; }
 
         public int TimeManiaTimeInio { get; set; }
+        public int DiaDeSorteInio { get; set; }
         public int? ConsiderarDe { get; set; }
         public int? ConsiderarAte { get; set; }
         public int QuantidadeDezenasJogoMinimoNumerosEscolher { get; set; }
