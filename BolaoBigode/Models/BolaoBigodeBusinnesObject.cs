@@ -221,7 +221,11 @@ namespace BolaoBigode.Models
                 }
                 // FIM RETIRAR PAR IMPAR
 
-                // RETIRA jogos com só pares ou só impares                
+                //teste 
+
+                var erdd = CarregaTotaisIncidenciaDezena(numerosJogoEmAnalise);
+                
+                
                 foreach (var checkS in jogos)
                 {
                     if (jogosSimilares.Contains(checkS) || stringEmAnalise == checkS)
@@ -243,7 +247,7 @@ namespace BolaoBigode.Models
                         totalNumerosRepetidos > JogosCaixa.QuantidadeDezenasRepetidasSemPremio
                     )
                     {
-                        jogosSimilares.Add(checkS);
+                        //jogosSimilares.Add(checkS);
                         jogosSimilares.Add(stringEmAnalise);
                     }
 
@@ -377,11 +381,7 @@ namespace BolaoBigode.Models
         {
             var ultimoResultados = new List<string>();
             var totais = new Dictionary<int, int>();
-            for (var i = 0; i <= 9; i++)
-            {
-                totais.Add(i, 0);
-            }
-
+            
             var percentuaisParHistorico = new List<decimal>();
             var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
             for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
@@ -396,28 +396,43 @@ namespace BolaoBigode.Models
             foreach (var checkS in ultimoResultados)
             {
                 var numerosJogoVerificar = checkS.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
-                foreach (var n in numerosJogoVerificar)
-                {
-                    var key = 0;
-                    if (n <= 9)
-                    {
-                        key = 0;
-                    }
-                    else
-                    {
-                        var firstN = n.ToString().Substring(0, 1);
-                        key = int.Parse(firstN);
-                    }
-
-                    var item = totais.Where(w => w.Key == key).First();
-                    var v = item.Value;
-                    totais.Remove(item.Key);
-                    totais.Add(item.Key, v + 1);
-                }
+                totais = CarregaTotaisIncidenciaDezena(numerosJogoVerificar, totais);
             }
             JogosCaixa.RepeticoesColunaDezena = totais;
+
         }
 
+        public Dictionary<int, int> CarregaTotaisIncidenciaDezena(List<int> numerosJogoVerificar, Dictionary<int, int> totais = null)
+        {
+            if (totais == null || totais.Count() == 0)
+            {
+                totais = new Dictionary<int, int>();
+                for (var i = 0; i <= 9; i++)
+                {
+                    totais.Add(i, 0);
+                }
+            }
+
+            foreach (var n in numerosJogoVerificar)
+            {
+                var key = 0;
+                if (n <= 9)
+                {
+                    key = 0;
+                }
+                else
+                {
+                    var firstN = n.ToString().Substring(0, 1);
+                    key = int.Parse(firstN);
+                }
+
+                var item = totais.Where(w => w.Key == key).First();
+                var v = item.Value;
+                totais.Remove(item.Key);
+                totais.Add(item.Key, v + 1);
+            }
+            return totais;
+        }
 
         /// <summary>
         /// Todo tem uma insidencia de sequencias númercas, ex

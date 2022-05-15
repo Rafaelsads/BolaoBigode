@@ -14,6 +14,7 @@ namespace BolaoBigode.Models
             RandNumeroAleadorioAte = 50;
             TotalEmSequenciaMaxima = 2;
             DiferencaMaximaParImpar = 2;
+            QuantidadeDezenasSorteadasEmConcurso = 6;
         }
     }
 
