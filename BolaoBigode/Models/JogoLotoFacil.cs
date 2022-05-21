@@ -6,7 +6,7 @@
         {
             QuantidadeDezenasJogoMinimoNumerosEscolher = 15;
             QuantidadeDezenasJogoMaximoNumerosEscolher = 15;
-            QuantidadeDezenasRepetidasSemPremio = 13;
+            QuantidadeDezenasRepetidasSemPremio = 12;
             DezenaMaximaPossivel = 25;
             RandNumeroAleadorioDe = 1;
             RandNumeroAleadorioAte = 25;
