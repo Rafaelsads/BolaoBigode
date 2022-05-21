@@ -12,7 +12,7 @@ namespace BolaoBigode.Models
             JogosSimilares = new List<string>();
             NumerosUsarNoJogo = new List<int>();
             IntervaloScriptExecucao = 5000;
-            ConsiderarDe = 1;
+            ConsiderarDe = 0;
             ConsiderarAte = 100;
             TotalJogosEnviar = 100;
             DiferencaMaximaParImpar = 2;
@@ -31,7 +31,7 @@ namespace BolaoBigode.Models
             ConsiderarDe = jogo.ConsiderarDe;
             ConsiderarAte = jogo.ConsiderarAte;
             TipoConcurso = jogo.TipoConcurso;
-            QuantidadeDezenasSorteadasEmConcurso = 6;
+            QuantidadeDezenasSorteadasEmConcurso = jogo.QuantidadeDezenasSorteadasEmConcurso;
         }
 
         public int? TotalJogosEnviar { get; set; }

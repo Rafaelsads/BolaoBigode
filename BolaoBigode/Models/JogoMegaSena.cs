@@ -7,6 +7,7 @@ namespace BolaoBigode.Models
         public JogoMegaSena(IJogosCaixa jogo) : base(jogo)
         {
             QuantidadeDezenasJogoMinimoNumerosEscolher = 6;
+            QuantidadeDezenasSorteadasEmConcurso = 6;
             QuantidadeDezenasRepetidasSemPremio = 4;
             DezenaMaximaPossivel = 59;
             RandNumeroAleadorioDe = 1;

@@ -5,6 +5,7 @@
         public JogoTimeMania(IJogosCaixa jogo) : base(jogo)
         {
             QuantidadeDezenasJogoMinimoNumerosEscolher = 10;
+            QuantidadeDezenasSorteadasEmConcurso = 7;
             QuantidadeDezenasRepetidasSemPremio = 5;
             DezenaMaximaPossivel = 80;
             RandNumeroAleadorioDe = 1;
