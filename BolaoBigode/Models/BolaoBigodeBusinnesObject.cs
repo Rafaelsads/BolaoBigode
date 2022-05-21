@@ -45,6 +45,10 @@ namespace BolaoBigode.Models
                 {
                     return "Dia de Sorte";
                 }
+                else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.Quina)
+                {
+                    return "Quina";
+                }
                 return "Não definido";
             }
         }
@@ -88,6 +92,10 @@ namespace BolaoBigode.Models
             else if (jogoCaixa.TipoConcurso == Enuns.TipoConcurso.DiaDeSorte)
             {
                 return new JogoDiaDeSorte(jogoCaixa);
+            }
+            else if (jogoCaixa.TipoConcurso == Enuns.TipoConcurso.Quina)
+            {
+                return new JogoQuina(jogoCaixa);
             }
             return jogoCaixa;
         }

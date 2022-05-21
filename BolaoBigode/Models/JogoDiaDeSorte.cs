@@ -6,11 +6,11 @@
         {
             QuantidadeDezenasJogoMinimoNumerosEscolher = 7;
             QuantidadeDezenasJogoMaximoNumerosEscolher = 7;
-            QuantidadeDezenasRepetidasSemPremio = 4;
+            QuantidadeDezenasRepetidasSemPremio = 5;
             DezenaMaximaPossivel = 31;
             RandNumeroAleadorioDe = 1;
             RandNumeroAleadorioAte = 31;
-            TotalEmSequenciaMaxima = 4;
+            TotalEmSequenciaMaxima = 3;
             DiferencaMaximaParImpar = 2;
         }
     }
