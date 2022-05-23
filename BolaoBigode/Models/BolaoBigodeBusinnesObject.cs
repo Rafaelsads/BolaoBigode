@@ -107,6 +107,7 @@ namespace BolaoBigode.Models
             CarregarHistoricoPercentualParImpar();
             CarregarIncidenciaRepeticaoColunaDezena();
             NumerosBolaoGenerico();
+            ReorganizaResultadosConformeIncidenciaColuna();
         }
 
         private List<int> CompletarJogo(List<int> numerosJogoAlternado)
@@ -408,6 +409,24 @@ namespace BolaoBigode.Models
             }
             JogosCaixa.RepeticoesColunaDezena = totais;
 
+        }
+
+
+        public void ReorganizaResultadosConformeIncidenciaColuna()
+        {
+            foreach (var item in JogosCaixa.RepeticoesColunaDezena)
+            {
+
+            }
+
+            foreach (var checkS in JogosCaixa.JogosDaSorte)
+            {
+                var numerosJogoVerificar = checkS.Split(',');
+                foreach(var s in numerosJogoVerificar)
+                {
+
+                }
+            }
         }
 
         public Dictionary<int, int> CarregaTotaisIncidenciaDezena(List<int> numerosJogoVerificar, Dictionary<int, int> totais = null)
