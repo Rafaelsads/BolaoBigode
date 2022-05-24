@@ -16,12 +16,14 @@ namespace BolaoBigode.Models
             ConsiderarAte = 100;
             TotalJogosEnviar = 100;
             DiferencaMaximaParImpar = 2;
+            DezenaMinimaPossivel = 1;
         }
         public JogosCaixa(IJogosCaixa jogo)
         {
             QuantidadeDezenasJogoMinimoNumerosEscolher = jogo.QuantidadeDezenasJogoMinimoNumerosEscolher;
             QuantidadeDezenasRepetidasSemPremio = jogo.QuantidadeDezenasRepetidasSemPremio;
             DezenaMaximaPossivel = jogo.DezenaMaximaPossivel;
+            DezenaMinimaPossivel = jogo.DezenaMinimaPossivel;
             RandNumeroAleadorioDe = jogo.RandNumeroAleadorioDe;
             RandNumeroAleadorioAte = jogo.RandNumeroAleadorioAte;
             NumerosIgnorarJogo = jogo.NumerosIgnorarJogo;
@@ -78,6 +80,7 @@ namespace BolaoBigode.Models
         public int QuantidadeDezenasSorteadasEmConcurso { get; set; }
         public int QuantidadeDezenasRepetidasSemPremio { get; set; }
         public int DezenaMaximaPossivel { get; set; }
+        public int DezenaMinimaPossivel { get; set; }
         public int RandNumeroAleadorioDe { get; set; }
         public int RandNumeroAleadorioAte { get; set; }
 

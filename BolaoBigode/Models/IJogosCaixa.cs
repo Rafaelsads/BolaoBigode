@@ -38,6 +38,7 @@ namespace BolaoBigode.Models
         int DiferencaMaximaParImpar { get; set; }
         int QuantidadeDezenasRepetidasSemPremio { get; set; }
         int DezenaMaximaPossivel { get; set; }
+        int DezenaMinimaPossivel { get; set; }
         int RandNumeroAleadorioDe { get; set; }
         int RandNumeroAleadorioAte { get; set; }
         List<string> JogosDaSorte { get; set; }

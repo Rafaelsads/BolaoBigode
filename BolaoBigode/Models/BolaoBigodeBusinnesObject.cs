@@ -414,19 +414,76 @@ namespace BolaoBigode.Models
 
         public void ReorganizaResultadosConformeIncidenciaColuna()
         {
-            foreach (var item in JogosCaixa.RepeticoesColunaDezena)
-            {
-
-            }
-
+            List<string> numerosTransformados = new List<string>();
+            var casas = JogosCaixa.DezenaMaximaPossivel / JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher;
             foreach (var checkS in JogosCaixa.JogosDaSorte)
             {
-                var numerosJogoVerificar = checkS.Split(',');
-                foreach(var s in numerosJogoVerificar)
+                Dictionary<int, int> totais = new Dictionary<int, int>();
+                var numerosJogoVerificar = checkS.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
+                CarregaTotaisIncidenciaDezena(numerosJogoVerificar, totais);
+
+                var totaisCarregados = new Dictionary<int, int>();
+                for (var i = 0; i <= JogosCaixa.DezenaMaximaPossivel / 10; i++)
                 {
+                    totais.Add(i, 0);
+                }
+
+                foreach (var sn in numerosJogoVerificar)
+                {
+                    var snum = sn.ToString();
+                    if(snum.Length == 1)
+                    {
+                        SetTotais(0, totais);
+                    }
+                    else
+                    {
+                        SetTotais(int.Parse(snum.Substring(0,1)), totais);
+                    }
+                }
+
+                List<int> numNew = new List<int>();
+                foreach (var sn in numerosJogoVerificar)
+                {
+                    var casaItem = 0;
+                    var snum = sn.ToString();
+                    if(sn >= 10)
+                    {
+                        casaItem = int.Parse(snum.Substring(0,1));
+                    }
+
+                    // um numero que deve ser trocado
+                    if (totais.Where(w => w.Value >= 2 && w.Key == casaItem).Any())
+                    {
+                        SetTotais(casaItem, totais, -1);
+                        // casa decimal que deve pertercer
+                        var item = totais.OrderBy(o => o.Value).Select(s => s.Key).FirstOrDefault();
+
+                        if (casaItem == 0)
+                        {
+                            snum = item.ToString() + snum;
+                        }
+                        else
+                        {
+                            snum = snum.Replace(casaItem.ToString(), item.ToString());
+                        }
+                        SetTotais(item, totais, 1);
+                    }
+                    
+                    var nn = int.Parse(snum);
+                    if(nn > JogosCaixa.DezenaMaximaPossivel || nn  < JogosCaixa.DezenaMinimaPossivel)
+                    {
+                        nn = AchaNumeroPremiado(nn, DateTime.Now.Second);
+                    }
+                    numNew.Add(nn);
 
                 }
+                numNew = numNew.OrderBy(o => o).Select(s => s).Distinct().ToList();
+                if (numNew.Count() == JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher)
+                {
+                    numerosTransformados.Add(string.Join(',', numNew.OrderBy(o => o)));
+                }
             }
+            JogosCaixa.JogosDaSorte = numerosTransformados;
         }
 
         public Dictionary<int, int> CarregaTotaisIncidenciaDezena(List<int> numerosJogoVerificar, Dictionary<int, int> totais = null)
@@ -451,14 +508,20 @@ namespace BolaoBigode.Models
                 {
                     var firstN = n.ToString().Substring(0, 1);
                     key = int.Parse(firstN);
+                    SetTotais(key, totais);
                 }
 
-                var item = totais.Where(w => w.Key == key).First();
-                var v = item.Value;
-                totais.Remove(item.Key);
-                totais.Add(item.Key, v + 1);
+              
             }
             return totais;
+        }
+
+        private void SetTotais(int key, Dictionary<int, int> totais, int somar = 1)
+        {
+            var item = totais.Where(w => w.Key == key).First();
+            var v = item.Value;
+            totais.Remove(item.Key);
+            totais.Add(item.Key, v + somar);
         }
 
         /// <summary>
@@ -600,7 +663,7 @@ namespace BolaoBigode.Models
                 return numero / 2 + 1;
             }
 
-            if (numero <= 1)
+            if (numero <= JogosCaixa.DezenaMinimaPossivel)
             {
                 numero = (numero * -1) + (DateTime.Now.Second / 2);
             }
@@ -610,7 +673,7 @@ namespace BolaoBigode.Models
                 if (numero < 7)
                 {
                     numero = numero + regra;
-                    if (numero <= 1)
+                    if (numero <= JogosCaixa.DezenaMinimaPossivel)
                     {
                         numero = (numero * -1) + (DateTime.Now.Second / 2);
                     }
