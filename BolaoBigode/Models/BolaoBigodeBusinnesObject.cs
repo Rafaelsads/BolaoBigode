@@ -108,6 +108,7 @@ namespace BolaoBigode.Models
             CarregarIncidenciaRepeticaoColunaDezena();
             NumerosBolaoGenerico();
             ReorganizaResultadosConformeIncidenciaColuna();
+            RetiraJogosComBaixaProbabilidadePorSemelhanca();
         }
 
         private List<int> CompletarJogo(List<int> numerosJogoAlternado)
@@ -201,12 +202,12 @@ namespace BolaoBigode.Models
                 }
             }
 
-            var jogosGerados = listJogos.Distinct().ToList();
-            RetiraJogosComBaixaProbabilidadePorSemelhanca(jogosGerados);
+            JogosCaixa.JogosDaSorte = listJogos.Distinct().ToList();            
         }
 
-        private void RetiraJogosComBaixaProbabilidadePorSemelhanca(List<string> jogos)
+        private void RetiraJogosComBaixaProbabilidadePorSemelhanca()
         {
+            var jogos = JogosCaixa.JogosDaSorte;
             List<string> jogosSimilares = new List<string>();
             foreach (var stringEmAnalise in jogos)
             {
