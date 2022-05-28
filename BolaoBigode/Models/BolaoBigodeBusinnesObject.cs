@@ -415,6 +415,11 @@ namespace BolaoBigode.Models
 
         public void ReorganizaResultadosConformeIncidenciaColuna()
         {
+            if(JogosCaixa.TipoConcurso != Enuns.TipoConcurso.TimeMania)
+            {
+                return;
+            }
+
             List<string> numerosTransformados = new List<string>();
             var casas = JogosCaixa.DezenaMaximaPossivel / JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher;
             foreach (var checkS in JogosCaixa.JogosDaSorte)
