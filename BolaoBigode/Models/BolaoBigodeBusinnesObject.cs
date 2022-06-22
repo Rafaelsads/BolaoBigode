@@ -412,10 +412,12 @@ namespace BolaoBigode.Models
 
         }
 
-
+        [Obsolete("Por enquanto esse metodo não é bom.")]
         public void ReorganizaResultadosConformeIncidenciaColuna()
         {
-            if(JogosCaixa.TipoConcurso != Enuns.TipoConcurso.TimeMania)
+            return;
+
+            if (!(JogosCaixa.TipoConcurso == Enuns.TipoConcurso.TimeMania || JogosCaixa.TipoConcurso == Enuns.TipoConcurso.MegaSena))
             {
                 return;
             }
