@@ -533,7 +533,7 @@ namespace BolaoBigode.Models
         }
 
         /// <summary>
-        /// Todo tem uma insidencia de sequencias númercas, ex
+        /// Todo: tem uma insidencia de sequencias númercas, ex
         /// Mega: 1,6,7,10,15,16
         /// Este jogo possui duas dezes em sequencia, e essa sequencia aparece duas vezes;
         /// Considerando o hsitórico podemos ver qual a sequencia que mais incide, ou seja 
