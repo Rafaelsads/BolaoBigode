@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 
@@ -55,29 +56,14 @@ let tempoEspera = 1000;
         [HttpGet]
         public IActionResult ConfResultado()
         {
-            return View();
+            return View(new ConfResultado());
         }
 
         [HttpPost]
         public IActionResult ConfResultadoConfirm(string jogos, string resultado)
         {
-            var premiadoApartirDe = 4;
-            var numerosJogoVerificar = resultado.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
-            var jogosList = jogos.Split('|').ToList();
-            
-            foreach(var jogoCheck in jogosList)
-            {
-                var numerosJogados = jogoCheck.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
-                numerosJogados.AddRange(numerosJogoVerificar);
-                var faltouXNumerosParaGanhar = numerosJogados.Distinct().Count() - numerosJogoVerificar.Count();
-                if(faltouXNumerosParaGanhar <= premiadoApartirDe)
-                {
-                    var aquiTemosPremio = true;
-                }
-            }
-
-
-            return View("ConfResultado");
+            var ret = new ConfResultado(resultado, jogos);
+            return View("ConfResultado", ret);
         }
 
         public IActionResult JogoBase(JogosCaixa jogoCaixa = null)
