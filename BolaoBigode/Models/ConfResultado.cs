@@ -13,29 +13,39 @@ namespace BolaoBigode.Models
             JogosRealizados = new List<string>();
             NumerosJogoVerificar = new List<int>();
             Resultado = new List<JogoPremiado>();
+            FrequenciaNumerosJogados = new Dictionary<int, int>();
         }
 
-        public ConfResultado(string resultado, string jogos)
+        public ConfResultado(string resultado, string jogos, decimal premio)
         {
-            ResultadoSorteio = resultado.Trim();
-            NumerosJogoVerificar = ResultadoSorteio.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
-            JogosRealizados = jogos.Trim().Split('|').ToList();
-
+            FrequenciaNumerosJogados = new Dictionary<int, int>();
             // Zero é o prêmio máximo
             PremiadoComAteXNumerosSemAcerto = 4;
-
+            Premio = premio;
             Resultado = new List<JogoPremiado>();
-            foreach (var jogoCheck in JogosRealizados)
+            JogosRealizados = jogos.Trim().Split('|').ToList();
+
+            if (resultado != null)
             {
-                var numerosJogados = jogoCheck.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
-                var naoLocalizados = numerosJogados.Except(NumerosJogoVerificar);
-                var faltouXNumerosParaGanhar = naoLocalizados.Count();
-                if (faltouXNumerosParaGanhar <= PremiadoComAteXNumerosSemAcerto)
+                ResultadoSorteio = resultado.Trim();
+                NumerosJogoVerificar = ResultadoSorteio.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
+
+
+                foreach (var jogoCheck in JogosRealizados)
                 {
-                    Resultado.Add(new JogoPremiado(numerosJogados, naoLocalizados));
+                    var numerosJogados = jogoCheck.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
+                    var naoLocalizados = numerosJogados.Except(NumerosJogoVerificar);
+                    var faltouXNumerosParaGanhar = naoLocalizados.Count();
+                    if (faltouXNumerosParaGanhar <= PremiadoComAteXNumerosSemAcerto)
+                    {
+                        Resultado.Add(new JogoPremiado(numerosJogados, naoLocalizados, Premio));
+                    }
                 }
             }
+            NumerosJogadosTotais();
         }
+
+        public decimal Premio { get; set; }
 
         public string ResultadoSorteio { get; set; }
         public List<JogoPremiado> Resultado { get; set; }
@@ -43,6 +53,27 @@ namespace BolaoBigode.Models
         public List<string> JogosRealizados { get; set; }
         public List<int> NumerosJogoVerificar { get; set; }
 
+        public Dictionary<int, int> FrequenciaNumerosJogados { get; set; }
+
+        private void NumerosJogadosTotais()
+        {
+            foreach(var jogo in JogosRealizados)
+            {
+                var numerosJogados = jogo.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
+                foreach(var n in numerosJogados)
+                {
+                    var v = 0;
+                    if(FrequenciaNumerosJogados.TryGetValue(n, out v))
+                    {
+                        FrequenciaNumerosJogados[n] = FrequenciaNumerosJogados[n] + 1;
+                    }
+                    else
+                    {
+                        FrequenciaNumerosJogados.Add(n, 1);
+                    }
+                }
+            }
+        }
         public Decimal TotalPremio
         {
             get
@@ -54,16 +85,18 @@ namespace BolaoBigode.Models
 
     public class JogoPremiado
     {
-        public JogoPremiado(List<int> jogoR, IEnumerable<int> naoAcertos)
+        public JogoPremiado(List<int> jogoR, IEnumerable<int> naoAcertos, Decimal premio)
         {
             NaoAcertos = naoAcertos.ToList();
             JogoRealizado = jogoR;
             Acertos = JogoRealizado.Where(w => !NaoAcertos.Contains(w)).ToList();
+            Premio = premio;
         }
 
         public List<int> JogoRealizado { get; set; }
         public List<int> Acertos { get; set; }
         public List<int> NaoAcertos { get; set; }
+        public Decimal Premio { get; set; }
 
         public Decimal ValorPremio
         {
@@ -79,7 +112,7 @@ namespace BolaoBigode.Models
                 if (nAcerto == 14)
                     return 3000;
                 if (nAcerto == 15)
-                    return 1000000;
+                    return Premio;
                 return 0;
             }
         }

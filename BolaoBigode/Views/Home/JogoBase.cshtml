@@ -61,7 +61,7 @@
         <h4>Todos os jogos gerados pela IA.</h4>
         <div class="table-responsive">
             <div class="row">
-                @foreach (var numeros in Model.JogosDaSorteExibir)
+                @foreach (var numeros in Model.JogosDaSorte)
                 {
                     <div class="col-sm-4">
                         @foreach (var ni in numeros.Split(',').Select(Int32.Parse).ToList())
@@ -125,8 +125,8 @@
         let diaDeSorte = @Model.DiaDeSorteInio;
         let tempoEspera = 1000;
 
-        let usarJogoDe = @Model.ConsiderarDe;
-        let usarJogoAte = @Model.ConsiderarAte;
+        let usarJogoDe = 0;
+        let usarJogoAte = @Model.JogosDaSorteExibir.Count();
         let posJogo = -1;
         function verificaPares(elemento){
             posJogo++;

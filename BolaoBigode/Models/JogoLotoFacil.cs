@@ -13,7 +13,7 @@
             RandNumeroAleadorioDe = 1;
             RandNumeroAleadorioAte = 25;
             //TotalEmSequenciaMaxima = 7;
-            DiferencaMaximaParImpar = 4;
+            DiferencaMaximaParImpar = 3;
             QuantidadeDezenasSorteadasEmConcurso = 15;
         }
     }

@@ -60,9 +60,9 @@ let tempoEspera = 1000;
         }
 
         [HttpPost]
-        public IActionResult ConfResultadoConfirm(string jogos, string resultado)
+        public IActionResult ConfResultadoConfirm(string jogos, string resultado, decimal premio)
         {
-            var ret = new ConfResultado(resultado, jogos);
+            var ret = new ConfResultado(resultado, jogos, premio);
             return View("ConfResultado", ret);
         }
 

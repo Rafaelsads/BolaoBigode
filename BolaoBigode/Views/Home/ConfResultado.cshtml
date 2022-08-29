@@ -4,6 +4,7 @@
 <p class="container-fluid">
     <br>
     <form class="text-center" action="/Home/ConfResultadoConfirm" method="post">
+        <input type="decimal" name="Premio" style="width: 50%" value="@Model.Premio" />
         <input type="text" name="resultado" style="width: 50%" value="@Model.ResultadoSorteio" />
         <br />
         <br />
@@ -13,12 +14,21 @@
         <input type="submit" name="Verificar" />
     </form>
     @{
-        <p> Total de Jogos prêmiados: @Model.Resultado.Count() - Total do prêmio: @Model.TotalPremio</p>
-        foreach(var apostaVencedora in Model.Resultado)
-        {
-           <p>@Html.Raw(apostaVencedora.ToString())</p>
-        }
+    <p> Total de Jogos prêmiados: @Model.Resultado.Count() - Total do prêmio: @Model.TotalPremio</p>
+    foreach (var apostaVencedora in Model.Resultado)
+    {
+        <p>@Html.Raw(apostaVencedora.ToString())</p>
     }
 
-</div>
+    <p>Frequência de uso de números </p>
+    <p>Número Jogado - Quantidade de vezes jogado</p>
+    <div class="row">
+        @foreach (var item in Model.FrequenciaNumerosJogados.OrderBy(o => o.Value))
+        {
+            <div class="col-2">@item.Key - @item.Value</div>
+        }
+    </div>
+    }
+
+    </div>
 
