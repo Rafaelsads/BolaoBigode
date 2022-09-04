@@ -20,12 +20,13 @@
         <p>@Html.Raw(apostaVencedora.ToString())</p>
     }
 
-    <p>Frequência de uso de números </p>
+    <p>Total de jogos verificados (@Model.JogosRealizados.Count())</p>
+    <p>Frequência de uso de números</p>
     <p>Número Jogado - Quantidade de vezes jogado</p>
     <div class="row">
         @foreach (var item in Model.FrequenciaNumerosJogados.OrderBy(o => o.Value))
         {
-            <div class="col-2">@item.Key - @item.Value</div>
+            <div class="col-1">@item.Key - @item.Value</div>
         }
     </div>
     }

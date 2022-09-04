@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Text;
 
 namespace BolaoBigode.Controllers
 {
@@ -65,6 +66,45 @@ let tempoEspera = 1000;
             var ret = new ConfResultado(resultado, jogos, premio);
             return View("ConfResultado", ret);
         }
+
+        /*
+         //captura os jogos no site da caixa
+         let jogos = "";
+$(".lotofacil").each(function( index ) {
+  jogos += $( this ).find('span').text() + "|";
+});
+console.log(jogos);
+         */
+
+        public IActionResult TransformarStringCaixa(string jogos)
+        {
+            if (string.IsNullOrWhiteSpace(jogos))
+            {
+                return View();
+            }
+
+            StringBuilder sb = new StringBuilder();
+            var numerosJogados = jogos.Split('|');//.Select(Int32.Parse).OrderBy(o => o).ToList();
+            
+            foreach (var s in numerosJogados)
+            {
+                var pos = 0;
+                var size = s.Length;                
+                while(pos < size)
+                {
+                    sb.Append(int.Parse(s.Substring(pos, 2)));
+                    
+                    pos = pos + 2;
+                    if (pos < size)
+                        sb.Append(",");
+                }
+                sb.AppendLine("|");
+            }
+
+            ViewBag.Resultado = sb.ToString();
+            return View();
+        }
+
 
         public IActionResult JogoBase(JogosCaixa jogoCaixa = null)
         {            

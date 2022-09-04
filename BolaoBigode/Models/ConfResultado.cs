@@ -50,6 +50,7 @@ namespace BolaoBigode.Models
         public string ResultadoSorteio { get; set; }
         public List<JogoPremiado> Resultado { get; set; }
         public int PremiadoComAteXNumerosSemAcerto { get; set; }
+        public int DezenasMinimasJogo { get; set; } = 15;
         public List<string> JogosRealizados { get; set; }
         public List<int> NumerosJogoVerificar { get; set; }
 
@@ -60,16 +61,31 @@ namespace BolaoBigode.Models
             foreach(var jogo in JogosRealizados)
             {
                 var numerosJogados = jogo.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
-                foreach(var n in numerosJogados)
+
+                var diff = numerosJogados.Count() - DezenasMinimasJogo;
+                var repeticoes = 1;
+
+                // TODO: TEM QUE APLICAR O CALCULO FATORIAL.
+                if (diff > 0)
+                {
+                    while (diff > 0)
+                    {
+                        diff--;
+                        // um jogo de 16 número onde o minimo é 15, o mesmo número se repete 15 vezes
+                        repeticoes = repeticoes * DezenasMinimasJogo;
+                    }
+                }
+
+                foreach (var n in numerosJogados)
                 {
                     var v = 0;
                     if(FrequenciaNumerosJogados.TryGetValue(n, out v))
                     {
-                        FrequenciaNumerosJogados[n] = FrequenciaNumerosJogados[n] + 1;
+                        FrequenciaNumerosJogados[n] = FrequenciaNumerosJogados[n] + repeticoes;
                     }
                     else
                     {
-                        FrequenciaNumerosJogados.Add(n, 1);
+                        FrequenciaNumerosJogados.Add(n, repeticoes);
                     }
                 }
             }
