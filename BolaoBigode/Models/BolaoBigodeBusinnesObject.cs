@@ -49,6 +49,10 @@ namespace BolaoBigode.Models
                 {
                     return "Quina";
                 }
+                else if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.JogoDosAnimais)
+                {
+                    return "Dos Animais";
+                }
                 return "Não definido";
             }
         }
@@ -96,6 +100,10 @@ namespace BolaoBigode.Models
             else if (jogoCaixa.TipoConcurso == Enuns.TipoConcurso.Quina)
             {
                 return new JogoQuina(jogoCaixa);
+            }
+            else if (jogoCaixa.TipoConcurso == Enuns.TipoConcurso.JogoDosAnimais)
+            {
+                return new JogoDosAnimais(jogoCaixa);
             }
             return jogoCaixa;
         }
@@ -570,7 +578,7 @@ namespace BolaoBigode.Models
                 // se atingiu 80% dos jogos que mais saem, considerando a sequencia termina a lista
 
 
-                if ((totalSeq * 100 / perTotal) > percentualIncidenciaSeq)
+                if (perTotal > 0 && (totalSeq * 100 / perTotal) > percentualIncidenciaSeq)
                 {
                     break;
                 }

@@ -7,6 +7,7 @@
         LotoFacil,
         DuplaSena,
         DiaDeSorte,
-        Quina
+        Quina,
+        JogoDosAnimais
     }
 }

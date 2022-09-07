@@ -49,6 +49,10 @@ namespace BolaoBigode.Models.Repository
             {
                 arquivo = "Quina.txt";
             }
+            else if (jogo.GetType().Name == typeof(JogoDosAnimais).Name)
+            {
+                arquivo = "JogoDosAnimais.txt";
+            }
 
             if (!string.IsNullOrEmpty(arquivo))
             {

@@ -119,6 +119,7 @@ namespace BolaoBigode.Models
             get
             {
                 var nAcerto = Acertos.Count();
+          
                 if (nAcerto == 11)
                     return 5;
                 if (nAcerto == 12)
