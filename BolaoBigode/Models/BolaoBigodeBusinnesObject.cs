@@ -110,13 +110,24 @@ namespace BolaoBigode.Models
 
         private void Start()
         {
-            CarregarHistoricoSequenciaMaximaMinima();
-            CarregarSequenciaMaximaEMiniama();
-            CarregarHistoricoPercentualParImpar();
-            CarregarIncidenciaRepeticaoColunaDezena();
-            NumerosBolaoGenerico();
-            ReorganizaResultadosConformeIncidenciaColuna();
-            RetiraJogosComBaixaProbabilidadePorSemelhanca();
+            if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.JogoDosAnimais)
+            {
+                CarregarHistoricoSequenciaMaximaMinima();
+                CarregarSequenciaMaximaEMiniama();
+                CarregarHistoricoPercentualParImpar();
+                CarregarIncidenciaRepeticaoColunaDezena();
+                NumerosJogosDosAnimais();
+                RetiraJogosComBaixaProbabilidadePorSemelhanca();                
+            }
+            else
+            {
+                CarregarHistoricoSequenciaMaximaMinima();
+                CarregarSequenciaMaximaEMiniama();
+                CarregarHistoricoPercentualParImpar();
+                CarregarIncidenciaRepeticaoColunaDezena();
+                NumerosBolaoGenerico();
+                RetiraJogosComBaixaProbabilidadePorSemelhanca();
+            }
         }
 
         private List<int> CompletarJogo(List<int> numerosJogoAlternado)
@@ -145,6 +156,72 @@ namespace BolaoBigode.Models
 
             numerosJogoAlternado = numerosJogoAlternado.Distinct().OrderBy(o => o).ToList();
             return numerosJogoAlternado;
+        }
+
+        public void NumerosJogosDosAnimais()
+        {
+            #region Jogos que são considerados com base para geração dos novos números
+            var list = new List<int>();
+            var ultimoResultados = new List<string>();
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa).Distinct().ToList();
+            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
+                try
+                {
+                    ultimoResultados.Add(historicoSorteios[j]);
+                }
+                catch { }
+
+            #endregion
+
+            var listJogos = new List<string>();
+            foreach (var s in ultimoResultados)
+            {
+                var numeros = s.Split(',').Select(Int32.Parse).ToList();
+                var numerosRand = new List<int>();
+                var numerosJogoAlternado = new List<int>();
+                Random randNum = new Random();
+
+                while (numerosRand.Count() < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher)
+                {
+                    // regras
+                    numerosRand.Add(randNum.Next(0, 9));
+                    numerosRand = numerosRand.Distinct().ToList();
+                }
+
+                for (var pos = 0; pos < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher; pos++)
+                {
+                    try
+                    {
+                        var n = AchaNumeroPremiado(numeros[pos], numerosRand[pos]);
+                        if(n > JogosCaixa.DezenaMaximaPossivel)
+                        {
+                            n = numerosJogoAlternado.First();
+                        }
+                        numerosJogoAlternado.Add(n);
+                    }
+                    catch { }
+                }
+
+                numerosJogoAlternado = CompletarJogo(numerosJogoAlternado);
+
+                if (numerosJogoAlternado.Count() == JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher)
+                {
+                    var jogo = string.Empty;
+                    for (var nn = 0; nn < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher; nn++)
+                    {
+                        jogo += numerosJogoAlternado[nn].ToString();
+                        if (JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher - 1 > nn)
+                            jogo += ",";
+                    }
+
+                    if (UltimosSorteiosJogoDosAnimais(jogo))
+                    {
+                        listJogos.Add(jogo);
+                    }
+                }
+            }
+
+            JogosCaixa.JogosDaSorte = listJogos.Distinct().ToList();
         }
 
         public void NumerosBolaoGenerico()
@@ -752,9 +829,31 @@ namespace BolaoBigode.Models
             return MensagensTeste;
         }
 
+        /// <summary>
+        /// Se é válido considerando os números do ultimo sorteio.
+        /// </summary>
+        /// <param name="jogo"></param>
+        /// <returns></returns>
         public bool UltimosSorteios(string jogo)
         {
+            var itensJaJogados = JogosSimilaresOuJaCadastrados();
 
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
+
+            if (historicoSorteios.Contains(jogo))
+            {
+                return false;
+            }
+
+            if (itensJaJogados.Contains(jogo))
+            {
+                return false;
+            }
+            return true;
+        }
+
+        public bool UltimosSorteiosJogoDosAnimais(string jogo)
+        {
             var itensJaJogados = JogosSimilaresOuJaCadastrados();
 
             var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
@@ -771,5 +870,5 @@ namespace BolaoBigode.Models
             return true;
         }
     }
-
 }
+
