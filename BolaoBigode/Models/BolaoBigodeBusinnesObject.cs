@@ -112,12 +112,13 @@ namespace BolaoBigode.Models
         {
             if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.JogoDosAnimais)
             {
+                NumerosRepetidosAnimais();
                 CarregarHistoricoSequenciaMaximaMinima();
                 CarregarSequenciaMaximaEMiniama();
                 CarregarHistoricoPercentualParImpar();
                 CarregarIncidenciaRepeticaoColunaDezena();
                 NumerosJogosDosAnimais();
-                RetiraJogosComBaixaProbabilidadePorSemelhanca();                
+                RetiraJogosComBaixaProbabilidadePorSemelhanca();
             }
             else
             {
@@ -173,13 +174,13 @@ namespace BolaoBigode.Models
 
             #endregion
 
+            Random randNum = new Random();
             var listJogos = new List<string>();
             foreach (var s in ultimoResultados)
             {
                 var numeros = s.Split(',').Select(Int32.Parse).ToList();
                 var numerosRand = new List<int>();
                 var numerosJogoAlternado = new List<int>();
-                Random randNum = new Random();
 
                 while (numerosRand.Count() < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher)
                 {
@@ -192,8 +193,8 @@ namespace BolaoBigode.Models
                 {
                     try
                     {
-                        var n = AchaNumeroPremiado(numeros[pos], numerosRand[pos]);
-                        if(n > JogosCaixa.DezenaMaximaPossivel)
+                        var n = AchaNumeroPremiadoJogoDosAnimais(numeros[pos], numerosRand[pos]);
+                        if (n > JogosCaixa.DezenaMaximaPossivel)
                         {
                             n = numerosJogoAlternado.First();
                         }
@@ -203,6 +204,8 @@ namespace BolaoBigode.Models
                 }
 
                 numerosJogoAlternado = CompletarJogo(numerosJogoAlternado);
+
+                var maiores = numerosJogoAlternado.Select(s => s).GroupBy(s => s);
 
                 if (numerosJogoAlternado.Count() == JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher)
                 {
@@ -221,7 +224,32 @@ namespace BolaoBigode.Models
                 }
             }
 
+
+
             JogosCaixa.JogosDaSorte = listJogos.Distinct().ToList();
+        }
+
+
+        public void NumerosRepetidosAnimais()
+        {
+            var ultimoResultados = new List<string>();
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa).Distinct().ToList();
+            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
+                try
+                {
+                    ultimoResultados.Add(historicoSorteios[j]);
+                }
+                catch { }
+            var repetidos = 0;
+            foreach (var s in ultimoResultados)
+            {
+                var numeros = s.Split(',').Select(Int32.Parse).ToList();
+
+                if(numeros.Distinct().Count() < 4)
+                {
+                    repetidos++;
+                }
+            }
         }
 
         public void NumerosBolaoGenerico()
@@ -287,7 +315,7 @@ namespace BolaoBigode.Models
                 }
             }
 
-            JogosCaixa.JogosDaSorte = listJogos.Distinct().ToList();            
+            JogosCaixa.JogosDaSorte = listJogos.Distinct().ToList();
         }
 
 
@@ -321,7 +349,7 @@ namespace BolaoBigode.Models
                 }
                 // FIM RETIRAR PAR IMPAR
 
-                
+
                 foreach (var checkS in jogos)
                 {
                     if (jogosSimilares.Contains(checkS) || stringEmAnalise == checkS)
@@ -489,7 +517,7 @@ namespace BolaoBigode.Models
         {
             var ultimoResultados = new List<string>();
             var totais = new Dictionary<int, int>();
-            
+
             var percentuaisParHistorico = new List<decimal>();
             var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
             for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
@@ -537,13 +565,13 @@ namespace BolaoBigode.Models
                 foreach (var sn in numerosJogoVerificar)
                 {
                     var snum = sn.ToString();
-                    if(snum.Length == 1)
+                    if (snum.Length == 1)
                     {
                         SetTotais(0, totais);
                     }
                     else
                     {
-                        SetTotais(int.Parse(snum.Substring(0,1)), totais);
+                        SetTotais(int.Parse(snum.Substring(0, 1)), totais);
                     }
                 }
 
@@ -552,9 +580,9 @@ namespace BolaoBigode.Models
                 {
                     var casaItem = 0;
                     var snum = sn.ToString();
-                    if(sn >= 10)
+                    if (sn >= 10)
                     {
-                        casaItem = int.Parse(snum.Substring(0,1));
+                        casaItem = int.Parse(snum.Substring(0, 1));
                     }
 
                     // um numero que deve ser trocado
@@ -574,9 +602,9 @@ namespace BolaoBigode.Models
                         }
                         SetTotais(item, totais, 1);
                     }
-                    
+
                     var nn = int.Parse(snum);
-                    if(nn > JogosCaixa.DezenaMaximaPossivel || nn  < JogosCaixa.DezenaMinimaPossivel)
+                    if (nn > JogosCaixa.DezenaMaximaPossivel || nn < JogosCaixa.DezenaMinimaPossivel)
                     {
                         nn = AchaNumeroPremiado(nn, DateTime.Now.Second);
                     }
@@ -617,7 +645,7 @@ namespace BolaoBigode.Models
                     SetTotais(key, totais);
                 }
 
-              
+
             }
             return totais;
         }
@@ -811,6 +839,50 @@ namespace BolaoBigode.Models
             return numero;
         }
 
+
+        public int AchaNumeroPremiadoJogoDosAnimais(int numero, int regra)
+        {
+            switch (regra)
+            {
+                case 1:
+                    numero = numero - 1;
+                    break;
+                case 2:
+                    numero = numero - 2;
+                    break;
+                case 3:
+                    numero = numero - 3;
+                    break;
+                case 4:
+                    numero = numero - 4;
+                    break;
+                case 5:
+                    numero = numero + 1;
+                    break;
+                case 6:
+                    numero = numero + 2;
+                    break;
+                case 7:
+                    numero = numero + 3;
+                    break;
+                case 8:
+                    numero = numero + 4;
+                    break;
+            }
+
+            if (numero > JogosCaixa.DezenaMaximaPossivel)
+            {
+                return numero - 5;
+            }
+
+            if (numero < 0)
+            {
+                return numero * -1;
+            }
+
+            return numero;
+        }
+
         private List<string> TesteVerificacaoResultado()
         {
             var MensagensTeste = new List<string>();
@@ -856,7 +928,7 @@ namespace BolaoBigode.Models
         {
             var itensJaJogados = JogosSimilaresOuJaCadastrados();
 
-            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa).Distinct();
 
             if (historicoSorteios.Contains(jogo))
             {
