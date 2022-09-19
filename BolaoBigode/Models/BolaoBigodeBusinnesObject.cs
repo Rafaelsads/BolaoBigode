@@ -161,6 +161,12 @@ namespace BolaoBigode.Models
 
         public void NumerosJogosDosAnimais()
         {
+            /*
+             TODO: ESSE MODELO NÃO FUNCIONAL.
+             Levantar caracteristicas dos jogos
+             Par, impar, numeros repetidos, reincidencia de resultado, soma dos números,
+             para cada caracterisca de um jogo gerar outro semelhante.
+             */
             #region Jogos que são considerados com base para geração dos novos números
             var list = new List<int>();
             var ultimoResultados = new List<string>();

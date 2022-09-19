@@ -1,0 +1,69 @@
+﻿@model BolaoBigode.Models.JogosCaixa
+@using System.Linq
+@{
+    var time = Model.IntervaloScriptExecucao;
+}
+
+<h2>@ViewBag.JogoTitulo</h2>
+<hr />
+<nav>
+    <div class="nav nav-tabs" id="nav-tab" role="tablist">
+        <a class="nav-item nav-link active" id="nav-home-tab" data-toggle="tab" href="#nav-home" role="tab" aria-controls="nav-home" aria-selected="true">Gerar números</a>
+        <a class="nav-item nav-link" id="nav-profile-tab" data-toggle="tab" href="#nav-profile" role="tab" aria-controls="nav-profile" aria-selected="false">Numeros Gerados(@Model.JogosDaSorte.Count())</a>
+       
+    </div>
+</nav>
+<div class="tab-content" id="nav-tabContent">
+    <div class="tab-pane fade show active" id="nav-home" role="tabpanel" aria-labelledby="nav-home-tab">
+        <h4>Parâmetros para geração dos jogos</h4>
+        <form action="/Home/JogoBase">
+            <div class="form-group">
+                <label for="NumerosIgnorarJogoView">Excluir números</label>
+                <input value="@Model.NumerosIgnorarJogoView" type="text" class="form-control" id="NumerosIgnorarJogoView" name="NumerosIgnorarJogoView" aria-describedby="NumerosIgnorarJogoViewHelp" placeholder="Excluir os seguintes números">
+                <small id="NumerosIgnorarJogoViewHelp" class="form-text text-muted">Informe números, inteiros, separados por ",". Estes serão excluídos do jogos</small>
+            </div>
+            <div class="form-group">
+                <label for="NumerosUsarNoJogoView">Utilizar números</label>
+                <input value="@Model.NumerosUsarNoJogoView" type="text" class="form-control" id="NumerosUsarNoJogoView" placeholder="Jogos sempre os seguintes números" aria-describedby="NumerosUsarNoJogoViewHelp">
+                <small id="NumerosUsarNoJogoViewHelp" class="form-text text-muted">Informe números, inteiros, separados por ",". Estes serão usados em cada jogo</small>
+            </div>
+            <div class="form-group">
+                <label for="ConsiderarDe">Considerar de</label>
+                <input value="@Model.ConsiderarDe" type="text" class="form-control" id="ConsiderarDe" name="ConsiderarDe" placeholder="Considerar de" aria-describedby="ConsiderarDeHelp">
+                <small id="ConsiderarDeHelp" class="form-text text-muted">Considera os jogos anteriores a partir do jogo X</small>
+            </div>
+            <div class="form-group">
+                <label for="ConsiderarDe">Considerar até</label>
+                <input value="@Model.ConsiderarAte" type="text" class="form-control" id="ConsiderarAte" name="ConsiderarAte" placeholder="Considerar até" aria-describedby="ConsiderarAteHelp">
+                <small id="ConsiderarAteHelp" class="form-text text-muted">Considera os jogos anteriores a partir do jogo X</small>
+            </div>
+            <div class="form-group">
+                <label for="TotalJogosEnviar">Utilizar X Jogos</label>
+                <input value="@Model.TotalJogosEnviar" type="text" class="form-control" id="TotalJogosEnviar" name="TotalJogosEnviar" placeholder="Utilizar X jogos para cadastro" aria-describedby="TotalJogosEnviarHelp">
+                <small id="TotalJogosEnviarHelp" class="form-text text-muted">Utiliza um quantidade limitada de jogos no script de inclusão no site da caixa</small>
+            </div>
+            <div class="form-group">
+                <label for="TotalJogosEnviar">Time(timemania) a partir de</label>
+                <input value="@Model.TimeManiaTimeInio" type="text" class="form-control" id="TimeManiaTimeInio" name="TimeManiaTimeInio" placeholder="Posição do time na lista" aria-describedby="TimeManiaTimeInioHelp">
+                <small id="TimeManiaTimeInioHelp" class="form-text text-muted">Quando timemania é necessário informar aqui valor maior que 1.</small>
+            </div>
+            <input type="hidden" name="TipoConcurso" value="@((int)Model.TipoConcurso)" />
+            <button type="submit" class="btn btn-primary" value="Pesquisar">Processar números</button>
+        </form>
+    </div>
+    <div class="tab-pane fade" id="nav-profile" role="tabpanel" aria-labelledby="nav-profile-tab">
+        <h4>Todos os jogos gerados pela IA.</h4>
+        <div class="table-responsive">
+            <div class="row">
+                @foreach (var numeros in Model.JogosDaSorte)
+                {
+                    <div class="col-sm-4">
+                        @foreach (var ni in numeros.Split(',').Select(Int32.Parse).ToList())
+                        {<span class="n@(ni)">@(ni),</span>}
+                    </div>
+                }
+            </div>
+        </div>
+        </fieldset>
+    </div>
+</div>

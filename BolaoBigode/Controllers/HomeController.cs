@@ -112,6 +112,12 @@ console.log(jogos);
             ViewBag.JogoTitulo = obj.TituloPagina;
             return View(obj.JogosCaixa);
         }
+        public IActionResult JogoDosAnimais(JogosCaixa jogoCaixa = null)
+        {
+            var obj = new BolaoBigode.Models.JogoAnimaisBigodeBusinnesObject(jogoCaixa);
+            ViewBag.JogoTitulo = obj.TituloPagina;
+            return View(obj.JogosCaixa);
+        }
 
         public IActionResult Privacy()
         {
