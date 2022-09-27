@@ -52,14 +52,28 @@
         </form>
     </div>
     <div class="tab-pane fade" id="nav-profile" role="tabpanel" aria-labelledby="nav-profile-tab">
-        <h4>Todos os jogos gerados pela IA.</h4>
+        <h4>Milhar</h4>
         <div class="table-responsive">
             <div class="row">
                 @foreach (var numeros in Model.JogosDaSorte)
                 {
                     <div class="col-sm-4">
                         @foreach (var ni in numeros.Split(',').Select(Int32.Parse).ToList())
-                        {<span class="n@(ni)">@(ni),</span>}
+                        {<span class="n@(ni)">@(ni)</span>}
+                    </div>
+                }
+            </div>
+        </div>
+        </fieldset>
+
+        <h4>Centena</h4>
+        <div class="table-responsive">
+            <div class="row">
+                @foreach (var numeros in Model.JogosDaSorte)
+                {
+                    <div class="col-sm-4">
+                        @foreach (var ni in numeros.Split(',').TakeLast(3).Select(Int32.Parse).Distinct().ToList())
+                        {<span class="n@(ni)">@(ni)</span>}
                     </div>
                 }
             </div>
