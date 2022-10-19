@@ -116,7 +116,7 @@ console.log(jogos);
         {
             var obj = new BolaoBigode.Models.JogoAnimaisBigodeBusinnesObject(jogoCaixa);
             ViewBag.JogoTitulo = obj.TituloPagina;
-            return View(obj.JogosCaixa);
+            return View(obj);
         }
 
         public IActionResult Privacy()
