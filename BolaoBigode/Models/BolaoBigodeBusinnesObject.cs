@@ -110,25 +110,12 @@ namespace BolaoBigode.Models
 
         private void Start()
         {
-            if (JogosCaixa.TipoConcurso == Enuns.TipoConcurso.JogoDosAnimais)
-            {
-                NumerosRepetidosAnimais();
-                CarregarHistoricoSequenciaMaximaMinima();
-                CarregarSequenciaMaximaEMiniama();
-                CarregarHistoricoPercentualParImpar();
-                CarregarIncidenciaRepeticaoColunaDezena();
-                NumerosJogosDosAnimais();
-                RetiraJogosComBaixaProbabilidadePorSemelhanca();
-            }
-            else
-            {
-                CarregarHistoricoSequenciaMaximaMinima();
-                CarregarSequenciaMaximaEMiniama();
-                CarregarHistoricoPercentualParImpar();
-                CarregarIncidenciaRepeticaoColunaDezena();
-                NumerosBolaoGenerico();
-                RetiraJogosComBaixaProbabilidadePorSemelhanca();
-            }
+            CarregarHistoricoSequenciaMaximaMinima();
+            CarregarSequenciaMaximaEMiniama();
+            CarregarHistoricoPercentualParImpar();
+            CarregarIncidenciaRepeticaoColunaDezena();
+            NumerosBolaoGenerico();
+            RetiraJogosComBaixaProbabilidadePorSemelhanca();
         }
 
         private List<int> CompletarJogo(List<int> numerosJogoAlternado)
@@ -158,83 +145,6 @@ namespace BolaoBigode.Models
             numerosJogoAlternado = numerosJogoAlternado.Distinct().OrderBy(o => o).ToList();
             return numerosJogoAlternado;
         }
-
-        public void NumerosJogosDosAnimais()
-        {
-            /*
-             TODO: ESSE MODELO NÃO FUNCIONAL.
-             Levantar caracteristicas dos jogos
-             Par, impar, numeros repetidos, reincidencia de resultado, soma dos números,
-             para cada caracterisca de um jogo gerar outro semelhante.
-             */
-            #region Jogos que são considerados com base para geração dos novos números
-            var list = new List<int>();
-            var ultimoResultados = new List<string>();
-            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa).Distinct().ToList();
-            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
-                try
-                {
-                    ultimoResultados.Add(historicoSorteios[j]);
-                }
-                catch { }
-
-            #endregion
-
-            Random randNum = new Random();
-            var listJogos = new List<string>();
-            foreach (var s in ultimoResultados)
-            {
-                var numeros = s.Split(',').Select(Int32.Parse).ToList();
-                var numerosRand = new List<int>();
-                var numerosJogoAlternado = new List<int>();
-
-                while (numerosRand.Count() < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher)
-                {
-                    // regras
-                    numerosRand.Add(randNum.Next(0, 9));
-                    numerosRand = numerosRand.Distinct().ToList();
-                }
-
-                for (var pos = 0; pos < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher; pos++)
-                {
-                    try
-                    {
-                        var n = AchaNumeroPremiadoJogoDosAnimais(numeros[pos], numerosRand[pos]);
-                        if (n > JogosCaixa.DezenaMaximaPossivel)
-                        {
-                            n = numerosJogoAlternado.First();
-                        }
-                        numerosJogoAlternado.Add(n);
-                    }
-                    catch { }
-                }
-
-                numerosJogoAlternado = CompletarJogo(numerosJogoAlternado);
-
-                var maiores = numerosJogoAlternado.Select(s => s).GroupBy(s => s);
-
-                if (numerosJogoAlternado.Count() == JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher)
-                {
-                    var jogo = string.Empty;
-                    for (var nn = 0; nn < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher; nn++)
-                    {
-                        jogo += numerosJogoAlternado[nn].ToString();
-                        if (JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher - 1 > nn)
-                            jogo += ",";
-                    }
-
-                    if (UltimosSorteiosJogoDosAnimais(jogo))
-                    {
-                        listJogos.Add(jogo);
-                    }
-                }
-            }
-
-
-
-            JogosCaixa.JogosDaSorte = listJogos.Distinct().ToList();
-        }
-
 
         public void NumerosRepetidosAnimais()
         {
@@ -544,88 +454,6 @@ namespace BolaoBigode.Models
 
         }
 
-        [Obsolete("Por enquanto esse metodo não é bom.")]
-        public void ReorganizaResultadosConformeIncidenciaColuna()
-        {
-            return;
-
-            if (!(JogosCaixa.TipoConcurso == Enuns.TipoConcurso.TimeMania || JogosCaixa.TipoConcurso == Enuns.TipoConcurso.MegaSena))
-            {
-                return;
-            }
-
-            List<string> numerosTransformados = new List<string>();
-            var casas = JogosCaixa.DezenaMaximaPossivel / JogosCaixa.QuantidadeDezenasJogoMinimoNumerosEscolher;
-            foreach (var checkS in JogosCaixa.JogosDaSorte)
-            {
-                Dictionary<int, int> totais = new Dictionary<int, int>();
-                var numerosJogoVerificar = checkS.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
-                CarregaTotaisIncidenciaDezena(numerosJogoVerificar, totais);
-
-                var totaisCarregados = new Dictionary<int, int>();
-                for (var i = 0; i <= JogosCaixa.DezenaMaximaPossivel / 10; i++)
-                {
-                    totais.Add(i, 0);
-                }
-
-                foreach (var sn in numerosJogoVerificar)
-                {
-                    var snum = sn.ToString();
-                    if (snum.Length == 1)
-                    {
-                        SetTotais(0, totais);
-                    }
-                    else
-                    {
-                        SetTotais(int.Parse(snum.Substring(0, 1)), totais);
-                    }
-                }
-
-                List<int> numNew = new List<int>();
-                foreach (var sn in numerosJogoVerificar)
-                {
-                    var casaItem = 0;
-                    var snum = sn.ToString();
-                    if (sn >= 10)
-                    {
-                        casaItem = int.Parse(snum.Substring(0, 1));
-                    }
-
-                    // um numero que deve ser trocado
-                    if (totais.Where(w => w.Value >= 2 && w.Key == casaItem).Any())
-                    {
-                        SetTotais(casaItem, totais, -1);
-                        // casa decimal que deve pertercer
-                        var item = totais.OrderBy(o => o.Value).Select(s => s.Key).FirstOrDefault();
-
-                        if (casaItem == 0)
-                        {
-                            snum = item.ToString() + snum;
-                        }
-                        else
-                        {
-                            snum = snum.Replace(casaItem.ToString(), item.ToString());
-                        }
-                        SetTotais(item, totais, 1);
-                    }
-
-                    var nn = int.Parse(snum);
-                    if (nn > JogosCaixa.DezenaMaximaPossivel || nn < JogosCaixa.DezenaMinimaPossivel)
-                    {
-                        nn = AchaNumeroPremiado(nn, DateTime.Now.Second);
-                    }
-                    numNew.Add(nn);
-
-                }
-                numNew = numNew.OrderBy(o => o).Select(s => s).Distinct().ToList();
-                if (numNew.Count() == JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher)
-                {
-                    numerosTransformados.Add(string.Join(',', numNew.OrderBy(o => o)));
-                }
-            }
-            JogosCaixa.JogosDaSorte = numerosTransformados;
-        }
-
         public Dictionary<int, int> CarregaTotaisIncidenciaDezena(List<int> numerosJogoVerificar, Dictionary<int, int> totais = null)
         {
             if (totais == null || totais.Count() == 0)
@@ -665,10 +493,10 @@ namespace BolaoBigode.Models
         }
 
         /// <summary>
-        /// Todo: tem uma insidencia de sequencias númercas, ex
+        /// Todo: incidência de sequencias numericas, ex
         /// Mega: 1,6,7,10,15,16
         /// Este jogo possui duas dezes em sequencia, e essa sequencia aparece duas vezes;
-        /// Considerando o hsitórico podemos ver qual a sequencia que mais incide, ou seja 
+        /// Considerando o histórico podemos ver qual a sequencia que mais incide, ou seja 
         /// podemos ignorar jogos que esteja com sequncias fora de um determinado range
         /// </summary>
         public void CarregarSequenciaMaximaEMiniama()
@@ -843,68 +671,6 @@ namespace BolaoBigode.Models
             }
 
             return numero;
-        }
-
-
-        public int AchaNumeroPremiadoJogoDosAnimais(int numero, int regra)
-        {
-            switch (regra)
-            {
-                case 1:
-                    numero = numero - 1;
-                    break;
-                case 2:
-                    numero = numero - 2;
-                    break;
-                case 3:
-                    numero = numero - 3;
-                    break;
-                case 4:
-                    numero = numero - 4;
-                    break;
-                case 5:
-                    numero = numero + 1;
-                    break;
-                case 6:
-                    numero = numero + 2;
-                    break;
-                case 7:
-                    numero = numero + 3;
-                    break;
-                case 8:
-                    numero = numero + 4;
-                    break;
-            }
-
-            if (numero > JogosCaixa.DezenaMaximaPossivel)
-            {
-                return numero - 5;
-            }
-
-            if (numero < 0)
-            {
-                return numero * -1;
-            }
-
-            return numero;
-        }
-
-        private List<string> TesteVerificacaoResultado()
-        {
-            var MensagensTeste = new List<string>();
-            foreach (var sEmVerificacao in JogosCaixa.JogosDaSorte)
-            {
-                var numeroVerificar = sEmVerificacao.Split(',').Select(Int32.Parse).ToList();
-                foreach (var sCheck in JogosCaixa.JogosDaSorte.Where(w => w != sEmVerificacao))
-                {
-                    var numerosCheck = sCheck.Split(',').Select(Int32.Parse).ToList();
-                    if (numerosCheck.Where(w => numeroVerificar.Contains(w)).Count() > JogosCaixa.QuantidadeDezenasRepetidasSemPremio)
-                    {
-                        MensagensTeste.Add($"Jogos {sEmVerificacao} e {sCheck} contém mais de {JogosCaixa.QuantidadeDezenasRepetidasSemPremio} repetidos");
-                    }
-                }
-            }
-            return MensagensTeste;
         }
 
         /// <summary>
