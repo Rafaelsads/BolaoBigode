@@ -244,7 +244,8 @@ namespace BolaoBigode.Models
             {
                 MilharHistorico.Add(h);
                 var itens = h.Split(",");
-                CentenaHistorico.Add(String.Format("{0},{1},{2}", itens[1], itens[2], itens[3]));
+                if(itens.Length > 2)
+                    CentenaHistorico.Add(String.Format("{0},{1},{2}", itens[1], itens[2], itens[3]));
             }
 
             return true;
