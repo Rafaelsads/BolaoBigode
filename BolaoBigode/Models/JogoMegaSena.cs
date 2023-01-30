@@ -9,11 +9,11 @@ namespace BolaoBigode.Models
             QuantidadeDezenasJogoMinimoNumerosEscolher = 6;
             QuantidadeDezenasSorteadasEmConcurso = 6;
             QuantidadeDezenasRepetidasSemPremio = 4;
-            DezenaMaximaPossivel = 59;
+            DezenaMaximaPossivel = 60;
             RandNumeroAleadorioDe = 1;
-            RandNumeroAleadorioAte = 59;
+            RandNumeroAleadorioAte = 60;
             TotalEmSequenciaMaxima = 2;
-            DiferencaMaximaParImpar = 2;
+            DiferencaMaximaParImpar = 1;
         }
 
 
