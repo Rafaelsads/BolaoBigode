@@ -12,7 +12,7 @@ namespace BolaoBigode.Models
             DezenaMaximaPossivel = 80;
             RandNumeroAleadorioDe = 1;
             RandNumeroAleadorioAte = 80;
-            //TotalEmSequenciaMaxima = 7;
+            TotalEmSequenciaMaxima = 1;
             DiferencaMaximaParImpar = 2;
             QuantidadeDezenasSorteadasEmConcurso = 5;
         }
