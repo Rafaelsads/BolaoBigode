@@ -114,7 +114,7 @@ namespace BolaoBigode.Models
             CarregarSequenciaMaximaEMiniama();
             CarregarHistoricoPercentualParImpar();
             CarregarIncidenciaRepeticaoColunaDezena();
-            NumerosBolaoGenerico();
+            NumerosBolaoGenerico2();
             RetiraJogosComBaixaProbabilidadePorSemelhanca();
         }
 
@@ -161,13 +161,65 @@ namespace BolaoBigode.Models
             {
                 var numeros = s.Split(',').Select(Int32.Parse).ToList();
 
-                if(numeros.Distinct().Count() < 4)
+                if (numeros.Distinct().Count() < 4)
                 {
                     repetidos++;
                 }
             }
         }
 
+        public void NumerosBolaoGenerico2()
+        {
+            #region Jogos que são considerados com base para geração dos novos números
+            var list = new List<int>();
+            JogosCaixa.JogosDaSorte = new List<string>();
+            var ultimoResultados = new List<List<int>>();
+            var historicoSorteios = _jogosRepository.GetListaItensPorArquivo((JogosCaixa)JogosCaixa);
+            for (int j = (int)JogosCaixa.ConsiderarDe; j <= JogosCaixa.ConsiderarAte; j++)
+                try
+                {
+                    var s = historicoSorteios[j];
+                    ultimoResultados.Add(s.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList());
+                }
+                catch { }
+            #endregion
+            while (JogosCaixa.JogosDaSorte.Count() < JogosCaixa.TotalJogosEnviar)
+            {
+                var numerosJogoAlternado = new List<int>();
+                numerosJogoAlternado.AddRange(JogosCaixa.NumerosUsarNoJogo);
+                
+                Random randCol = new Random();
+                Random randLine = new Random();
+                int randLinha = ultimoResultados.Count() - 1;
+
+                var dezenasSelecionadas = 0;
+                while (dezenasSelecionadas < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher)
+                {
+                    var linha = randLine.Next(0, randLinha);
+                    var coluna = randCol.Next(0, JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher - 1);
+
+                    // regras
+                    var numSelecionado = ultimoResultados[linha][coluna];
+
+                    if (!JogosCaixa.NumerosIgnorarJogo.Contains(numSelecionado))
+                    {
+                        if (!numerosJogoAlternado.Contains(numSelecionado))
+                            numerosJogoAlternado.Add(numSelecionado);
+
+                        dezenasSelecionadas = numerosJogoAlternado.Count();
+                    }
+                }
+
+                numerosJogoAlternado = numerosJogoAlternado.OrderBy(o => o).ToList();
+
+                if (!ultimoResultados.Contains(numerosJogoAlternado))
+                {
+                    JogosCaixa.JogosDaSorte.Add(String.Join(",", numerosJogoAlternado));
+                }
+            }
+        }
+
+        [Obsolete("metodo regra loca")]
         public void NumerosBolaoGenerico()
         {
             #region Jogos que são considerados com base para geração dos novos números
@@ -186,7 +238,7 @@ namespace BolaoBigode.Models
             var listJogos = new List<string>();
             foreach (var s in ultimoResultados)
             {
-                var numeros = s.Split(',').Select(Int32.Parse).ToList();
+                var numeros = s.Split(',').Select(Int32.Parse).OrderBy(o => o).ToList();
                 var numerosRand = new List<int>();
                 var numerosJogoAlternado = new List<int>();
                 Random randNum = new Random();
@@ -265,7 +317,6 @@ namespace BolaoBigode.Models
                 }
                 // FIM RETIRAR PAR IMPAR
 
-
                 foreach (var checkS in jogos)
                 {
                     if (jogosSimilares.Contains(checkS) || stringEmAnalise == checkS)
@@ -289,8 +340,8 @@ namespace BolaoBigode.Models
                         //jogosSimilares.Add(checkS);
                         jogosSimilares.Add(stringEmAnalise);
                     }
-
                 }
+                jogosSimilares = jogosSimilares.Distinct().ToList();
             }
 
             JogosCaixa.JogosSimilares = jogosSimilares;
@@ -557,6 +608,7 @@ namespace BolaoBigode.Models
             return maiorSequenciaDoJogo;
         }
 
+        [Obsolete("Não usa mais a regra aleatória")]
         public int AchaNumeroPremiado(int numero, int regra)
         {
             switch (regra)
@@ -678,6 +730,7 @@ namespace BolaoBigode.Models
         /// </summary>
         /// <param name="jogo"></param>
         /// <returns></returns>
+        [Obsolete("Não faz sentido se a lógica já usa os ultimos sorteios")]
         public bool UltimosSorteios(string jogo)
         {
             var itensJaJogados = JogosSimilaresOuJaCadastrados();
