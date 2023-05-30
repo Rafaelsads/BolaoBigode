@@ -66,11 +66,20 @@ namespace BolaoBigode.Models
         public void CarregarJogo(IJogosCaixa jogoCaixa)
         {
             JogosCaixa = GetNew(jogoCaixa);
-            JogosCaixa.NumerosIgnorarJogo = string.IsNullOrEmpty(jogoCaixa.NumerosIgnorarJogoView) ? new List<int>() : jogoCaixa.NumerosIgnorarJogoView.Split(",").Select(s => int.Parse(s)).ToList();
-            JogosCaixa.NumerosUsarNoJogo = string.IsNullOrEmpty(jogoCaixa.NumerosUsarNoJogoView) ? new List<int>() : jogoCaixa.NumerosUsarNoJogoView.Split(",").Select(s => int.Parse(s)).ToList();
+            JogosCaixa.NumerosIgnorarJogo = string.IsNullOrEmpty(jogoCaixa.NumerosIgnorarJogoView) ? new List<int>() :
+                jogoCaixa.NumerosIgnorarJogoView.Split(",").Select(s => int.Parse(s)).Distinct().ToList();
+
+            JogosCaixa.NumerosUsarNoJogo = string.IsNullOrEmpty(jogoCaixa.NumerosUsarNoJogoView) ? new List<int>() :
+                jogoCaixa.NumerosUsarNoJogoView.Split(",").Select(s => int.Parse(s)).Distinct().ToList();
+
             JogosCaixa.TotalJogosEnviar = jogoCaixa.TotalJogosEnviar ?? 0;
             JogosCaixa.ConsiderarDe = jogoCaixa.ConsiderarDe;
             JogosCaixa.ConsiderarAte = jogoCaixa.ConsiderarAte;
+
+            var diff = JogosCaixa.DezenaMaximaPossivel - JogosCaixa.NumerosIgnorarJogo.Count();
+            if (diff == 0 || diff < JogosCaixa.QuantidadeDezenasSorteadasEmConcurso)
+                throw new Exception("Números excluídos torna impossível a montagem de 1 jogo.");
+
             Start();
         }
 
@@ -183,23 +192,34 @@ namespace BolaoBigode.Models
                 }
                 catch { }
             #endregion
+
+            // total de linhas de jogos
+            int randLinha = ultimoResultados.Count() - 1;
+
+            // total de número sorteados por cada jogo
+            int randColumn = JogosCaixa.QuantidadeDezenasSorteadasEmConcurso;
+
             while (JogosCaixa.JogosDaSorte.Count() < JogosCaixa.TotalJogosEnviar)
             {
                 var numerosJogoAlternado = new List<int>();
                 numerosJogoAlternado.AddRange(JogosCaixa.NumerosUsarNoJogo);
                 
                 Random randCol = new Random();
-                Random randLine = new Random();
-                int randLinha = ultimoResultados.Count() - 1;
+                Random randLine = new Random();                
 
                 var dezenasSelecionadas = 0;
                 while (dezenasSelecionadas < JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher)
                 {
                     var linha = randLine.Next(0, randLinha);
-                    var coluna = randCol.Next(0, JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher - 1);
+                    var coluna = randCol.Next(0, randColumn);
 
                     // regras
                     var numSelecionado = ultimoResultados[linha][coluna];
+
+                    if (coluna > 14)
+                    {
+                        coluna = 14;
+                    }
 
                     if (!JogosCaixa.NumerosIgnorarJogo.Contains(numSelecionado))
                     {
@@ -214,7 +234,9 @@ namespace BolaoBigode.Models
 
                 if (!ultimoResultados.Contains(numerosJogoAlternado))
                 {
-                    JogosCaixa.JogosDaSorte.Add(String.Join(",", numerosJogoAlternado));
+                    var item = String.Join(",", numerosJogoAlternado);
+                    if (!JogosCaixa.JogosDaSorte.Contains(item))
+                        JogosCaixa.JogosDaSorte.Add(item);
                 }
             }
         }
