@@ -78,10 +78,7 @@
         {
             <textarea rows="25" cols="120">
         function gravarJogo(myStr) {            
-            for (var i = 0; @(Model.AumentarNumeroDeDezenasEscolher) > i; i++) {
-				$("#aumentarnumero").click();
-			}
-
+            
             var strArray = myStr.split(",");
             for (var i = 0; i < strArray.length; i++) {
                 let num = strArray[i];
@@ -89,30 +86,7 @@
                 $('#n' + num).click();
                 else
                 $('#n0' + num).click();
-            }
-
-            if(timeCoracao > 0){
-                
-                $(".data-selecionar-time-do-coracao")[timeCoracao].click();
-
-                timeCoracao++;
-
-                if(timeCoracao > $(".data-selecionar-time-do-coracao").size())
-                {
-                    timeCoracao = 0;
-                }
-            }
-            else if($(".data-selecionar-mes-de-sorte").size() > 0)
-            {
-                $(".data-selecionar-mes-de-sorte")[diaDeSorte].click()
-
-                diaDeSorte++;
-
-                if(diaDeSorte + 2 > $(".data-selecionar-mes-de-sorte").size())
-                {
-                    diaDeSorte = 0;
-                }
-             }
+            }            
 
             $("#colocarnocarrinho").click();
         }
@@ -132,7 +106,7 @@
             {
                return false;
             }
-            tempoEspera += 9500;
+            tempoEspera += 500;
             setTimeout(function() { gravarJogo(elemento); }, tempoEspera);            
         }
 
