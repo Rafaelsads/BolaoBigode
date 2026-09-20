@@ -108,7 +108,7 @@ console.log(jogos);
 
         public IActionResult JogoBase(JogosCaixa jogoCaixa = null)
         {            
-            var obj = new BolaoBigode.Models.BolaoBigodeBusinnesObject(jogoCaixa);
+            var obj = new BolaoBigode.Models.BolaoBigodeBusinessObject(jogoCaixa);
             ViewBag.JogoTitulo = obj.TituloPagina;
             return View(obj.JogosCaixa);
         }
