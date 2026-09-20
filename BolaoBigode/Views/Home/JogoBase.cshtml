@@ -151,7 +151,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var seq in Model.PercentuaisParHistorico.GroupBy(g => g).Select(s => new { percPar = s.Key, totalSimiliar = s.Count() }).OrderByDescending(o => o.totalSimiliar))
+                    @foreach (var seq in Model.PercentuaisParHistorico.GroupBy(g => g).Select(s => new { percPar = Math.Round(s.Key, 0), totalSimiliar = s.Count() }).OrderByDescending(o => o.totalSimiliar))
                     {
                         var impar = 100 - seq.percPar;
                         <tr>

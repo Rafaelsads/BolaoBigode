@@ -149,6 +149,8 @@ namespace BolaoBigode.Models
         }
 
         public Dictionary<int, int> RepeticoesColunaDezena { get; set; }
+        public Dictionary<int, int> MinimoDezenasPorColuna { get; set; }
+        public Dictionary<int, int> MaximoDezenasPorColuna { get; set; }
     }
 
 }

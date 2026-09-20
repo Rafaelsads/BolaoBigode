@@ -6,7 +6,7 @@ using System.Linq;
 
 namespace BolaoBigode.Models
 {
-    public class JogoAnimaisBigodeBusinnesObject
+    public class JogoAnimaisBigodeBusinessObject
     {
 
         private IJogosCaixa JogosCaixa { get; set; }
@@ -31,7 +31,7 @@ namespace BolaoBigode.Models
             }
         }
 
-        public JogoAnimaisBigodeBusinnesObject(IJogosCaixa jogoCaixa)
+        public JogoAnimaisBigodeBusinessObject(IJogosCaixa jogoCaixa)
         {
             _jogosRepository = new JogosRepository();
             CarregarJogo(jogoCaixa);

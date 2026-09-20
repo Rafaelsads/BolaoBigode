@@ -16,6 +16,24 @@ namespace BolaoBigode.Models
         /// </summary>
         private const int MaxTentativasSemNovoJogo = 1000;
 
+        /// <summary>
+        /// Cobertura mínima do histórico usada para montar as faixas de valores aceitas.
+        /// </summary>
+        private const int PercentualCoberturaHistorico = 85;
+
+        /// <summary>
+        /// Faixa de percentual de dezenas pares encontrada no histórico.
+        /// </summary>
+        private decimal _percentualParMinimo = 0;
+        private decimal _percentualParMaximo = 100;
+
+        /// <summary>
+        /// Relação entre a quantidade de dezenas do jogo e a média de dezenas dos sorteios
+        /// do histórico. As faixas estatísticas são montadas a partir dos sorteios, então
+        /// precisam ser projetadas para o tamanho do jogo que está sendo gerado.
+        /// </summary>
+        private decimal _fatorTamanhoJogo = 1;
+
         public IJogosCaixa JogosCaixa { get; set; }
 
         public string TituloPagina => GetTituloPagina();
@@ -86,39 +104,56 @@ namespace BolaoBigode.Models
 
         private void Start()
         {
-            CarregarHistoricoSequenciaMaximaMinima();
+            var historicoSorteios = ObterHistoricoSorteios();
+
+            _fatorTamanhoJogo = CalcularFatorTamanhoJogo(historicoSorteios);
+
+            CarregarHistoricoSequenciaMaximaMinima(historicoSorteios);
             CarregarSequenciaMaximaEMinima();
-            CarregarHistoricoPercentualParImpar();
-            CarregarIncidenciaRepeticaoColunaDezena();
-            NumerosBolaoGenerico2();
-            RetiraJogosComBaixaProbabilidadePorSemelhanca();
+            CarregarHistoricoPercentualParImpar(historicoSorteios);
+            CarregarFaixaPercentualParImpar();
+            CarregarIncidenciaRepeticaoColunaDezena(historicoSorteios);
+            GerarJogos(historicoSorteios);
         }
 
-        public void NumerosBolaoGenerico2()
+        /// <summary>
+        /// Gera os jogos e valida cada candidato antes de aceitá-lo.
+        /// Jogos reprovados não são aproveitados, então a geração continua tentando
+        /// até atingir o total de jogos solicitado ou esgotar as tentativas.
+        /// </summary>
+        private void GerarJogos(List<List<int>> historicoSorteios)
         {
             JogosCaixa.JogosDaSorte = new List<string>();
-            var historicoSorteios = ObterHistoricoSorteios();
+            JogosCaixa.JogosSimilares = new List<string>();
 
             if (!historicoSorteios.Any()) return;
 
             ValidarGeracaoPossivel(historicoSorteios);
 
             var totalLinhas = historicoSorteios.Count;
+            var jogosAceitos = new List<List<int>>();
             var tentativasSemNovoJogo = 0;
 
             while (JogosCaixa.JogosDaSorte.Count < JogosCaixa.TotalJogosEnviar &&
                    tentativasSemNovoJogo < MaxTentativasSemNovoJogo)
             {
                 var numerosJogo = GerarJogoAleatorio(historicoSorteios, totalLinhas);
-                var jogoString = string.Join(",", numerosJogo);
 
-                if (JogosCaixa.JogosDaSorte.Contains(jogoString))
+                if (!JogoValido(numerosJogo))
                 {
                     tentativasSemNovoJogo++;
                     continue;
                 }
 
-                JogosCaixa.JogosDaSorte.Add(jogoString);
+                if (jogosAceitos.Any(aceito => PossuiRepeticaoExcessiva(numerosJogo, aceito)))
+                {
+                    JogosCaixa.JogosSimilares.Add(string.Join(",", numerosJogo));
+                    tentativasSemNovoJogo++;
+                    continue;
+                }
+
+                jogosAceitos.Add(numerosJogo);
+                JogosCaixa.JogosDaSorte.Add(string.Join(",", numerosJogo));
                 tentativasSemNovoJogo = 0;
             }
         }
@@ -157,6 +192,23 @@ namespace BolaoBigode.Models
             return resultado;
         }
 
+        /// <summary>
+        /// Relação entre a quantidade de dezenas do jogo e a média de dezenas dos sorteios
+        /// do histórico (ex.: jogo de 15 dezenas sobre sorteios de 5 dezenas = 3).
+        /// </summary>
+        private decimal CalcularFatorTamanhoJogo(List<List<int>> historico)
+        {
+            var dezenasJogo = JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher;
+            var totalSorteios = historico.Count;
+            var totalDezenasSorteios = historico.Sum(h => h.Count);
+
+            if (dezenasJogo <= 0 || totalSorteios == 0 || totalDezenasSorteios == 0) return 1;
+
+            var mediaDezenasSorteio = (decimal)totalDezenasSorteios / totalSorteios;
+
+            return dezenasJogo / mediaDezenasSorteio;
+        }
+
         private List<int> GerarJogoAleatorio(List<List<int>> historico, int totalLinhas)
         {
             var numerosJogo = new List<int>(JogosCaixa.NumerosUsarNoJogo);
@@ -178,38 +230,15 @@ namespace BolaoBigode.Models
             return numerosJogo.OrderBy(o => o).ToList();
         }
 
-        private void RetiraJogosComBaixaProbabilidadePorSemelhanca()
+        private bool JogoValido(List<int> numeros)
         {
-            var jogos = JogosCaixa.JogosDaSorte;
-            var jogosInvalidos = new HashSet<string>();
-
-            foreach (var jogo in jogos.Where(j => !string.IsNullOrEmpty(j)))
-            {
-                var numerosJogo = jogo.Split(',').Select(int.Parse).ToList();
-
-                if (!JogoEstaNaSequenciaMaximaEMinima(numerosJogo) || ParImparInvalido(numerosJogo))
-                {
-                    jogosInvalidos.Add(jogo);
-                    continue;
-                }
-
-                foreach (var outroJogo in jogos.Where(j => j != jogo && !jogosInvalidos.Contains(j)))
-                {
-                    if (PossuiRepeticaoExcessiva(numerosJogo, outroJogo))
-                    {
-                        jogosInvalidos.Add(jogo);
-                        break;
-                    }
-                }
-            }
-
-            JogosCaixa.JogosSimilares = jogosInvalidos.ToList();
-            JogosCaixa.JogosDaSorte = jogos.Except(jogosInvalidos).ToList();
+            return JogoEstaNaSequenciaMaximaEMinima(numeros) &&
+                   !ParImparInvalido(numeros) &&
+                   !ColunaDezenaInvalida(numeros);
         }
 
-        private bool PossuiRepeticaoExcessiva(List<int> numerosJogo, string outroJogo)
+        private bool PossuiRepeticaoExcessiva(List<int> numerosJogo, List<int> numerosOutro)
         {
-            var numerosOutro = outroJogo.Split(',').Select(int.Parse).ToList();
             var totalRepetidos = numerosJogo.Intersect(numerosOutro).Count();
             return totalRepetidos > JogosCaixa.QuantidadeDezenasRepetidasSemPremio;
         }
@@ -221,26 +250,60 @@ namespace BolaoBigode.Models
                    maiorSequencia <= JogosCaixa.TotalEmSequenciaMaxima;
         }
 
+        /// <summary>
+        /// Compara o percentual de dezenas pares do jogo com a faixa observada no histórico.
+        /// </summary>
         private bool ParImparInvalido(List<int> numeros)
         {
-            var pares = numeros.Count(n => n % 2 == 0);
             var total = numeros.Count;
-            var percentualPar = pares * 100 / total;
 
-            return percentualPar <= 30 || percentualPar >= 70;
+            if (total == 0) return true;
+
+            var percentualPar = numeros.Count(n => n % 2 == 0) * 100m / total;
+
+            return percentualPar < _percentualParMinimo || percentualPar > _percentualParMaximo;
         }
 
-        public void CarregarHistoricoSequenciaMaximaMinima()
+        /// <summary>
+        /// Compara a quantidade de dezenas de cada coluna de dezena (1-9, 10-19, ...)
+        /// com a faixa observada no histórico.
+        /// </summary>
+        private bool ColunaDezenaInvalida(List<int> numeros)
+        {
+            var minimos = JogosCaixa.MinimoDezenasPorColuna;
+            var maximos = JogosCaixa.MaximoDezenasPorColuna;
+
+            if (minimos == null || maximos == null || minimos.Count == 0) return false;
+
+            var contagens = CalcularIncidenciaDezenaDoJogo(numeros);
+
+            foreach (var coluna in minimos.Keys)
+            {
+                if (!maximos.TryGetValue(coluna, out var maximo)) continue;
+
+                contagens.TryGetValue(coluna, out var quantidade);
+
+                if (quantidade < minimos[coluna] || quantidade > maximo)
+                    return true;
+            }
+
+            // coluna de dezena que nunca apareceu no histórico considerado
+            return contagens.Keys.Any(coluna => !minimos.ContainsKey(coluna));
+        }
+
+        private void CarregarHistoricoSequenciaMaximaMinima(List<List<int>> historico)
         {
             var sequencias = Enumerable.Range(1, JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher - 1)
                                        .ToDictionary(i => i, i => 0);
 
-            var historico = ObterHistoricoSorteios();
-
             foreach (var jogo in historico)
             {
                 var maiorSequencia = CalcularMaiorSequencia(jogo);
-                sequencias[maiorSequencia]++;
+
+                if (maiorSequencia > 0)
+                    sequencias[maiorSequencia] = sequencias.TryGetValue(maiorSequencia, out var totalSequencia)
+                        ? totalSequencia + 1
+                        : 1;
             }
 
             JogosCaixa.HistoricoSequenciaJogo = sequencias;
@@ -271,32 +334,89 @@ namespace BolaoBigode.Models
             return maiorSequencia;
         }
 
-        public void CarregarHistoricoPercentualParImpar()
+        private void CarregarHistoricoPercentualParImpar(List<List<int>> historico)
         {
             var percentuais = new List<decimal>();
-            var historico = ObterHistoricoSorteios();
 
             foreach (var jogo in historico)
             {
+                if (jogo.Count == 0) continue;
+
                 var pares = jogo.Count(n => n % 2 == 0);
-                var percentual = (pares * 100m) / JogosCaixa.QuantidadeDezenasSorteadasEmConcurso;
+                var percentual = (pares * 100m) / jogo.Count;
                 percentuais.Add(percentual);
             }
 
             JogosCaixa.PercentuaisParHistorico = percentuais;
         }
 
-        public void CarregarIncidenciaRepeticaoColunaDezena()
+        /// <summary>
+        /// Faixa de percentual de dezenas pares que cobre a maior parte do histórico.
+        /// Substitui a antiga faixa fixa de 30% a 70%.
+        /// </summary>
+        private void CarregarFaixaPercentualParImpar()
+        {
+            var percentuais = JogosCaixa.PercentuaisParHistorico;
+
+            if (percentuais == null || !percentuais.Any())
+            {
+                _percentualParMinimo = 0;
+                _percentualParMaximo = 100;
+                return;
+            }
+
+            var frequencias = percentuais.GroupBy(p => p).ToDictionary(g => g.Key, g => g.Count());
+
+            CalcularFaixaDeValores(frequencias, percentuais.Count, out var minimo, out var maximo);
+
+            _percentualParMinimo = minimo;
+            _percentualParMaximo = maximo;
+        }
+
+        private void CarregarIncidenciaRepeticaoColunaDezena(List<List<int>> historico)
         {
             var totais = new Dictionary<int, int>();
-            var historico = ObterHistoricoSorteios();
+            var frequencias = new Dictionary<int, Dictionary<int, int>>();
 
             foreach (var jogo in historico)
             {
                 totais = CalcularIncidenciaDezena(jogo, totais);
+
+                foreach (var contagem in CalcularIncidenciaDezenaDoJogo(jogo))
+                {
+                    if (!frequencias.TryGetValue(contagem.Key, out var frequencia))
+                    {
+                        frequencia = new Dictionary<int, int>();
+                        frequencias[contagem.Key] = frequencia;
+                    }
+
+                    frequencia[contagem.Value] = frequencia.TryGetValue(contagem.Value, out var total) ? total + 1 : 1;
+                }
             }
 
             JogosCaixa.RepeticoesColunaDezena = totais;
+            JogosCaixa.MinimoDezenasPorColuna = new Dictionary<int, int>();
+            JogosCaixa.MaximoDezenasPorColuna = new Dictionary<int, int>();
+
+            var totalJogos = historico.Count;
+
+            foreach (var coluna in frequencias)
+            {
+                // sorteios que não tem dezena na coluna entram como zero
+                var comAusentes = new Dictionary<int, int>(coluna.Value);
+                var ausentes = totalJogos - coluna.Value.Values.Sum();
+
+                if (ausentes > 0)
+                    comAusentes[0] = comAusentes.TryGetValue(0, out var zeros) ? zeros + ausentes : ausentes;
+
+                CalcularFaixaDeValores(comAusentes, totalJogos, out var minimo, out var maximo);
+
+                var minimoProjetado = Math.Max(0, (int)Math.Floor(minimo * _fatorTamanhoJogo));
+                var maximoProjetado = Math.Max(minimoProjetado, (int)Math.Ceiling(maximo * _fatorTamanhoJogo));
+
+                JogosCaixa.MinimoDezenasPorColuna[coluna.Key] = minimoProjetado;
+                JogosCaixa.MaximoDezenasPorColuna[coluna.Key] = maximoProjetado;
+            }
         }
 
         private Dictionary<int, int> CalcularIncidenciaDezena(List<int> numeros, Dictionary<int, int> totais = null)
@@ -308,17 +428,58 @@ namespace BolaoBigode.Models
 
             foreach (var numero in numeros)
             {
-                var chave = numero <= 9 ? 0 : int.Parse(numero.ToString()[0].ToString());
-                totais[chave]++;
+                totais[ColunaDezena(numero)]++;
             }
 
             return totais;
         }
 
-        public void CarregarSequenciaMaximaEMinima()
+        /// <summary>
+        /// Quantidade de dezenas que um jogo tem em cada coluna de dezena (1-9, 10-19, ...).
+        /// </summary>
+        private static Dictionary<int, int> CalcularIncidenciaDezenaDoJogo(List<int> numeros)
+        {
+            var contagens = new Dictionary<int, int>();
+
+            foreach (var numero in numeros)
+            {
+                var coluna = ColunaDezena(numero);
+                contagens[coluna] = contagens.TryGetValue(coluna, out var atual) ? atual + 1 : 1;
+            }
+
+            return contagens;
+        }
+
+        private static int ColunaDezena(int numero)
+        {
+            return numero <= 9 ? 0 : int.Parse(numero.ToString()[0].ToString());
+        }
+
+        /// <summary>
+        /// Monta a faixa (mínimo e máximo) que cobre a maior parte das ocorrências do histórico.
+        /// </summary>
+        private static void CalcularFaixaDeValores<T>(Dictionary<T, int> frequencias, int total, out T minimo, out T maximo)
+        {
+            var selecionados = new List<T>();
+            var soma = 0;
+
+            foreach (var item in frequencias.OrderByDescending(x => x.Value))
+            {
+                soma += item.Value;
+                selecionados.Add(item.Key);
+
+                if (total > 0 && (soma * 100 / total) > PercentualCoberturaHistorico)
+                    break;
+            }
+
+            minimo = selecionados.Min();
+            maximo = selecionados.Max();
+        }
+
+        private void CarregarSequenciaMaximaEMinima()
         {
             var totalJogos = JogosCaixa.HistoricoSequenciaJogo.Values.Sum();
-            var percentualAlvo = JogosCaixa.TipoConcurso == Enuns.TipoConcurso.DiaDeSorte ? 95 : 85;
+            var percentualAlvo = JogosCaixa.TipoConcurso == Enuns.TipoConcurso.DiaDeSorte ? 95 : PercentualCoberturaHistorico;
 
             var sequenciasValidas = new List<int>();
             var somaAcumulada = 0;
@@ -332,8 +493,18 @@ namespace BolaoBigode.Models
                     break;
             }
 
-            JogosCaixa.TotalEmSequenciaMinima = sequenciasValidas.Min();
-            JogosCaixa.TotalEmSequenciaMaxima = sequenciasValidas.Max();
+            if (!sequenciasValidas.Any())
+            {
+                JogosCaixa.TotalEmSequenciaMinima = 1;
+                JogosCaixa.TotalEmSequenciaMaxima = Math.Max(1, JogosCaixa.QuantidadeDezenasJogoMaximoNumerosEscolher);
+                return;
+            }
+
+            var minimo = (int)Math.Floor(sequenciasValidas.Min() * _fatorTamanhoJogo);
+            var maximo = (int)Math.Ceiling(sequenciasValidas.Max() * _fatorTamanhoJogo);
+
+            JogosCaixa.TotalEmSequenciaMinima = Math.Max(1, minimo);
+            JogosCaixa.TotalEmSequenciaMaxima = Math.Max(JogosCaixa.TotalEmSequenciaMinima, maximo);
         }
     }
 }

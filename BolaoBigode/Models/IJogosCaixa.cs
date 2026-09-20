@@ -54,6 +54,19 @@ namespace BolaoBigode.Models
 
         List<decimal> PercentuaisParHistorico { get; set; }
         Dictionary<int, int> RepeticoesColunaDezena { get; set; }
+
+        /// <summary>
+        /// Menor quantidade de dezenas que apareceu em cada coluna de dezena (1-9, 10-19, ...)
+        /// nos sorteios do histórico considerado.
+        /// </summary>
+        Dictionary<int, int> MinimoDezenasPorColuna { get; set; }
+
+        /// <summary>
+        /// Maior quantidade de dezenas que apareceu em cada coluna de dezena (1-9, 10-19, ...)
+        /// nos sorteios do histórico considerado.
+        /// </summary>
+        Dictionary<int, int> MaximoDezenasPorColuna { get; set; }
+
         public int AumentarNumeroDeDezenasEscolher { get;}
     }
 }

@@ -8,7 +8,10 @@ namespace BolaoBigode.Models
         {
             QuantidadeDezenasJogoMinimoNumerosEscolher = 10;
             QuantidadeDezenasJogoMaximoNumerosEscolher = 15;
-            QuantidadeDezenasRepetidasSemPremio = 2;
+
+            // Os jogos tem 15 dezenas, então a interseção média entre dois jogos é ~2,8 (15 * 15 / 80).
+            // Mantendo a mesma proporção usada nos jogos de 6 dezenas (3/6), o limite fica em 7 repetidas.
+            QuantidadeDezenasRepetidasSemPremio = 7;
             DezenaMaximaPossivel = 80;
             RandNumeroAleadorioDe = 1;
             RandNumeroAleadorioAte = 80;
