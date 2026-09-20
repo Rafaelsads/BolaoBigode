@@ -6,7 +6,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build",
-      "program": "${workspaceFolder}/BolaoBigode/bin/Debug/net6.0/BolaoBigode.dll",
+      "program": "${workspaceFolder}/BolaoBigode/bin/Debug/net10.0/BolaoBigode.dll",
       "args": [],
       "cwd": "${workspaceFolder}/BolaoBigode",
       "stopAtEntry": false,
