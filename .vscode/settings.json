@@ -1,0 +1,9 @@
+{
+  "dotnet.defaultSolution": "BolaoBigode.sln",
+  "files.exclude": {
+    "**/bin": true,
+    "**/obj": true
+  },
+  "csharp.inlayHints.enableInlayHintsForParameters": true,
+  "editor.formatOnType": false
+}

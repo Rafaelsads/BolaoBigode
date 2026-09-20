@@ -1,0 +1,32 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "BolaoBigode (Launch)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/BolaoBigode/bin/Debug/net6.0/BolaoBigode.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/BolaoBigode",
+      "stopAtEntry": false,
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "\\bNow listening on:\\s+(https?://\\S+)",
+        "uriFormat": "%s/"
+      },
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ASPNETCORE_URLS": "https://localhost:5001;http://localhost:5000"
+      },
+      "sourceFileMap": {
+        "/Views": "${workspaceFolder}/BolaoBigode/Views"
+      }
+    },
+    {
+      "name": "BolaoBigode (Attach)",
+      "type": "coreclr",
+      "request": "attach"
+    }
+  ]
+}
