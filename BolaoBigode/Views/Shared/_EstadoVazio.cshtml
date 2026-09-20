@@ -1,0 +1,9 @@
+@model BolaoBigode.ViewModels.EstadoVazioViewModel
+<div class="bb-empty">
+    <i class="bi @Model.Icone bb-empty__icone" aria-hidden="true"></i>
+    <p class="bb-empty__titulo">@Model.Titulo</p>
+    @if (!string.IsNullOrWhiteSpace(Model.Descricao))
+    {
+        <p class="mb-0">@Model.Descricao</p>
+    }
+</div>

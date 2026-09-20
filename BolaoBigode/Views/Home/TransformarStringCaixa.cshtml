@@ -1,10 +1,92 @@
-﻿    <form class="text-center" action="/Home/TransformarStringCaixa" method="post">
-        
-        <textarea name="jogos" cols="100" rows="20">
-            
-        </textarea>
-        <p>@ViewBag.Resultado</p>
-        <input type="submit" name="Transformar" />
-    </form>
-    
+@model BolaoBigode.ViewModels.TransformarStringViewModel
+@{
+    ViewData["Title"] = "Transformar string";
+    ViewData["Subtitulo"] = "Converte a sequência de números copiada do site da Caixa para o formato separado por vírgula.";
+}
 
+<div class="row g-4">
+    <div class="col-lg-5">
+        <form asp-controller="Home" asp-action="TransformarStringCaixa" method="post"
+              data-bb-processar class="bb-card h-100">
+            <div class="bb-card__header">
+                <h2 class="bb-card__titulo">
+                    <i class="bi bi-input-cursor-text" aria-hidden="true"></i>
+                    Entrada
+                </h2>
+            </div>
+            <div class="bb-card__body">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                <label asp-for="Jogos" class="form-label"></label>
+                <textarea asp-for="Jogos" class="bb-script" rows="16" spellcheck="false"
+                          placeholder="0102030405|0607080910"></textarea>
+                <p class="bb-hint">
+                    Cole aqui a sequência contínua de cada jogo (dois dígitos por dezena),
+                    separando jogos por <code>|</code>. A saída fica em <code>1,2,3,4,5</code>.
+                </p>
+                <span asp-validation-for="Jogos" class="text-danger small"></span>
+
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+                        Transformar
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-lg-7">
+        <section class="bb-card h-100">
+            <div class="bb-card__header">
+                <h2 class="bb-card__titulo">
+                    <i class="bi bi-clipboard-data" aria-hidden="true"></i>
+                    Resultado
+                </h2>
+                @if (Model.Processado && Model.JogosConvertidos.Count > 0)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            data-bb-copiar="#saidaConvertida">
+                        <i class="bi bi-clipboard" aria-hidden="true"></i>
+                        <span>Copiar</span>
+                    </button>
+                }
+            </div>
+            <div class="bb-card__body">
+                @if (!Model.Processado)
+                {
+                    <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                        {
+                            Icone = "bi-arrow-left-right",
+                            Titulo = "Nada para mostrar ainda",
+                            Descricao = "Cole os números à esquerda e clique em Transformar."
+                        })" />
+                }
+                else if (Model.JogosConvertidos.Count == 0)
+                {
+                    <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                        {
+                            Icone = "bi-exclamation-circle",
+                            Titulo = "Nenhum número reconhecido",
+                            Descricao = "Verifique se a sequência tem uma quantidade par de dígitos."
+                        })" />
+                }
+                else
+                {
+                    <div class="mb-2">
+                        <span class="bb-copiar-feedback" hidden>Resultado copiado!</span>
+                        <span class="text-body-secondary small">
+                            @Model.JogosConvertidos.Count jogo(s) convertido(s)
+                        </span>
+                    </div>
+                    <textarea id="saidaConvertida" class="bb-script" rows="16" readonly
+                              aria-label="Números convertidos">@Model.Resultado</textarea>
+                }
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

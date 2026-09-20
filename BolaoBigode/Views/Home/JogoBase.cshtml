@@ -1,191 +1,33 @@
-﻿@model BolaoBigode.Models.JogosCaixa
-@using System.Linq
+@model BolaoBigode.ViewModels.JogoViewModel
 @{
-    var time = Model.IntervaloScriptExecucao;
+    ViewData["Title"] = Model.Titulo;
+    ViewData["Subtitulo"] = Model.Subtitulo;
 }
 
-<h2>@ViewBag.JogoTitulo</h2>
-<hr />
-<nav>
-    <div class="nav nav-tabs" id="nav-tab" role="tablist">
-        <a class="nav-item nav-link active" id="nav-home-tab" data-toggle="tab" href="#nav-home" role="tab" aria-controls="nav-home" aria-selected="true">Gerar números</a>
-        <a class="nav-item nav-link" id="nav-profile-tab" data-toggle="tab" href="#nav-profile" role="tab" aria-controls="nav-profile" aria-selected="false">Numeros Gerados(@Model.JogosDaSorte.Count())</a>
-        <a class="nav-item nav-link" id="nav-contact-tab" data-toggle="tab" href="#nav-contact" role="tab" aria-controls="nav-contact" aria-selected="false">Script Caixa</a>
-        <a class="nav-item nav-link" id="nav-historico-num-seq-tab" data-toggle="tab" href="#nav-historico-num-seq" role="tab" aria-controls="nav-historico-num-seq" 
-           aria-selected="false">Histórico de números em sequência</a>
-        <a class="nav-item nav-link" id="nav-historico-num-par-impar-tab" data-toggle="tab" href="#nav-historico-num-par-impar" role="tab" aria-controls="nav-historico-num-par-impar"
-           aria-selected="false">Histórico de totais pares e impares</a>
-        <a class="nav-item nav-link" id="nav-historico-num-incidencia-tab" data-toggle="tab" href="#nav-historico-num-incidencia" role="tab" aria-controls="nav-historico-num-incidencia"
-           aria-selected="false">Incidência de números em uma mesma coluna de dezena(10 13 17...)</a>
-    </div>
-</nav>
-<div class="tab-content" id="nav-tabContent">
-    <div class="tab-pane fade show active" id="nav-home" role="tabpanel" aria-labelledby="nav-home-tab">
-        <h4>Parâmetros para geração dos jogos</h4>
-        <form action="/Home/JogoBase">
-            <div class="form-group">
-                <label for="NumerosIgnorarJogoView">Excluir números</label>
-                <input value="@Model.NumerosIgnorarJogoView" type="text" class="form-control" id="NumerosIgnorarJogoView" name="NumerosIgnorarJogoView" aria-describedby="NumerosIgnorarJogoViewHelp" placeholder="Excluir os seguintes números">
-                <small id="NumerosIgnorarJogoViewHelp" class="form-text text-muted">Informe números, inteiros, separados por ",". Estes serão excluídos do jogos</small>
-            </div>
-            <div class="form-group">
-                <label for="NumerosUsarNoJogoView">Utilizar números</label>
-                <input value="@Model.NumerosUsarNoJogoView" type="text" class="form-control" id="NumerosUsarNoJogoView" placeholder="Jogos sempre os seguintes números" aria-describedby="NumerosUsarNoJogoViewHelp">
-                <small id="NumerosUsarNoJogoViewHelp" class="form-text text-muted">Informe números, inteiros, separados por ",". Estes serão usados em cada jogo</small>
-            </div>
-            <div class="form-group">
-                <label for="ConsiderarDe">Considerar de</label>
-                <input value="@Model.ConsiderarDe" type="text" class="form-control" id="ConsiderarDe" name="ConsiderarDe" placeholder="Considerar de" aria-describedby="ConsiderarDeHelp">
-                <small id="ConsiderarDeHelp" class="form-text text-muted">Considera os jogos anteriores a partir do jogo X</small>
-            </div>
-            <div class="form-group">
-                <label for="ConsiderarDe">Considerar até</label>
-                <input value="@Model.ConsiderarAte" type="text" class="form-control" id="ConsiderarAte" name="ConsiderarAte" placeholder="Considerar até" aria-describedby="ConsiderarAteHelp">
-                <small id="ConsiderarAteHelp" class="form-text text-muted">Considera os jogos anteriores a partir do jogo X</small>
-            </div>
-            <div class="form-group">
-                <label for="TotalJogosEnviar">Utilizar X Jogos</label>
-                <input value="@Model.TotalJogosEnviar" type="text" class="form-control" id="TotalJogosEnviar" name="TotalJogosEnviar" placeholder="Utilizar X jogos para cadastro" aria-describedby="TotalJogosEnviarHelp">
-                <small id="TotalJogosEnviarHelp" class="form-text text-muted">Utiliza um quantidade limitada de jogos no script de inclusão no site da caixa</small>
-            </div>
-            <div class="form-group">
-                <label for="TotalJogosEnviar">Time(timemania) a partir de</label>
-                <input value="@Model.TimeManiaTimeInio" type="text" class="form-control" id="TimeManiaTimeInio" name="TimeManiaTimeInio" placeholder="Posição do time na lista" aria-describedby="TimeManiaTimeInioHelp">
-                <small id="TimeManiaTimeInioHelp" class="form-text text-muted">Quando timemania é necessário informar aqui valor maior que 1.</small>
-            </div>
-            <input type="hidden" name="TipoConcurso" value="@((int)Model.TipoConcurso)" />
-            <button type="submit" class="btn btn-primary" value="Pesquisar">Processar números</button>
-        </form>
-    </div>
-    <div class="tab-pane fade" id="nav-profile" role="tabpanel" aria-labelledby="nav-profile-tab">
-        <h4>Todos os jogos gerados pela IA.</h4>
-        <div class="table-responsive">
-            <div class="row">
-                @foreach (var numeros in Model.JogosDaSorte)
-                {
-                    <div class="col-sm-4">
-                        @foreach (var ni in numeros.Split(',').Select(Int32.Parse).ToList())
-                        {<span class="n@(ni)">@(ni),</span>}
-                    </div>
-                }
-            </div>
+<div data-bb-tabs>
+    <nav aria-label="Seções da geração de jogos">
+        <partial name="_TabsNav" model="Model.Abas" />
+    </nav>
+
+    <div class="tab-content bb-tab-content">
+        <div class="tab-pane fade show active" id="parametros" role="tabpanel"
+             aria-labelledby="aba-parametros" tabindex="0">
+            <partial name="_ParametrosJogo" model="Model.Parametros" />
         </div>
-        </fieldset>
-    </div>
-    <div class="tab-pane fade" id="nav-contact" role="tabpanel" aria-labelledby="nav-contact-tab">
-        <h4>Script para rodar no site Caixa.</h4>
-        @if (Model.TotalJogosEnviar > 0)
-        {
-            <textarea rows="25" cols="120">
-        function gravarJogo(myStr) {            
-            
-            var strArray = myStr.split(",");
-            for (var i = 0; i < strArray.length; i++) {
-                let num = strArray[i];
-                if (num > 9)
-                $('#n' + num).click();
-                else
-                $('#n0' + num).click();
-            }            
 
-            $("#colocarnocarrinho").click();
-        }
-
-        let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
-        
-        let timeCoracao = @Model.TimeManiaTimeInio;
-        let diaDeSorte = @Model.DiaDeSorteInio;
-        let tempoEspera = 1000;
-
-        let usarJogoDe = 0;
-        let usarJogoAte = @Model.JogosDaSorteExibir.Count();
-        let posJogo = -1;
-        function verificaPares(elemento){
-            posJogo++;
-            if(usarJogoAte > 0 && (posJogo > usarJogoAte || usarJogoDe > posJogo) )
-            {
-               return false;
-            }
-            tempoEspera += 500;
-            setTimeout(function() { gravarJogo(elemento); }, tempoEspera);            
-        }
-
-        arrayNumeros.forEach(verificaPares);
-    </textarea>
-            <hr />
-        }
-
-    </div>
-    <div class="tab-pane fade" id="nav-historico-num-seq" role="tabpanel" aria-labelledby="nav-historico-num-seq-tab">
-        <h4>Histórico de números em sequência</h4>
-        <div class="table-responsive">
-            <table class="table table-striped table-sm">
-                <thead>
-                    <tr>
-                        <th scope="col">Sequencia encontrada</th>
-                        <th scope="col">Total</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var seq in Model.HistoricoSequenciaJogo)
-                    {
-                        <tr>
-                            <td>@seq.Key</td>
-                            <td>@seq.Value</td>
-                        </tr>
-                    }
-
-                </tbody>
-            </table>
+        <div class="tab-pane fade" id="gerados" role="tabpanel"
+             aria-labelledby="aba-gerados" tabindex="0">
+            <partial name="_GradeNumeros" model="Model.Jogo" />
         </div>
-    </div>
-    <div class="tab-pane fade" id="nav-historico-num-par-impar" role="tabpanel" aria-labelledby="nav-historico-num-par-impar-tab">
-        <h4>Histórico de totais pares e impares</h4>
-        <div class="table-responsive">
-            <table class="table table-striped table-sm">
-                <thead>
-                    <tr>
-                        <th scope="col">Percentual em números pares</th>
-                        <th scope="col">Percentual em números impáres</th>
-                        <th scope="col">Total Semelhante</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var seq in Model.PercentuaisParHistorico.GroupBy(g => g).Select(s => new { percPar = Math.Round(s.Key, 0), totalSimiliar = s.Count() }).OrderByDescending(o => o.totalSimiliar))
-                    {
-                        var impar = 100 - seq.percPar;
-                        <tr>
-                            <td>@seq.percPar</td>
-                            <td>@impar</td>
-                            <td>@seq.totalSimiliar</td>
-                        </tr>
-                    }
 
-                </tbody>
-            </table>
+        <div class="tab-pane fade" id="script" role="tabpanel"
+             aria-labelledby="aba-script" tabindex="0">
+            <partial name="_ScriptCaixa" model="Model.Jogo" />
         </div>
-    </div>
-    <div class="tab-pane fade" id="nav-historico-num-incidencia" role="tabpanel" aria-labelledby="nav-historico-num-incidencia-tab">
-        <h4>Incidência de números em uma mesma coluna de dezena(10 13 17...)</h4>
-        <div class="table-responsive">
-            <table class="table table-striped table-sm">
-                <thead>
-                    <tr>
-                        <th scope="col">Coluna</th>
-                        <th scope="col">Totais</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var seq in Model.RepeticoesColunaDezena.OrderByDescending(o => o.Key))
-                    {
-                        <tr>
-                            <td>@seq.Key</td>
-                            <td>@seq.Value</td>
-                        </tr>
-                    }
 
-                </tbody>
-            </table>
+        <div class="tab-pane fade" id="estatisticas" role="tabpanel"
+             aria-labelledby="aba-estatisticas" tabindex="0">
+            <partial name="_EstatisticasJogo" model="Model.Jogo" />
         </div>
     </div>
 </div>

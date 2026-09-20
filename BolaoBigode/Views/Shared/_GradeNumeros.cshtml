@@ -1,0 +1,38 @@
+@model BolaoBigode.Models.JogosCaixa
+@{
+    var jogos = Model.JogosDaSorte ?? new System.Collections.Generic.List<string>();
+}
+
+@if (jogos.Count == 0)
+{
+    <partial name="_EstadoVazio" model="@(new BolaoBigode.ViewModels.EstadoVazioViewModel
+        {
+            Icone = "bi-dice-5",
+            Titulo = "Nenhum jogo gerado",
+            Descricao = "Ajuste os parâmetros na aba \"Gerar números\" e clique em Processar números."
+        })" />
+}
+else
+{
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <p class="mb-0 text-body-secondary">
+            <strong>@jogos.Count</strong> jogos gerados no total
+        </p>
+        <partial name="_LegendaBolas" />
+    </div>
+
+    <ol class="list-unstyled bb-grade mb-0">
+        @{ var indice = 0; }
+        @foreach (var jogo in jogos)
+        {
+            indice++;
+            <li class="bb-jogo">
+                <span class="bb-jogo__indice">@indice.ToString("000")</span>
+                @foreach (var numero in jogo.Split(','))
+                {
+                    <span class="bb-bola">@numero</span>
+                }
+            </li>
+        }
+    </ol>
+}

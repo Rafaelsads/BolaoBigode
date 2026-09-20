@@ -1,67 +1,161 @@
-﻿<div class="container-fluid">
-    <div class="row">
+@model BolaoBigode.ViewModels.DashboardViewModel
+@{
+    ViewData["Title"] = "Painel";
+    ViewData["Subtitulo"] = Model.TituloConcurso;
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
 
-        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
-            <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-                <h1 class="h2">Aqui vai o gráfico</h1>
-                <div class="btn-toolbar mb-2 mb-md-0">
-                    <div class="btn-group me-2">
-                        <button type="button" class="btn btn-sm btn-outline-secondary">Share</button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary">Export</button>
-                    </div>
-                    <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle">
-                        <span data-feather="calendar"></span>
-                        This week
-                    </button>
-                </div>
-            </div>
+    string Moeda(decimal valor) => valor.ToString("C", cultura);
+    string Numero(decimal valor, int decimais) => valor.ToString("N" + decimais, cultura);
+    string Tom(IndicadorTom tom) => tom switch
+    {
+        IndicadorTom.Positivo => "bb-kpi--positivo",
+        IndicadorTom.Atencao => "bb-kpi--atencao",
+        IndicadorTom.Destaque => "bb-kpi--destaque",
+        _ => string.Empty
+    };
+}
 
-            <canvas class="my-4 w-100" id="myChart" width="900" height="380"></canvas>
-            
-            <h2>Saldo dos participantes - Concurso 1776 da Time Mania</h2>
-            <div class="table-responsive" hidden>
-                <table class="table table-striped table-sm">
-                    <thead>
-                        <tr>
-                            <th scope="col">Nome</th>
-                            <th scope="col">% Relativo</th>
-                            <th scope="col">$ Saldo em conta</th>
-                            <th scope="col">$ Aportado nesse concurso</th>
-                            <th scope="col">Prêmio concurso Anterior</th>
-                            <th scope="col">Prêmio esperado</th>
-                            <th scope="col">Pago</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>  <td>	Edson Canivete	  </td>  <td>	4,83	</td>  <td>	10,06	</td>  <td>	10	</td>  <td>	0,06	</td>  <td>	579.212,12	</td>  <td>	pgto	  </td></tr>
-
-                        <tr><td>	Rossi	  </td>  <td>	12,36	</td>  <td>	25,76	</td>  <td>	20	</td>  <td>	5,76	</td>  <td>	1.483.151,52	</td>  <td>	pgto	  </td></tr>
-                        <tr><td>	Rafael Felicio/Elg	  </td>  <td>	11,02	</td>  <td>	22,96	</td>  <td>	20	</td>  <td>	2,96	</td>  <td>	1.321.939,39	</td>  <td>	pgto	  </td></tr>
-                        <tr><td>	Cláudio	  </td>  <td>	5,79	</td>  <td>	12,06	</td>  <td>	12	</td>  <td>	0,06	</td>  <td>	694.363,64	</td>  <td>	pgto	  </td></tr>
-                        <tr><td>	Jaco Jaquinho	  </td>  <td>	1,37	</td>  <td>	2,86	</td>  <td>		</td>  <td>	2,86	</td>  <td>	164.666,67	</td>  <td>		  </td></tr>
-                        <tr><td>	Osni Schlickmann	  </td>  <td>	4,87	</td>  <td>	10,16	</td>  <td>	10	</td>  <td>	0,16	</td>  <td>	584.969,70	</td>  <td>	pgto	  </td></tr>
-                        <tr><td>	Henrique	  </td>  <td>	0,01	</td>  <td>	0,03	</td>  <td>		</td>  <td>	0,03	</td>  <td>	1.727,27	</td>  <td>		  </td></tr>
-                        <tr><td>	Juvenal Claudio Medeiros Dos Santos	  </td>  <td>	0,55	</td>  <td>	1,15	</td>  <td>		</td>  <td>	1,15	</td>  <td>	66.212,12	</td>  <td>		  </td></tr>
-                        <tr><td>	Fernanda Polakowski	  </td>  <td>	12,98	</td>  <td>	27,05	</td>  <td>	27	</td>  <td>	0,05	</td>  <td>	1.557.424,24	</td>  <td>	pgto	  </td></tr>
-                        <tr><td>	Frederic Prusse	  </td>  <td>	0,57	</td>  <td>	1,18	</td>  <td>		</td>  <td>	1,18	</td>  <td>	67.939,39	</td>  <td>		  </td></tr>
-                        <tr><td>Michel Nassib Fonseca	  </td>  <td>	2,68	</td>  <td>	5,58	</td>  <td>	5	</td>  <td>	0,58	</td>  <td>	321.272,73	</td>  <td>	pgto	  </td></tr>
-                        <tr><td>Nilson De Souza Mira Júnior	  </td>  <td>	2,68	</td>  <td>	5,59	</td>  <td>	5	</td>  <td>	0,59	</td>  <td>	321.848,48	</td>  <td>	pgto	  </td></tr>
-                        <tr><td>Ricardo Fontana	  </td>  <td>	0,01	</td>  <td>	0,03	</td>  <td>		</td>  <td>	0,03	</td>  <td>	1.727,27	</td>  <td>		  </td></tr>
-                        <tr><td>Rafael Sant Anna Dos Santos	  </td>  <td>	15,12	</td>  <td>	31,52	</td>  <td>	28,84	</td>  <td>	2,68	</td>  <td>	1.814.787,88	</td>  <td>	pgto	  </td></tr>
-                        <tr><td>Marilia Bittencourt	  </td>  <td>	0,55	</td>  <td>	1,14	</td>  <td>		</td>  <td>	1,14	</td>  <td>	65.636,36	</td>  <td>		  </td></tr>
-                        <tr><td>Alessandro	  </td>  <td>	0	</td>  <td>	0,01	</td>  <td>		</td>  <td>	0,01	</td>  <td>	575,76	</td>  <td>		  </td></tr>
-                        <tr><td>Mozer Calabaide	  </td>  <td>	0,01	</td>  <td>	0,02	</td>  <td>		</td>  <td>	0,02	</td>  <td>	1.151,52	</td>  <td>		  </td></tr>
-                        <tr><td>Mainara Correa	  </td>  <td>	5,36	</td>  <td>	11,17	</td>  <td>	10	</td>  <td>	1,17	</td>  <td>	643.121,21	</td>  <td>	pgto	  </td></tr>
-                        <tr><td>Edson Emanoel Antoniassi Lopes	  </td>  <td>	7,76	</td>  <td>	16,17	</td>  <td>	15	</td>  <td>	1,17	</td>  <td>	931.000,00	</td>  <td>	pgto	  </td></tr>
-                        <tr><td>José prefeitura	  </td>  <td>	0,57	</td>  <td>	1,18	</td>  <td>		</td>  <td>	1,18	</td>  <td>	67.939,39	</td>  <td>		  </td></tr>
-                        <tr><td>Diniz Polakowski	  </td>  <td>	0,02	</td>  <td>	0,05	</td>  <td>		</td>  <td>	0,05	</td>  <td>	2.878,79	</td>  <td>		  </td></tr>
-                        <tr><td>Silvani Tambosi	  </td>  <td>	0,01	</td>  <td>	0,03	</td>  <td>		</td>  <td>	0,03	</td>  <td>	1.727,27	</td>  <td>		  </td></tr>
-                        <tr><td>Melissa pref	  </td>  <td>	0,54	</td>  <td>	1,12	</td>  <td>		</td>  <td>	1,12	</td>  <td>	64.484,85	</td>  <td>		  </td></tr>
-                        <tr><td>Edileia de faria Silva	  </td>  <td>	5,34	</td>  <td>	11,12	</td>  <td>	10	</td>  <td>	1,12	</td>  <td>	640.242,42	</td>  <td>	pgto	  </td></tr>
-
-                    </tbody>
-                </table>
-            </div>
-        </main>
-    </div>
+<div class="row g-3 g-lg-4">
+    @foreach (var indicador in Model.Indicadores)
+    {
+        <div class="col-sm-6 col-xl-3">
+            <article class="bb-kpi @Tom(indicador.Tom)">
+                <p class="bb-kpi__topo">
+                    <i class="bi @indicador.Icone" aria-hidden="true"></i>
+                    <span>@indicador.Rotulo</span>
+                </p>
+                <p class="bb-kpi__valor">@indicador.Valor</p>
+                <p class="bb-kpi__detalhe">@indicador.Detalhe</p>
+            </article>
+        </div>
+    }
 </div>
+
+<section class="bb-card mt-4">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
+            Prêmio esperado por participante (top 10)
+        </h2>
+        <span class="text-body-secondary small">Projeção para @Model.TituloConcurso</span>
+    </div>
+    <div class="bb-card__body">
+        @if (Model.SeriesPremioEsperado.Count == 0)
+        {
+            <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                {
+                    Icone = "bi-bar-chart",
+                    Titulo = "Sem dados para o gráfico",
+                    Descricao = "Nenhum participante aportou neste concurso."
+                })" />
+        }
+        else
+        {
+            <div class="bb-chart">
+                <canvas id="graficoPremio" role="img"
+                        aria-label="Gráfico de barras do prêmio esperado por participante"></canvas>
+            </div>
+
+            @* Alternativa textual do gráfico para leitores de tela. *@
+            <table class="visually-hidden">
+                <caption>Prêmio esperado por participante</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Participante</th>
+                        <th scope="col">Prêmio esperado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var serie in Model.SeriesPremioEsperado)
+                    {
+                        <tr>
+                            <td>@serie.Rotulo</td>
+                            <td>@Moeda(serie.Valor)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</section>
+
+<section class="bb-card mt-4">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-people" aria-hidden="true"></i>
+            Saldo dos participantes
+        </h2>
+        <span class="text-body-secondary small">@Model.TotalParticipantes participantes</span>
+    </div>
+    <div class="bb-card__body p-0">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover bb-tabela">
+                <caption class="visually-hidden">
+                    Saldo, aporte e prêmio esperado por participante em @Model.TituloConcurso
+                </caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Nome</th>
+                        <th scope="col" class="text-end">% relativo</th>
+                        <th scope="col" class="text-end">Saldo em conta</th>
+                        <th scope="col" class="text-end">Aportado</th>
+                        <th scope="col" class="text-end">Prêmio anterior</th>
+                        <th scope="col" class="text-end">Prêmio esperado</th>
+                        <th scope="col" class="text-center">Pagamento</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var participante in Model.Participantes.OrderByDescending(p => p.SaldoEmConta))
+                    {
+                        <tr>
+                            <th scope="row" class="fw-semibold">@participante.Nome</th>
+                            <td class="text-end">@Numero(participante.PercentualRelativo, 2)</td>
+                            <td class="text-end">@Moeda(participante.SaldoEmConta)</td>
+                            <td class="text-end">@Moeda(participante.AportadoNoConcurso)</td>
+                            <td class="text-end">@Moeda(participante.PremioConcursoAnterior)</td>
+                            <td class="text-end">@Moeda(participante.PremioEsperado)</td>
+                            <td class="text-center">
+                                @if (participante.Pago)
+                                {
+                                    <span class="bb-status bb-status--ok">
+                                        <i class="bi bi-check-circle" aria-hidden="true"></i> Pago
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="bb-status bb-status--pendente">
+                                        <i class="bi bi-clock" aria-hidden="true"></i> Pendente
+                                    </span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="fw-semibold">
+                        <td>Total</td>
+                        <td class="text-end">@Numero(Model.Participantes.Sum(p => p.PercentualRelativo), 2)</td>
+                        <td class="text-end">@Moeda(Model.TotalSaldoEmConta)</td>
+                        <td class="text-end">@Moeda(Model.TotalAportado)</td>
+                        <td class="text-end">@Moeda(Model.Participantes.Sum(p => p.PremioConcursoAnterior))</td>
+                        <td class="text-end">@Moeda(Model.TotalPremioEsperado)</td>
+                        <td class="text-center">@Model.TotalAdimplentes / @Model.TotalParticipantes</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/lib/chart.js/dist/chart.umd.min.js" asp-append-version="true"></script>
+    <script>
+        // Dados serializados com o helper Json (JSON seguro para HTML).
+        window.BolaoBigodePainelDados = {
+            rotulos: @Json.Serialize(Model.SeriesPremioEsperado.Select(s => s.Rotulo)),
+            valores: @Json.Serialize(Model.SeriesPremioEsperado.Select(s => s.Valor))
+        };
+    </script>
+    <script src="~/js/painel.js" asp-append-version="true"></script>
+}
+

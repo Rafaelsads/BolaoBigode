@@ -1,6 +1,42 @@
-﻿@{
-    ViewData["Title"] = "Privacy Policy";
+@{
+    ViewData["Title"] = "Privacidade";
+    ViewData["Subtitulo"] = "Como os dados do bolão são tratados nesta aplicação.";
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<section class="bb-card">
+    <div class="bb-card__body">
+        <div class="alert alert-info" role="note">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            Esta é uma aplicação de uso interno do bolão. Não há coleta de dados
+            para fins publicitários nem compartilhamento com terceiros.
+        </div>
+
+        <h2 class="bb-section__titulo">
+            <i class="bi bi-database" aria-hidden="true"></i>
+            Dados armazenados
+        </h2>
+        <p>
+            Os jogos e resultados ficam em arquivos de texto na pasta
+            <code>JogosAnteriores</code> do servidor, usados apenas para os cálculos
+            estatísticos de geração de novas apostas.
+        </p>
+
+        <h2 class="bb-section__titulo mt-4">
+            <i class="bi bi-person-badge" aria-hidden="true"></i>
+            Participantes
+        </h2>
+        <p>
+            A lista de participantes e os valores de aporte são de conhecimento do
+            grupo do bolão e não são publicados externamente.
+        </p>
+
+        <h2 class="bb-section__titulo mt-4">
+            <i class="bi bi-cookie" aria-hidden="true"></i>
+            Cookies e armazenamento local
+        </h2>
+        <p class="mb-0">
+            A aplicação grava apenas a preferência de tema (claro/escuro) no
+            armazenamento local do navegador. Nenhum cookie de rastreamento é utilizado.
+        </p>
+    </div>
+</section>

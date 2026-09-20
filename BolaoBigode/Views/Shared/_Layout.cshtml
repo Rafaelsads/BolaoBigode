@@ -1,173 +1,133 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+@using BolaoBigode.Models.Navegacao
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Ambiente
+@{
+    var menu = MenuPrincipal.Criar(ViewContext);
+    var titulo = ViewData["Title"] as string ?? "Início";
+}
+<!DOCTYPE html>
+<html lang="pt-BR" data-bs-theme="light">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Bolão no Bigode</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Painel de administração do Bolão no Bigode: geração e conferência de jogos das loterias da Caixa." />
+    <title>@titulo · Bolão no Bigode</title>
+    <link rel="icon" href="~/favicon.ico" />
+    @*
+        asp-append-version garante que a URL mude sempre que o arquivo mudar.
+        Sem isso o navegador reutiliza do cache a versão anterior do Bootstrap
+        (foi o que causou o erro "Cannot read properties of undefined ('fn')",
+        ao rodar o Bootstrap 4 em cache no lugar do 5.3).
+    *@
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <script>
+        // Aplica o tema salvo antes da primeira pintura, evitando o "flash" entre temas.
+        (function () {
+            try {
+                var salvo = window.localStorage.getItem('bb-tema');
+                var tema = (salvo === 'light' || salvo === 'dark')
+                    ? salvo
+                    : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-bs-theme', tema);
+            } catch (erro) { /* mantém o tema claro padrão */ }
+        })();
+    </script>
+    @await RenderSectionAsync("Head", required: false)
 </head>
-<body>
+<body class="bb-app">
+    <a class="bb-skip-link" href="#conteudo">Pular para o conteúdo</a>
 
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">Bolão no Bigode(Adm)</a>
-                <button class="navbar-toggler" type="button" data-toggle="collapse" data-target=".navbar-collapse"
-                        aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex flex-sm-row-reverse">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="JogoBase" asp-route-TipoConcurso="3">Dupla Sena</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="JogoBase"  asp-route-TipoConcurso="0">Mega Sena</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="JogoBase" asp-route-TipoConcurso="1">Time Mania</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="JogoBase"  asp-route-TipoConcurso="2">Loto Fácil</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="JogoBase"  asp-route-TipoConcurso="4">Dia de Sorte</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="JogoBase"  asp-route-TipoConcurso="5">Quina</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="JogoDosAnimais"  asp-route-TipoConcurso="6">Dos animais</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="ConfResultado" >Conferir Resultado</a>
-                        </li>
-                    </ul>
-                </div>
-                <div class="navbar-nav">
-                    <div class="nav-item text-nowrap">
-                        <a class="nav-link px-3" href="#">Sair</a>
-                    </div>
+    <header class="bb-appbar">
+        <nav class="navbar navbar-expand" aria-label="Barra principal">
+            <div class="container-fluid">
+                <a class="bb-appbar__brand" asp-controller="Home" asp-action="Index">
+                    <span class="bb-appbar__marca" aria-hidden="true"><i class="bi bi-mustache"></i></span>
+                    <span>
+                        Bolão no Bigode
+                        <span class="bb-appbar__marca-texto">Administração</span>
+                    </span>
+                </a>
+
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none"
+                            data-bs-toggle="offcanvas" data-bs-target="#menuLateral"
+                            aria-controls="menuLateral" aria-label="Abrir menu de navegação">
+                        <i class="bi bi-list" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm"
+                            data-bb-tema aria-pressed="false" title="Alternar tema">
+                        <i class="bi bi-moon-stars-fill" data-bb-tema-icone aria-hidden="true"></i>
+                        <span class="visually-hidden">Alternar tema claro/escuro</span>
+                    </button>
                 </div>
             </div>
         </nav>
     </header>
-    <header class="navbar navbar-dark sticky-top bg-dark flex-md-nowrap p-0 shadow">
-        <!--
-        <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3" href="#">Concurso</a>
-        <button class="navbar-toggler position-absolute d-md-none collapsed" type="button" data-bs-toggle="collapse" da
-                ta-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <input class="form-control form-control-dark w-100" type="text" placeholder="Search" aria-label="Pesquisar concurso">
-        <div class="navbar-nav">
-            <div class="nav-item text-nowrap">
-                <a class="nav-link px-3" href="#">Pesquisar</a>
+
+    <div class="bb-shell">
+        <aside id="menuLateral" class="bb-sidebar offcanvas-lg offcanvas-start"
+               tabindex="-1" aria-labelledby="menuLateralTitulo">
+            <div class="offcanvas-header">
+                <h2 class="offcanvas-title h6" id="menuLateralTitulo">Menu</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas"
+                        data-bs-target="#menuLateral" aria-label="Fechar menu"></button>
             </div>
-        </div>
-        -->
-    </header>
-    <div class="container-fluid">
-        <div class="row">
-            <nav id="sidebarMenu" class="col-md-3 col-lg-2 d-md-block bg-light sidebar collapse">
-                <div class="position-sticky pt-3">
-                    <ul class="nav flex-column">
-                        <li class="nav-item">
-                            <a class="nav-link active" aria-current="page" href="#">
-                                <span data-feather="home"></span>
-                                Bolão
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="#">
-                                <span data-feather="file"></span>
-                                Saldo em conta
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="#">
-                                <span data-feather="shopping-cart"></span>
-                                Aplicar valor
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="#">
-                                <span data-feather="users"></span>
-                                Bolões ativos
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="#">
-                                <span data-feather="bar-chart-2"></span>
-                                Reports
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="#">
-                                <span data-feather="layers"></span>
-                                Integrations
-                            </a>
-                        </li>
-                    </ul>
+            <div class="offcanvas-body p-lg-0">
+                <nav class="bb-menu" aria-label="Menu principal">
+                    @foreach (var grupo in menu.GroupBy(m => m.Grupo))
+                    {
+                        <p class="bb-menu__titulo">@grupo.Key</p>
+                        <ul class="list-unstyled mb-2">
+                            @foreach (var item in grupo)
+                            {
+                                <li>
+                                    <a class="bb-menu__link"
+                                       asp-controller="@item.Controller"
+                                       asp-action="@item.Action"
+                                       asp-route-TipoConcurso="@item.TipoConcurso"
+                                       aria-current="@(item.Ativo ? "page" : null)">
+                                        <i class="bi @item.Icone" aria-hidden="true"></i>
+                                        <span>@item.Titulo</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </nav>
+            </div>
+        </aside>
 
-                    <h6 class="sidebar-heading d-flex justify-content-between align-items-center px-3 mt-4 mb-1 text-muted">
-                        <span>Saved reports</span>
-                        <a class="link-secondary" href="#" aria-label="Add a new report">
-                            <span data-feather="plus-circle"></span>
-                        </a>
-                    </h6>
-                    <ul class="nav flex-column mb-2">
-                        <li class="nav-item">
-                            <a class="nav-link" href="#">
-                                <span data-feather="file-text"></span>
-                                Current month
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="#">
-                                <span data-feather="file-text"></span>
-                                Last quarter
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="#">
-                                <span data-feather="file-text"></span>
-                                Social engagement
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="#">
-                                <span data-feather="file-text"></span>
-                                Year-end sale
-                            </a>
-                        </li>
-                    </ul>
+        <main id="conteudo" class="bb-main">
+            <header class="bb-page-header">
+                <div>
+                    <h1 class="bb-page-title">@titulo</h1>
+                    @if (ViewData["Subtitulo"] is string subtitulo && !string.IsNullOrWhiteSpace(subtitulo))
+                    {
+                        <p class="bb-page-subtitle">@subtitulo</p>
+                    }
                 </div>
-            </nav>
-
-            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4">
-                @RenderBody()
-            </main>
-        </div>
+                @if (IsSectionDefined("PageActions"))
+                {
+                    <div class="d-flex flex-wrap gap-2">
+                        @await RenderSectionAsync("PageActions", required: false)
+                    </div>
+                }
+            </header>
+            @RenderBody()
+        </main>
     </div>
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2022 - Bolão no Bigode - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+
+    <footer class="bb-footer">
+        <div class="bb-footer__inner">
+            <span>&copy; @DateTime.Now.Year Bolão no Bigode</span>
+            <span>Ambiente: <strong>@Ambiente.EnvironmentName</strong></span>
         </div>
     </footer>
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
-    <script src="../assets/dist/js/bootstrap.bundle.min.js"></script>
 
-    <script src="https://cdn.jsdelivr.net/npm/feather-icons@4.28.0/dist/feather.min.js" integrity="sha384-uO3SXW5IuS1ZpFPKugNNWqTZRRglnUJK6UAZ/gxOX80nxEkN9NcGZTftn6RzhGWE" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@2.9.4/dist/Chart.min.js" integrity="sha384-zNy6FEbO50N+Cg5wap8IKA4M/ZnLJgzc6w2NqACZaK0u0FXfOWRRJOnQtpZun8ha" crossorigin="anonymous"></script>
-    <script src="dashboard.js"></script>
-    @RenderSection("Scripts", required: false)
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" asp-append-version="true"></script>
+    <script src="~/js/app.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

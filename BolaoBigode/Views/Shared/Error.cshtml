@@ -1,25 +1,36 @@
-﻿@model ErrorViewModel
+@model ErrorViewModel
 @{
-    ViewData["Title"] = "Error";
+    ViewData["Title"] = "Erro";
+    ViewData["Subtitulo"] = "Não foi possível concluir a operação solicitada.";
 }
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
+<section class="bb-card">
+    <div class="bb-card__body">
+        <div class="bb-empty">
+            <i class="bi bi-exclamation-octagon bb-empty__icone text-danger" aria-hidden="true"></i>
+            <p class="bb-empty__titulo">Ocorreu um erro ao processar sua solicitação.</p>
+            @if (Model.ShowRequestId)
+            {
+                <p class="mb-0">
+                    Identificador da requisição: <code>@Model.RequestId</code>
+                </p>
+            }
+        </div>
+
+        <div class="mt-4">
+            <a class="btn btn-primary" asp-controller="Home" asp-action="Index">
+                <i class="bi bi-house-door" aria-hidden="true"></i>
+                Voltar para o painel
+            </a>
+        </div>
+    </div>
+</section>
 
 @if (Model.ShowRequestId)
 {
-    <p>
-        <strong>Request ID:</strong> <code>@Model.RequestId</code>
+    <p class="bb-hint mt-3">
+        Informe o identificador acima ao solicitar suporte. Em ambiente de
+        <strong>Development</strong> os detalhes técnicos da exceção aparecem
+        diretamente na tela.
     </p>
 }
-
-<h3>Development Mode</h3>
-<p>
-    Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
-</p>
-<p>
-    <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
-    It can result in displaying sensitive information from exceptions to end users.
-    For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
-    and restarting the app.
-</p>

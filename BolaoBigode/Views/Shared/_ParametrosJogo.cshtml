@@ -1,0 +1,76 @@
+@model BolaoBigode.ViewModels.JogoParametrosViewModel
+@{
+    var acao = ViewData["AcaoFormulario"] as string ?? "JogoBase";
+}
+
+<form asp-controller="Home" asp-action="@acao" method="get" data-bb-processar class="bb-card">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-sliders" aria-hidden="true"></i>
+            Parâmetros para geração dos jogos
+        </h2>
+        <span class="text-body-secondary small">Campos em branco usam os valores padrão.</span>
+    </div>
+
+    <div class="bb-card__body">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label asp-for="NumerosIgnorarJogoView" class="form-label"></label>
+                <input asp-for="NumerosIgnorarJogoView" class="form-control"
+                       placeholder="Ex.: 5,12,33" inputmode="numeric" />
+                <p class="bb-hint">Números inteiros separados por vírgula. Estes serão excluídos de todos os jogos.</p>
+                <span asp-validation-for="NumerosIgnorarJogoView" class="text-danger small"></span>
+            </div>
+
+            <div class="col-md-6">
+                <label asp-for="NumerosUsarNoJogoView" class="form-label"></label>
+                <input asp-for="NumerosUsarNoJogoView" class="form-control"
+                       placeholder="Ex.: 7,14,21" inputmode="numeric" />
+                <p class="bb-hint">Números inteiros separados por vírgula. Estes aparecerão em <strong>cada</strong> jogo.</p>
+                <span asp-validation-for="NumerosUsarNoJogoView" class="text-danger small"></span>
+            </div>
+
+            <div class="col-sm-6 col-lg-3">
+                <label asp-for="ConsiderarDe" class="form-label"></label>
+                <input asp-for="ConsiderarDe" class="form-control" inputmode="numeric" placeholder="0" />
+                <p class="bb-hint">Posição inicial no histórico de sorteios.</p>
+                <span asp-validation-for="ConsiderarDe" class="text-danger small"></span>
+            </div>
+
+            <div class="col-sm-6 col-lg-3">
+                <label asp-for="ConsiderarAte" class="form-label"></label>
+                <input asp-for="ConsiderarAte" class="form-control" inputmode="numeric" placeholder="100" />
+                <p class="bb-hint">Posição final no histórico de sorteios.</p>
+                <span asp-validation-for="ConsiderarAte" class="text-danger small"></span>
+            </div>
+
+            <div class="col-sm-6 col-lg-3">
+                <label asp-for="TotalJogosEnviar" class="form-label"></label>
+                <input asp-for="TotalJogosEnviar" class="form-control" inputmode="numeric" placeholder="100" />
+                <p class="bb-hint">Quantos jogos entram no script de inclusão.</p>
+                <span asp-validation-for="TotalJogosEnviar" class="text-danger small"></span>
+            </div>
+
+            @if (Model.ExigeTimeDoCoracao)
+            {
+                <div class="col-sm-6 col-lg-3">
+                    <label asp-for="TimeManiaTimeInio" class="form-label"></label>
+                    <input asp-for="TimeManiaTimeInio" class="form-control" inputmode="numeric" placeholder="1" />
+                    <p class="bb-hint">Posição do time do coração na lista da Caixa.</p>
+                    <span asp-validation-for="TimeManiaTimeInio" class="text-danger small"></span>
+                </div>
+            }
+        </div>
+
+        <input type="hidden" name="TipoConcurso" value="@((int)Model.TipoConcurso)" />
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-play-fill" aria-hidden="true"></i>
+                Processar números
+            </button>
+        </div>
+    </div>
+</form>

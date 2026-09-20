@@ -1,0 +1,133 @@
+@model BolaoBigode.Models.JogosCaixa
+@{
+    var sequencias = Model.HistoricoSequenciaJogo ?? new Dictionary<int, int>();
+    var pares = Model.PercentuaisParHistorico ?? new List<decimal>();
+    var colunas = Model.RepeticoesColunaDezena ?? new Dictionary<int, int>();
+}
+
+<div class="row g-4">
+    <div class="col-xl-4">
+        <section class="bb-card h-100">
+            <div class="bb-card__header">
+                <h3 class="bb-card__titulo">
+                    <i class="bi bi-123" aria-hidden="true"></i>
+                    Números em sequência
+                </h3>
+            </div>
+            <div class="bb-card__body p-0">
+                @if (sequencias.Count == 0)
+                {
+                    <p class="text-body-secondary p-3 mb-0">Sem dados de histórico para exibir.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped bb-tabela">
+                            <caption class="visually-hidden">Quantidade de sorteios por quantidade de números em sequência</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Sequência</th>
+                                    <th scope="col" class="text-end">Sorteios</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in sequencias.OrderBy(o => o.Key))
+                                {
+                                    <tr>
+                                        <td>@item.Key</td>
+                                        <td class="text-end">@item.Value</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+
+    <div class="col-xl-4">
+        <section class="bb-card h-100">
+            <div class="bb-card__header">
+                <h3 class="bb-card__titulo">
+                    <i class="bi bi-circle-half" aria-hidden="true"></i>
+                    Totais pares e ímpares
+                </h3>
+            </div>
+            <div class="bb-card__body p-0">
+                @if (pares.Count == 0)
+                {
+                    <p class="text-body-secondary p-3 mb-0">Sem dados de histórico para exibir.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped bb-tabela">
+                            <caption class="visually-hidden">Percentual de números pares nos sorteios do histórico</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="text-end">% pares</th>
+                                    <th scope="col" class="text-end">% ímpares</th>
+                                    <th scope="col" class="text-end">Sorteios</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var linha in pares
+                                    .GroupBy(g => g)
+                                    .Select(s => new { PercPar = Math.Round(s.Key, 0), Total = s.Count() })
+                                    .OrderByDescending(o => o.Total))
+                                {
+                                    <tr>
+                                        <td class="text-end">@linha.PercPar</td>
+                                        <td class="text-end">@(100 - linha.PercPar)</td>
+                                        <td class="text-end">@linha.Total</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+
+    <div class="col-xl-4">
+        <section class="bb-card h-100">
+            <div class="bb-card__header">
+                <h3 class="bb-card__titulo">
+                    <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
+                    Incidência por coluna de dezena
+                </h3>
+            </div>
+            <div class="bb-card__body p-0">
+                @if (colunas.Count == 0)
+                {
+                    <p class="text-body-secondary p-3 mb-0">Sem dados de histórico para exibir.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped bb-tabela">
+                            <caption class="visually-hidden">Repetições de números na mesma coluna de dezena (10, 13, 17...)</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Coluna</th>
+                                    <th scope="col" class="text-end">Repetições</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in colunas.OrderBy(o => o.Key))
+                                {
+                                    <tr>
+                                        <td>@item.Key</td>
+                                        <td class="text-end">@item.Value</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+</div>

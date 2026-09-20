@@ -1,0 +1,82 @@
+@model BolaoBigode.Models.JogosCaixa
+@{
+    // A lógica abaixo é a mesma usada antes no site da Caixa: ela clica nas
+    // dezenas (ids #n01..#n60) e no botão #colocarnocarrinho. Alterar nomes ou
+    // a ordem dos cliques quebra a automação no site da Caixa.
+}
+
+@if (Model.TotalJogosEnviar.GetValueOrDefault() <= 0)
+{
+    <partial name="_EstadoVazio" model="@(new BolaoBigode.ViewModels.EstadoVazioViewModel
+        {
+            Icone = "bi-code-slash",
+            Titulo = "Script não gerado",
+            Descricao = "Informe a quantidade de jogos em \"Utilizar X jogos\" para gerar o script de inclusão."
+        })" />
+}
+else
+{
+    <div class="bb-card">
+        <div class="bb-card__header">
+            <h2 class="bb-card__titulo">
+                <i class="bi bi-code-slash" aria-hidden="true"></i>
+                Script para executar no site da Caixa
+            </h2>
+            <span class="text-body-secondary small">
+                Cole no console do navegador na página de apostas da loteria.
+            </span>
+        </div>
+        <div class="bb-card__body">
+            <div class="bb-script-host">
+                <textarea id="scriptCaixa" class="bb-script" rows="25" spellcheck="false"
+                          aria-label="Script de inclusão automática dos jogos">function gravarJogo(myStr) {
+    var strArray = myStr.split(",");
+    for (var i = 0; i < strArray.length; i++) {
+        let num = strArray[i];
+        if (num > 9)
+            $('#n' + num).click();
+        else
+            $('#n0' + num).click();
+    }
+
+    $("#colocarnocarrinho").click();
+}
+
+let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
+
+let timeCoracao = @Model.TimeManiaTimeInio;
+let diaDeSorte = @Model.DiaDeSorteInio;
+let tempoEspera = 1000;
+
+let usarJogoDe = 0;
+let usarJogoAte = @Model.JogosDaSorteExibir.Count();
+let posJogo = -1;
+
+function verificaPares(elemento) {
+    posJogo++;
+    if (usarJogoAte > 0 && (posJogo > usarJogoAte || usarJogoDe > posJogo)) {
+        return false;
+    }
+    tempoEspera += 500;
+    setTimeout(function () { gravarJogo(elemento); }, tempoEspera);
+}
+
+arrayNumeros.forEach(verificaPares);</textarea>
+
+                <div class="bb-script-host__acao">
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            data-bb-copiar="#scriptCaixa">
+                        <i class="bi bi-clipboard" aria-hidden="true"></i>
+                        <span>Copiar</span>
+                    </button>
+                </div>
+            </div>
+
+            <p class="bb-hint mb-0">
+                <span class="bb-copiar-feedback" hidden>Script copiado!</span>
+                Jogos enviados neste script: <strong>@Model.JogosDaSorteExibir.Count()</strong>.
+                O atraso entre cliques cresce 500&nbsp;ms por jogo.
+            </p>
+        </div>
+    </div>
+}

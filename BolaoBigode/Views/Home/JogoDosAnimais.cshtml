@@ -1,111 +1,131 @@
-﻿@model BolaoBigode.Models.JogoAnimaisBigodeBusinessObject
-@using System.Linq
+@model BolaoBigode.ViewModels.JogoAnimaisViewModel
 @{
-    var time = Model.JogosCaixaBase.IntervaloScriptExecucao;
+    ViewData["Title"] = Model.Titulo;
+    ViewData["Subtitulo"] = Model.Subtitulo;
+    var baseJogo = Model.Animais.JogosCaixaBase;
+    var milhares = baseJogo.JogosDaSorte ?? new System.Collections.Generic.List<string>();
+    var historicoMilhar = Model.Animais.MilharHistorico ?? new System.Collections.Generic.List<string>();
+    var historicoCentena = Model.Animais.CentenaHistorico ?? new System.Collections.Generic.List<string>();
 }
 
-<h2>@ViewBag.JogoTitulo</h2>
-<hr />
-<nav>
-    <div class="nav nav-tabs" id="nav-tab" role="tablist">
-        <a class="nav-item nav-link active" id="nav-home-tab" data-toggle="tab" href="#nav-home" role="tab" aria-controls="nav-home" aria-selected="true">
-            Gerar números</a>
-        <a class="nav-item nav-link" id="nav-profile-tab" data-toggle="tab" href="#nav-profile" role="tab" aria-controls="nav-profile" aria-selected="false">
-            Numeros Gerados(@Model.JogosCaixaBase.JogosDaSorte.Count())
-        </a>
-        <a class="nav-item nav-link" id="nav-profile-tab-historico" data-toggle="tab" href="#nav-profile-historico" role="tab" 
-        aria-controls="nav-profile" aria-selected="false">
-           Histórico
-        </a>
-    </div>
-</nav>
-<div class="tab-content" id="nav-tabContent">
-    <div class="tab-pane fade show active" id="nav-home" role="tabpanel" aria-labelledby="nav-home-tab">
-        <h4>Parâmetros para geração dos jogos</h4>
-        <form action="/Home/JogoDosAnimais">
-            <div class="form-group">
-                <label for="NumerosIgnorarJogoView">Excluir números</label>
-                <input value="@Model.JogosCaixaBase.NumerosIgnorarJogoView" type="text" class="form-control" id="NumerosIgnorarJogoView" name="NumerosIgnorarJogoView" aria-describedby="NumerosIgnorarJogoViewHelp" placeholder="Excluir os seguintes números">
-                <small id="NumerosIgnorarJogoViewHelp" class="form-text text-muted">Informe números, inteiros, separados por ",". Estes serão excluídos do jogos</small>
-            </div>
-            <div class="form-group">
-                <label for="NumerosUsarNoJogoView">Utilizar números</label>
-                <input value="@Model.JogosCaixaBase.NumerosUsarNoJogoView" type="text" class="form-control" id="NumerosUsarNoJogoView" placeholder="Jogos sempre os seguintes números" aria-describedby="NumerosUsarNoJogoViewHelp">
-                <small id="NumerosUsarNoJogoViewHelp" class="form-text text-muted">Informe números, inteiros, separados por ",". Estes serão usados em cada jogo</small>
-            </div>
-            <div class="form-group">
-                <label for="ConsiderarDe">Considerar de</label>
-                <input value="@Model.JogosCaixaBase.ConsiderarDe" type="text" class="form-control" id="ConsiderarDe" name="ConsiderarDe" placeholder="Considerar de" aria-describedby="ConsiderarDeHelp">
-                <small id="ConsiderarDeHelp" class="form-text text-muted">Considera os jogos anteriores a partir do jogo X</small>
-            </div>
-            <div class="form-group">
-                <label for="ConsiderarDe">Considerar até</label>
-                <input value="@Model.JogosCaixaBase.ConsiderarAte" type="text" class="form-control" id="ConsiderarAte" name="ConsiderarAte" placeholder="Considerar até" aria-describedby="ConsiderarAteHelp">
-                <small id="ConsiderarAteHelp" class="form-text text-muted">Considera os jogos anteriores a partir do jogo X</small>
-            </div>
-            <input type="hidden" name="TipoConcurso" value="@((int)Model.JogosCaixaBase.TipoConcurso)" />
-            <button type="submit" class="btn btn-primary" value="Pesquisar">Processar números</button>
-        </form>
-    </div>
-    <div class="tab-pane fade" id="nav-profile" role="tabpanel" aria-labelledby="nav-profile-tab">
-        <h4>Milhar</h4>
-        <div class="table-responsive">
-            <div class="row">
-                @foreach (var numeros in Model.JogosCaixaBase.JogosDaSorte)
-                {
-                    <div class="col-sm-1">
-                        @foreach (var ni in numeros.Split(',').Select(Int32.Parse).ToList())
-                        {<span class="n@(ni)">@(ni)</span>}
-                    </div>
-                }
-            </div>
-        </div>
-        </fieldset>
+<div data-bb-tabs>
+    <nav aria-label="Seções do Jogo dos Animais">
+        <partial name="_TabsNav" model="Model.Abas" />
+    </nav>
 
-        <h4>Centena</h4>
-        <div class="table-responsive">
-            <div class="row">
-                @foreach (var numeros in Model.JogosCaixaBase.JogosDaSorte)
-                {
-                    <div class="col-sm-1">
-                        @foreach (var ni in numeros.Split(',').TakeLast(3).Select(Int32.Parse).ToList())
-                        {<span class="n@(ni)">@(ni)</span>}
-                    </div>
-                }
-            </div>
+    <div class="tab-content bb-tab-content">
+        <div class="tab-pane fade show active" id="parametros" role="tabpanel"
+             aria-labelledby="aba-parametros" tabindex="0">
+            <partial name="_ParametrosJogo" model="Model.Parametros" />
         </div>
-        </fieldset>
-    </div>
 
-    <div class="tab-pane fade" id="nav-profile-historico" role="tabpanel" aria-labelledby="nav-profile-tab-historico">
-        <h4>Milhar</h4>
-        <div class="table-responsive">
-            <div class="row">
-                @foreach (var numeros in Model.MilharHistorico)
-                {
-                    <div class="col-sm-1">
-                        
-                            <span>@numeros.Replace(",", "")</span>
-                    </div>
-                }
-            </div>
-        </div>
-        </fieldset>
-
-        <h4>Centena</h4>
-        <div class="table-responsive">
-            <div class="table-responsive">
-                <div class="row">
-                    @foreach (var numeros in Model.CentenaHistorico)
+        <div class="tab-pane fade" id="gerados" role="tabpanel"
+             aria-labelledby="aba-gerados" tabindex="0">
+            @if (milhares.Count == 0)
+            {
+                <partial name="_EstadoVazio" model="@(new BolaoBigode.ViewModels.EstadoVazioViewModel
                     {
-                        <div class="col-sm-1">
-
-                            <span>@numeros.Replace(",", "")</span>
-                        </div>
-                    }
+                        Icone = "bi-piggy-bank",
+                        Titulo = "Nenhum jogo gerado",
+                        Descricao = "Ajuste os parâmetros e clique em Processar números."
+                    })" />
+            }
+            else
+            {
+                <div class="bb-section">
+                    <h2 class="bb-section__titulo">
+                        <i class="bi bi-4-circle" aria-hidden="true"></i>
+                        Milhar (@(milhares.Count) jogos)
+                    </h2>
+                    <div class="bb-grade">
+                        @foreach (var dezenas in milhares)
+                        {
+                            <span class="bb-jogo">
+                                @foreach (var numero in dezenas.Split(','))
+                                {
+                                    <span class="bb-bola">@numero</span>
+                                }
+                            </span>
+                        }
+                    </div>
                 </div>
+
+                <div class="bb-section">
+                    <h2 class="bb-section__titulo">
+                        <i class="bi bi-3-circle" aria-hidden="true"></i>
+                        Centena (3 últimos dígitos)
+                    </h2>
+                    <div class="bb-grade">
+                        @foreach (var dezenas in milhares)
+                        {
+                            <span class="bb-jogo">
+                                @foreach (var numero in dezenas.Split(',').TakeLast(3))
+                                {
+                                    <span class="bb-bola">@numero</span>
+                                }
+                            </span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="tab-pane fade" id="historico" role="tabpanel"
+             aria-labelledby="aba-historico" tabindex="0">
+            <div class="bb-section">
+                <h2 class="bb-section__titulo">
+                    <i class="bi bi-clock-history" aria-hidden="true"></i>
+                    Milhar — @(historicoMilhar.Count) sorteios
+                </h2>
+                @if (historicoMilhar.Count == 0)
+                {
+                    <partial name="_EstadoVazio" model="@(new BolaoBigode.ViewModels.EstadoVazioViewModel
+                        {
+                            Icone = "bi-clock-history",
+                            Titulo = "Sem histórico",
+                            Descricao = "Nenhum sorteio anterior foi carregado para o intervalo informado."
+                        })" />
+                }
+                else
+                {
+                    <div class="bb-grade">
+                        @foreach (var numero in historicoMilhar)
+                        {
+                            <span class="bb-jogo">
+                                @foreach (var digito in numero.Replace(",", string.Empty))
+                                {
+                                    <span class="bb-bola">@digito</span>
+                                }
+                            </span>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="bb-section">
+                <h2 class="bb-section__titulo">
+                    <i class="bi bi-clock-history" aria-hidden="true"></i>
+                    Centena — @(historicoCentena.Count) sorteios
+                </h2>
+                @if (historicoCentena.Count == 0)
+                {
+                    <p class="text-body-secondary">Sem dados de centena no histórico carregado.</p>
+                }
+                else
+                {
+                    <div class="bb-grade">
+                        @foreach (var numero in historicoCentena)
+                        {
+                            <span class="bb-jogo">
+                                @foreach (var digito in numero.Replace(",", string.Empty))
+                                {
+                                    <span class="bb-bola">@digito</span>
+                                }
+                            </span>
+                        }
+                    </div>
+                }
             </div>
         </div>
-        </fieldset>
     </div>
 </div>
