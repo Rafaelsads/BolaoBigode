@@ -21,8 +21,23 @@ namespace BolaoBigode.ViewModels
 
         public IReadOnlyList<LinhaParticipante> Participantes { get; init; } = new List<LinhaParticipante>();
 
-        public static ConcursoViewModel Criar(Concurso concurso, ConcursoService servico)
+        /// <summary>O resultado exibido veio dos resultados oficiais da Caixa (não foi digitado).</summary>
+        public bool ResultadoOficial { get; init; }
+
+        /// <param name="resultados">Quando informado e o concurso não tiver resultado digitado, usa o oficial pelo nº do concurso.</param>
+        public static ConcursoViewModel Criar(Concurso concurso, ConcursoService servico, Data.IResultadosOficiais resultados = null)
         {
+            var oficial = false;
+            if (string.IsNullOrWhiteSpace(concurso.Resultado) && concurso.NumeroConcurso.HasValue && resultados != null)
+            {
+                var encontrado = resultados.ObterConcurso(concurso.Loteria, concurso.NumeroConcurso.Value);
+                if (encontrado != null)
+                {
+                    concurso.Resultado = encontrado.ResultadoOrdenado;
+                    oficial = true;
+                }
+            }
+
             var (conferencia, erro) = servico.Conferir(concurso);
 
             return new ConcursoViewModel
@@ -30,6 +45,7 @@ namespace BolaoBigode.ViewModels
                 Concurso = concurso,
                 Conferencia = conferencia,
                 ErroConferencia = erro,
+                ResultadoOficial = oficial,
                 Participantes = concurso.Participantes
                     .OrderBy(p => p.Nome, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true))
                     .Select(p => new LinhaParticipante(
@@ -119,6 +135,9 @@ namespace BolaoBigode.ViewModels
         /// <summary>Marcado no formulário: grava o resultado também no histórico de sorteios.</summary>
         [Display(Name = "Incluir este resultado no histórico de sorteios")]
         public bool IncluirNoHistorico { get; set; }
+
+        /// <summary>O campo Resultado veio preenchido com o resultado oficial da Caixa.</summary>
+        public bool ResultadoOficialSugerido { get; set; }
 
         /// <summary>O resultado salvo já consta no histórico (a opção deixa de ser exibida).</summary>
         public bool ResultadoNoHistorico { get; set; }
@@ -279,5 +298,16 @@ namespace BolaoBigode.ViewModels
         public IReadOnlyList<Concurso> ConcursosEncerrados { get; init; } = new List<Concurso>();
 
         public decimal Total => Saldos.Sum(s => s.Valor);
+    }
+
+    /// <summary>Lista pública de resultados oficiais da Caixa.</summary>
+    public class ResultadosViewModel
+    {
+        public Loteria Loteria { get; init; }
+
+        public PaginaResultados Pagina { get; set; }
+
+        /// <summary>Número de concurso pesquisado; <c>null</c> na listagem.</summary>
+        public int? Busca { get; init; }
     }
 }

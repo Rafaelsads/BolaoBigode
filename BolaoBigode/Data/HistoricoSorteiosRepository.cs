@@ -1,5 +1,6 @@
 using BolaoBigode.Domain.Loterias;
 using BolaoBigode.Services.Geracao;
+using BolaoBigode.Services.Resultados;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using System;
@@ -31,13 +32,29 @@ namespace BolaoBigode.Data
         /// ou mesmas dezenas entre os sorteios mais recentes.
         /// </summary>
         bool Contem(TipoConcurso tipo, int? numeroConcurso, int[] dezenas);
+
+        /// <summary>
+        /// Importa resultados oficiais. Arquivo completo (do concurso 1 ao último,
+        /// sem lacunas) substitui o histórico da loteria; parcial atualiza e acrescenta.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">Concurso existente com dezenas diferentes (arquivo parcial).</exception>
+        ResumoImportacaoResultados Importar(TipoConcurso tipo, IReadOnlyList<ResultadoOficial> resultados);
+    }
+
+    /// <summary>Consulta pública dos resultados oficiais.</summary>
+    public interface IResultadosOficiais
+    {
+        PaginaResultados Listar(TipoConcurso tipo, int pagina, int tamanhoPagina);
+
+        /// <summary>Resultado de um concurso; <c>null</c> quando não está no histórico.</summary>
+        ConcursoOficial ObterConcurso(TipoConcurso tipo, int numero);
     }
 
     /// <summary>
     /// Histórico de sorteios no PostgreSQL (tabela <c>sorteios</c>). As leituras
     /// usadas pela geração ficam em cache e são descartadas a cada alteração.
     /// </summary>
-    public class HistoricoSorteiosRepository : IHistoricoSorteiosRepository, IHistoricoSorteiosAdmin
+    public class HistoricoSorteiosRepository : IHistoricoSorteiosRepository, IHistoricoSorteiosAdmin, IResultadosOficiais
     {
         private const string ChaveCombinacoes = "historico:combinacoes";
         private static readonly TimeSpan DuracaoCache = TimeSpan.FromHours(6);
@@ -107,7 +124,14 @@ namespace BolaoBigode.Data
                 throw new ArgumentException("Informe uma ou duas extrações.", nameof(extracoes));
             }
 
-            var sequencia = (_db.Sorteios.Where(s => s.Loteria == tipo).Max(s => (int?)s.Sequencia) ?? 0) + 1;
+            // O histórico segue a numeração dos concursos da Caixa (sequência = nº do concurso).
+            var sequencia = numeroConcurso ?? (_db.Sorteios.Where(s => s.Loteria == tipo).Max(s => (int?)s.Sequencia) ?? 0) + 1;
+
+            if (_db.Sorteios.Any(s => s.Loteria == tipo && s.Sequencia == sequencia))
+            {
+                throw new InvalidOperationException($"O concurso {sequencia} já está no histórico.");
+            }
+
             var agora = DateTime.UtcNow;
 
             for (var i = 0; i < extracoes.Count; i++)
@@ -118,7 +142,7 @@ namespace BolaoBigode.Data
                     Sequencia = sequencia,
                     Extracao = (short)(i + 1),
                     Dezenas = extracoes[i],
-                    NumeroConcurso = numeroConcurso,
+                    NumeroConcurso = numeroConcurso ?? sequencia,
                     Data = data,
                     CriadoEm = agora
                 });
@@ -166,6 +190,125 @@ namespace BolaoBigode.Data
                 .AsEnumerable()
                 .Any(d => d.SequenceEqual(dezenas));
         }
+
+        public ResumoImportacaoResultados Importar(TipoConcurso tipo, IReadOnlyList<ResultadoOficial> resultados)
+        {
+            ArgumentNullException.ThrowIfNull(resultados);
+
+            var porConcurso = resultados.GroupBy(r => r.Concurso).ToDictionary(g => g.Key, g => g.First());
+            var ultimo = porConcurso.Keys.Max();
+            var completo = porConcurso.Count == ultimo && porConcurso.ContainsKey(1);
+            var agora = DateTime.UtcNow;
+            var existentes = _db.Sorteios.Where(s => s.Loteria == tipo).ToList();
+            int inseridos = 0, atualizados = 0, removidos = 0;
+
+            if (completo)
+            {
+                // Fonte oficial completa: substitui o histórico da loteria
+                // (remoção e inclusão gravadas juntas, numa única transação).
+                removidos = existentes.Count;
+                _db.Sorteios.RemoveRange(existentes);
+
+                foreach (var r in porConcurso.Values.OrderBy(r => r.Concurso))
+                {
+                    for (var e = 0; e < r.Extracoes.Count; e++)
+                    {
+                        _db.Sorteios.Add(Novo(tipo, r, e, agora));
+                        inseridos++;
+                    }
+                }
+            }
+            else
+            {
+                var indice = existentes.ToDictionary(s => (s.Sequencia, (int)s.Extracao));
+                var divergentes = new List<int>();
+
+                foreach (var r in porConcurso.Values)
+                {
+                    for (var e = 0; e < r.Extracoes.Count; e++)
+                    {
+                        if (!indice.TryGetValue((r.Concurso, e + 1), out var atual))
+                        {
+                            _db.Sorteios.Add(Novo(tipo, r, e, agora));
+                            inseridos++;
+                            continue;
+                        }
+
+                        if (!atual.Dezenas.OrderBy(d => d).SequenceEqual(r.Extracoes[e].OrderBy(d => d)))
+                        {
+                            divergentes.Add(r.Concurso);
+                            continue;
+                        }
+
+                        atual.Dezenas = r.Extracoes[e];
+                        atual.NumeroConcurso = r.Concurso;
+                        atual.Data = r.Data ?? atual.Data;
+                        atualizados++;
+                    }
+                }
+
+                if (divergentes.Count > 0)
+                {
+                    throw new InvalidOperationException(
+                        $"{divergentes.Count} concurso(s) já estão no histórico com dezenas diferentes (ex.: {string.Join(", ", divergentes.Take(5))}). " +
+                        "Importe o arquivo completo (do concurso 1 em diante) para substituir o histórico.");
+                }
+            }
+
+            _db.SaveChanges();
+            LimparCache(tipo);
+
+            return new ResumoImportacaoResultados(inseridos, atualizados, removidos, ultimo, completo);
+        }
+
+        private static SorteioEntidade Novo(TipoConcurso tipo, ResultadoOficial r, int extracao, DateTime agora) => new()
+        {
+            Loteria = tipo,
+            Sequencia = r.Concurso,
+            Extracao = (short)(extracao + 1),
+            Dezenas = r.Extracoes[extracao],
+            NumeroConcurso = r.Concurso,
+            Data = r.Data,
+            CriadoEm = agora
+        };
+
+        public PaginaResultados Listar(TipoConcurso tipo, int pagina, int tamanhoPagina)
+        {
+            tamanhoPagina = Math.Clamp(tamanhoPagina, 1, 200);
+            var total = _db.Sorteios.Where(s => s.Loteria == tipo).Select(s => s.Sequencia).Distinct().Count();
+            pagina = Math.Clamp(pagina, 1, Math.Max(1, (int)Math.Ceiling(total / (double)tamanhoPagina)));
+
+            var sequencias = _db.Sorteios.Where(s => s.Loteria == tipo)
+                .Select(s => s.Sequencia).Distinct()
+                .OrderByDescending(s => s)
+                .Skip((pagina - 1) * tamanhoPagina).Take(tamanhoPagina)
+                .ToList();
+
+            var linhas = _db.Sorteios.AsNoTracking()
+                .Where(s => s.Loteria == tipo && sequencias.Contains(s.Sequencia))
+                .OrderByDescending(s => s.Sequencia).ThenBy(s => s.Extracao)
+                .ToList();
+
+            return new PaginaResultados(Agrupar(linhas), total, pagina, tamanhoPagina);
+        }
+
+        public ConcursoOficial ObterConcurso(TipoConcurso tipo, int numero)
+        {
+            var linhas = _db.Sorteios.AsNoTracking()
+                .Where(s => s.Loteria == tipo && (s.NumeroConcurso == numero || (s.NumeroConcurso == null && s.Sequencia == numero)))
+                .OrderBy(s => s.Extracao)
+                .ToList();
+
+            return linhas.Count == 0 ? null : Agrupar(linhas)[0];
+        }
+
+        private static List<ConcursoOficial> Agrupar(IEnumerable<SorteioEntidade> linhas) =>
+            linhas.GroupBy(s => s.Sequencia)
+                .Select(g => new ConcursoOficial(
+                    g.First().NumeroConcurso ?? g.Key,
+                    g.First().Data,
+                    g.OrderBy(s => s.Extracao).Select(s => (IReadOnlyList<int>)s.Dezenas).ToList()))
+                .ToList();
 
         private void LimparCache(TipoConcurso tipo)
         {

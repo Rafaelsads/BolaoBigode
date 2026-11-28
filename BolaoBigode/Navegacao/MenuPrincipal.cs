@@ -23,6 +23,7 @@ namespace BolaoBigode.Navegacao
             {
                 Item(GrupoBolao, "Início", "bi-house-door", "Home", "Index"),
                 Item(GrupoBolao, "Concursos", "bi-collection", "Concursos", "Index"),
+                Item(GrupoBolao, "Resultados da Caixa", "bi-trophy", "Resultados", "Index"),
                 Item(GrupoBolao, "Conferir resultado", "bi-clipboard-check", "Ferramentas", "ConferirResultado")
             };
 

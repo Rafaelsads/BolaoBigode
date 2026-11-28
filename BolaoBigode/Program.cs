@@ -83,6 +83,7 @@ builder.Services.AddMemoryCache();
 builder.Services.AddScoped<HistoricoSorteiosRepository>();
 builder.Services.AddScoped<IHistoricoSorteiosRepository>(sp => sp.GetRequiredService<HistoricoSorteiosRepository>());
 builder.Services.AddScoped<IHistoricoSorteiosAdmin>(sp => sp.GetRequiredService<HistoricoSorteiosRepository>());
+builder.Services.AddScoped<IResultadosOficiais>(sp => sp.GetRequiredService<HistoricoSorteiosRepository>());
 
 // Regras de negócio (os geradores guardam estado durante a execução: Transient)
 builder.Services.AddTransient<GeradorJogos>();

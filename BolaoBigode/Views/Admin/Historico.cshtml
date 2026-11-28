@@ -21,6 +21,30 @@
 
 <div class="row g-4">
     <div class="col-xl-5">
+        <form asp-controller="Admin" asp-action="ImportarResultados" asp-route-loteria="@loteria.Tipo" method="post"
+              enctype="multipart/form-data" class="bb-card mb-4" data-bb-processar>
+            <div class="bb-card__header">
+                <h2 class="bb-card__titulo">
+                    <i class="bi bi-cloud-download" aria-hidden="true"></i>
+                    Importar resultados oficiais
+                </h2>
+            </div>
+            <div class="bb-card__body">
+                <label for="arquivoResultados" class="form-label">Planilha do asloterias.com.br (.xlsx)</label>
+                <input type="file" id="arquivoResultados" name="arquivo" class="form-control" required
+                       accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <p class="bb-hint">
+                    Arquivo "todos os resultados" da @loteria.Nome. Com todos os concursos (do 1 em diante), substitui o
+                    histórico; com só os mais recentes, acrescenta os que faltam.
+                </p>
+                <button type="submit" class="btn btn-outline-primary">
+                    <i class="bi bi-upload" aria-hidden="true"></i>
+                    Importar
+                </button>
+                <a class="btn btn-link" asp-controller="Resultados" asp-action="Index" asp-route-loteria="@loteria.Tipo">Ver resultados</a>
+            </div>
+        </form>
+
         <form asp-controller="Admin" asp-action="AdicionarSorteio" method="post" class="bb-card" data-bb-processar>
             <div class="bb-card__header">
                 <h2 class="bb-card__titulo">
@@ -69,7 +93,7 @@
                     <i class="bi bi-plus-lg" aria-hidden="true"></i>
                     Incluir no histórico
                 </button>
-                <p class="bb-hint mt-2 mb-0">Entra como o sorteio mais recente e passa a valer na próxima geração de jogos.</p>
+                <p class="bb-hint mt-2 mb-0">Com o nº do concurso, entra na posição dele; sem número, como o mais recente.</p>
             </div>
         </form>
     </div>
@@ -99,13 +123,12 @@
                         @foreach (var sorteio in Model.Recentes)
                         {
                             <li class="bb-jogo">
-                                <span class="bb-jogo__indice" title="Posição no histórico">#@sorteio.Sequencia@(Model.DuasExtracoes ? $"·{sorteio.Extracao}" : null)</span>
+                                <span class="bb-jogo__indice" title="Concurso">@(sorteio.NumeroConcurso ?? sorteio.Sequencia)@(Model.DuasExtracoes ? $"·{sorteio.Extracao}" : null)</span>
                                 @foreach (var dezena in sorteio.Dezenas)
                                 {
                                     <span class="bb-bola">@(animais ? dezena.ToString() : dezena.ToString("00"))</span>
                                 }
                                 <span class="ms-auto small text-body-secondary text-end">
-                                    @(sorteio.NumeroConcurso.HasValue ? $"Concurso {sorteio.NumeroConcurso}" : null)
                                     @(sorteio.Data.HasValue ? sorteio.Data.Value.ToString("dd/MM/yyyy", cultura) : null)
                                 </span>
                             </li>

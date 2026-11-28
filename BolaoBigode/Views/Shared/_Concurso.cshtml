@@ -73,6 +73,10 @@
             <h2 class="bb-card__titulo">
                 <i class="bi bi-bullseye" aria-hidden="true"></i>
                 Resultado do sorteio
+                @if (Model.ResultadoOficial)
+                {
+                    <span class="badge text-bg-success fw-normal">oficial da Caixa</span>
+                }
             </h2>
             <div class="d-flex flex-wrap gap-1">
                 @foreach (var dezena in conferencia.DezenasSorteadas)

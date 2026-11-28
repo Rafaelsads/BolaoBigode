@@ -12,12 +12,14 @@ namespace BolaoBigode.Controllers
         private readonly IConcursoRepository _concursos;
         private readonly ConcursoService _servico;
         private readonly BolaoOptions _bolao;
+        private readonly IResultadosOficiais _resultados;
 
-        public HomeController(IConcursoRepository concursos, ConcursoService servico, IOptions<BolaoOptions> bolao)
+        public HomeController(IConcursoRepository concursos, ConcursoService servico, IOptions<BolaoOptions> bolao, IResultadosOficiais resultados)
         {
             _concursos = concursos;
             _servico = servico;
             _bolao = bolao.Value;
+            _resultados = resultados;
         }
 
         /// <summary>Tela de entrada: PIX para participar e o concurso atual.</summary>
@@ -29,7 +31,7 @@ namespace BolaoBigode.Controllers
             return View(new InicioViewModel
             {
                 Bolao = _bolao,
-                Atual = atual == null ? null : ConcursoViewModel.Criar(atual, _servico),
+                Atual = atual == null ? null : ConcursoViewModel.Criar(atual, _servico, _resultados),
                 TotalConcursos = lista.Count
             });
         }

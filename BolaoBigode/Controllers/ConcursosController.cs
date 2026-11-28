@@ -12,12 +12,14 @@ namespace BolaoBigode.Controllers
         private readonly IConcursoRepository _concursos;
         private readonly ConcursoService _servico;
         private readonly BolaoOptions _bolao;
+        private readonly IResultadosOficiais _resultados;
 
-        public ConcursosController(IConcursoRepository concursos, ConcursoService servico, IOptions<BolaoOptions> bolao)
+        public ConcursosController(IConcursoRepository concursos, ConcursoService servico, IOptions<BolaoOptions> bolao, IResultadosOficiais resultados)
         {
             _concursos = concursos;
             _servico = servico;
             _bolao = bolao.Value;
+            _resultados = resultados;
         }
 
         public IActionResult Index()
@@ -34,7 +36,7 @@ namespace BolaoBigode.Controllers
                 return NotFound();
             }
 
-            return View(ConcursoViewModel.Criar(concurso, _servico));
+            return View(ConcursoViewModel.Criar(concurso, _servico, _resultados));
         }
 
         /// <summary>Planilha do concurso no formato enviado ao grupo (pronta para imprimir/salvar em PDF).</summary>
@@ -47,7 +49,7 @@ namespace BolaoBigode.Controllers
                 return NotFound();
             }
 
-            return View(new PlanilhaViewModel { Dados = ConcursoViewModel.Criar(concurso, _servico), Bolao = _bolao });
+            return View(new PlanilhaViewModel { Dados = ConcursoViewModel.Criar(concurso, _servico, _resultados), Bolao = _bolao });
         }
 
         /// <summary>Abre o PDF do comprovante no navegador.</summary>

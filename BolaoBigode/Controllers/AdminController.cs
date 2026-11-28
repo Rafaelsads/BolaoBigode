@@ -3,6 +3,7 @@ using BolaoBigode.Domain.Bolao;
 using BolaoBigode.Domain.Loterias;
 using BolaoBigode.Services.Bolao;
 using BolaoBigode.Services.Extrato;
+using BolaoBigode.Services.Resultados;
 using BolaoBigode.ViewModels;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -34,6 +35,7 @@ namespace BolaoBigode.Controllers
         private readonly IConcursoRepository _concursos;
         private readonly IHistoricoSorteiosAdmin _historico;
         private readonly ILeitorExtrato _leitorExtrato;
+        private readonly IResultadosOficiais _resultadosOficiais;
         private readonly AdminOptions _admin;
         private readonly ILogger<AdminController> _logger;
 
@@ -41,12 +43,14 @@ namespace BolaoBigode.Controllers
             IConcursoRepository concursos,
             IHistoricoSorteiosAdmin historico,
             ILeitorExtrato leitorExtrato,
+            IResultadosOficiais resultadosOficiais,
             IOptions<AdminOptions> admin,
             ILogger<AdminController> logger)
         {
             _concursos = concursos;
             _historico = historico;
             _leitorExtrato = leitorExtrato;
+            _resultadosOficiais = resultadosOficiais;
             _admin = admin.Value;
             _logger = logger;
         }
@@ -125,6 +129,18 @@ namespace BolaoBigode.Controllers
             }
 
             var modelo = ConcursoFormViewModel.De(concurso);
+
+            // Sem resultado digitado: sugere o oficial da Caixa pelo nº do concurso.
+            if (string.IsNullOrWhiteSpace(modelo.Resultado) && concurso.NumeroConcurso.HasValue)
+            {
+                var oficial = _resultadosOficiais.ObterConcurso(concurso.Loteria, concurso.NumeroConcurso.Value);
+                if (oficial != null)
+                {
+                    modelo.Resultado = oficial.ResultadoOrdenado;
+                    modelo.ResultadoOficialSugerido = true;
+                }
+            }
+
             modelo.ResultadoNoHistorico = ResultadoJaNoHistorico(concurso);
             modelo.ConcursosEncerrados = ConcursosEncerrados(concurso.Id);
             return View(modelo);
@@ -575,6 +591,43 @@ namespace BolaoBigode.Controllers
             }
 
             return RedirectToAction(nameof(Historico), new { loteria = loteria.Tipo });
+        }
+
+        /// <summary>Importa a planilha "todos os resultados" do site asloterias.com.br.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(TamanhoMaximoExtrato + 64 * 1024)]
+        [RequestFormLimits(MultipartBodyLengthLimit = TamanhoMaximoExtrato + 64 * 1024)]
+        public IActionResult ImportarResultados(TipoConcurso loteria, IFormFile arquivo)
+        {
+            if (!CatalogoLoterias.Existe(loteria))
+            {
+                return NotFound();
+            }
+
+            if (arquivo == null || arquivo.Length == 0 || arquivo.Length > TamanhoMaximoExtrato)
+            {
+                TempData["Erro"] = "Selecione a planilha .xlsx de resultados (até 15 MB).";
+                return RedirectToAction(nameof(Historico), new { loteria });
+            }
+
+            try
+            {
+                using var conteudo = arquivo.OpenReadStream();
+                var resultados = PlanilhaResultadosReader.Ler(conteudo, loteria);
+                var resumo = _historico.Importar(loteria, resultados);
+                var nome = CatalogoLoterias.Obter(loteria).Nome;
+
+                TempData["Mensagem"] = resumo.Substituiu
+                    ? $"Histórico da {nome} substituído pelos resultados oficiais: {resultados.Count:N0} concursos (1 a {resumo.Ultimo})."
+                    : $"Resultados da {nome} importados: {resumo.Inseridos:N0} novo(s), {resumo.Atualizados:N0} atualizado(s), até o concurso {resumo.Ultimo}.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Erro"] = ex.Message;
+            }
+
+            return RedirectToAction(nameof(Historico), new { loteria });
         }
 
         [HttpPost]
