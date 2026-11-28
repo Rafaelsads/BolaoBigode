@@ -1,0 +1,530 @@
+using BolaoBigode.Domain.Bolao;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace BolaoBigode.Data
+{
+    /// <summary>Resultado da importação dos PIX do extrato.</summary>
+    public record ResultadoImportacaoPix(int Importados, int JaImportados, decimal ValorImportado);
+
+    /// <summary>Armazenamento dos concursos do bolão, participantes, PIX e comprovantes.</summary>
+    public interface IConcursoRepository
+    {
+        /// <summary>Concursos do sorteio mais recente para o mais antigo.</summary>
+        IReadOnlyList<Concurso> Listar();
+
+        /// <summary>Retorna <c>null</c> quando o concurso não existe.</summary>
+        Concurso Obter(string id);
+
+        /// <summary>Concurso em destaque na tela inicial (o mais recente).</summary>
+        Concurso ObterAtual();
+
+        /// <summary>
+        /// Cria ou atualiza os dados do concurso e os jogos. Participantes,
+        /// PIX e comprovantes têm operações próprias.
+        /// </summary>
+        void Salvar(Concurso concurso);
+
+        void Excluir(string id);
+
+        // Participantes e PIX ------------------------------------------------
+
+        /// <summary>
+        /// Dos PIX informados (por <see cref="PixParaImportar.Chave"/>), quais já
+        /// foram importados e em qual concurso (título).
+        /// </summary>
+        IReadOnlyDictionary<string, string> PixJaImportados(IEnumerable<PixParaImportar> pix);
+
+        /// <summary>Importa os PIX, ignorando os já importados, e atualiza o total de cada participante.</summary>
+        ResultadoImportacaoPix ImportarPix(string id, IReadOnlyList<PixParaImportar> pix);
+
+        void ExcluirPix(string id, long pixId);
+
+        /// <summary>
+        /// Cria ou atualiza o participante no concurso com o valor recebido fora
+        /// do PIX e o resultado do concurso anterior.
+        /// </summary>
+        void SalvarParticipante(string id, string nome, decimal valorAvulso, decimal resultadoAnterior);
+
+        /// <summary>Remove o participante do concurso, inclusive os PIX atribuídos a ele.</summary>
+        void RemoverParticipante(string id, string nome);
+
+        /// <summary>
+        /// Define o "Result Ant." de cada participante (nome → saldo), criando
+        /// quem ainda não está no concurso e zerando os demais.
+        /// </summary>
+        void DefinirResultadosAnteriores(string id, IReadOnlyDictionary<string, decimal> saldos);
+
+        // Comprovantes -------------------------------------------------------
+
+        /// <summary>Grava o PDF e devolve os dados do comprovante criado.</summary>
+        Comprovante AdicionarComprovante(string id, string nomeOriginal, Stream conteudo);
+
+        /// <summary>Abre o PDF para leitura; <c>null</c> quando não existe.</summary>
+        Stream AbrirComprovante(string id, string arquivo);
+
+        void ExcluirComprovante(string id, string arquivo);
+    }
+
+    /// <summary>Implementação com Entity Framework Core e PostgreSQL.</summary>
+    public class ConcursoRepository : IConcursoRepository
+    {
+        private static readonly Regex IdValido = new("^[a-z0-9][a-z0-9-]{0,79}$", RegexOptions.Compiled);
+        private static readonly Regex ArquivoValido = new("^([a-f0-9]{32})\\.pdf$", RegexOptions.Compiled);
+
+        private readonly BolaoDbContext _db;
+
+        public ConcursoRepository(BolaoDbContext db)
+        {
+            _db = db;
+        }
+
+        public static bool IdEhValido(string id) => id != null && IdValido.IsMatch(id);
+
+        public IReadOnlyList<Concurso> Listar() =>
+            Consulta()
+                .OrderByDescending(c => c.DataSorteio.HasValue)
+                .ThenByDescending(c => c.DataSorteio)
+                .ThenByDescending(c => c.CriadoEm)
+                .AsEnumerable()
+                .Select(ParaDominio)
+                .ToList();
+
+        public Concurso Obter(string id)
+        {
+            if (!IdEhValido(id))
+            {
+                return null;
+            }
+
+            var entidade = Consulta().FirstOrDefault(c => c.Slug == id);
+            return entidade == null ? null : ParaDominio(entidade);
+        }
+
+        public Concurso ObterAtual()
+        {
+            var slug = _db.Concursos
+                .OrderByDescending(c => c.DataSorteio.HasValue)
+                .ThenByDescending(c => c.DataSorteio)
+                .ThenByDescending(c => c.CriadoEm)
+                .Select(c => c.Slug)
+                .FirstOrDefault();
+
+            return slug == null ? null : Obter(slug);
+        }
+
+        public void Salvar(Concurso concurso)
+        {
+            ArgumentNullException.ThrowIfNull(concurso);
+
+            if (!IdEhValido(concurso.Id))
+            {
+                throw new ArgumentException("Identificador de concurso inválido.", nameof(concurso));
+            }
+
+            var agora = DateTime.UtcNow;
+            var entidade = _db.Concursos.Include(c => c.Jogos).FirstOrDefault(c => c.Slug == concurso.Id);
+
+            if (entidade == null)
+            {
+                entidade = new ConcursoEntidade { Slug = concurso.Id, CriadoEm = agora };
+                _db.Concursos.Add(entidade);
+            }
+
+            entidade.Titulo = concurso.Titulo;
+            entidade.Loteria = concurso.Loteria;
+            entidade.NumeroConcurso = concurso.NumeroConcurso;
+            entidade.DataSorteio = concurso.DataSorteio;
+            entidade.Situacao = concurso.Situacao;
+            entidade.Premio = concurso.Premio;
+            entidade.ValorPorJogo = concurso.ValorPorJogo;
+            entidade.ApostasEfetivadas = concurso.ApostasEfetivadas;
+            entidade.PercentualAdministrador = concurso.PercentualAdministrador;
+            entidade.PercentualReserva = concurso.PercentualReserva;
+            entidade.Resultado = LerDezenas(concurso.Resultado);
+            entidade.ConcursoAnteriorId = string.IsNullOrEmpty(concurso.ConcursoAnteriorId) || concurso.ConcursoAnteriorId == concurso.Id
+                ? null
+                : _db.Concursos.Where(c => c.Slug == concurso.ConcursoAnteriorId).Select(c => (int?)c.Id).FirstOrDefault();
+            entidade.AtualizadoEm = agora;
+
+            _db.Jogos.RemoveRange(entidade.Jogos);
+            entidade.Jogos = concurso.Jogos
+                .Select((jogo, indice) => new JogoEntidade { Ordem = indice + 1, Dezenas = LerDezenas(jogo) })
+                .ToList();
+
+            _db.SaveChanges();
+
+            concurso.CriadoEm = entidade.CriadoEm;
+            concurso.AtualizadoEm = entidade.AtualizadoEm;
+        }
+
+        public void Excluir(string id)
+        {
+            if (IdEhValido(id))
+            {
+                _db.Concursos.Where(c => c.Slug == id).ExecuteDelete();
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Participantes e PIX
+        // ------------------------------------------------------------------
+
+        public IReadOnlyDictionary<string, string> PixJaImportados(IEnumerable<PixParaImportar> pix)
+        {
+            var datas = pix.Select(p => p.DataHora).Distinct().ToList();
+
+            return _db.PixRecebidos
+                .AsNoTracking()
+                .Where(p => datas.Contains(p.DataHora))
+                .Select(p => new { p.DataHora, p.Documento, p.Valor, p.Concurso.Titulo })
+                .AsEnumerable()
+                .GroupBy(p => PixParaImportar.ChavePix(p.DataHora, p.Documento, p.Valor))
+                .ToDictionary(g => g.Key, g => g.First().Titulo);
+        }
+
+        public ResultadoImportacaoPix ImportarPix(string id, IReadOnlyList<PixParaImportar> pix)
+        {
+            var concurso = ObterEntidade(id);
+            var jaImportados = PixJaImportados(pix);
+            var agora = DateTime.UtcNow;
+            var novos = pix
+                .Where(p => p.Valor > 0 && !string.IsNullOrWhiteSpace(p.Participante) && !jaImportados.ContainsKey(p.Chave))
+                .GroupBy(p => p.Chave)
+                .Select(g => g.First())
+                .ToList();
+
+            var participantes = ObterOuCriarParticipantes(novos.Select(p => p.Participante), agora);
+
+            foreach (var item in novos)
+            {
+                _db.PixRecebidos.Add(new PixRecebidoEntidade
+                {
+                    ConcursoId = concurso.Id,
+                    Participante = participantes[NormalizarNome(item.Participante)],
+                    DataHora = DateTime.SpecifyKind(item.DataHora, DateTimeKind.Unspecified),
+                    Documento = item.Documento,
+                    Historico = item.Historico ?? "PIX",
+                    NomeExtrato = string.IsNullOrWhiteSpace(item.NomeExtrato) ? item.Participante.Trim() : item.NomeExtrato.Trim(),
+                    Valor = item.Valor,
+                    ImportadoEm = agora
+                });
+            }
+
+            _db.SaveChanges();
+            RecalcularApostas(concurso.Id, participantes.Values.Select(p => p.Id));
+
+            return new ResultadoImportacaoPix(novos.Count, pix.Count - novos.Count, novos.Sum(p => p.Valor));
+        }
+
+        public void ExcluirPix(string id, long pixId)
+        {
+            var pix = _db.PixRecebidos.FirstOrDefault(p => p.Id == pixId && p.Concurso.Slug == id);
+
+            if (pix == null)
+            {
+                return;
+            }
+
+            _db.PixRecebidos.Remove(pix);
+            _db.SaveChanges();
+            RecalcularApostas(pix.ConcursoId, new[] { pix.ParticipanteId });
+        }
+
+        public void SalvarParticipante(string id, string nome, decimal valorAvulso, decimal resultadoAnterior)
+        {
+            if (string.IsNullOrWhiteSpace(nome))
+            {
+                throw new ArgumentException("Informe o nome do participante.", nameof(nome));
+            }
+
+            var concurso = ObterEntidade(id);
+            var participante = ObterOuCriarParticipantes(new[] { nome }, DateTime.UtcNow).Values.Single();
+            _db.SaveChanges();
+
+            var aposta = _db.Apostas.FirstOrDefault(a => a.ConcursoId == concurso.Id && a.ParticipanteId == participante.Id);
+
+            if (aposta == null)
+            {
+                aposta = new ApostaEntidade { ConcursoId = concurso.Id, ParticipanteId = participante.Id };
+                _db.Apostas.Add(aposta);
+            }
+
+            aposta.ValorAvulso = Math.Max(0, valorAvulso);
+            aposta.ResultadoAnterior = resultadoAnterior;
+            aposta.Valor = aposta.ValorAvulso + _db.PixRecebidos
+                .Where(p => p.ConcursoId == concurso.Id && p.ParticipanteId == participante.Id)
+                .Sum(p => p.Valor);
+
+            if (aposta.Valor <= 0 && aposta.ResultadoAnterior <= 0)
+            {
+                _db.Apostas.Remove(aposta);
+            }
+
+            _db.SaveChanges();
+        }
+
+        public void DefinirResultadosAnteriores(string id, IReadOnlyDictionary<string, decimal> saldos)
+        {
+            var concurso = ObterEntidade(id);
+            var porNormalizado = saldos
+                .Where(s => !string.IsNullOrWhiteSpace(s.Key) && s.Value > 0)
+                .GroupBy(s => NormalizarNome(s.Key))
+                .ToDictionary(g => g.Key, g => g.Sum(s => s.Value));
+
+            var participantes = ObterOuCriarParticipantes(saldos.Keys.Where(n => porNormalizado.ContainsKey(NormalizarNome(n))), DateTime.UtcNow);
+            _db.SaveChanges();
+
+            var apostas = _db.Apostas.Include(a => a.Participante).Where(a => a.ConcursoId == concurso.Id).ToList();
+
+            foreach (var aposta in apostas)
+            {
+                aposta.ResultadoAnterior = porNormalizado.TryGetValue(aposta.Participante.NomeNormalizado, out var saldo) ? saldo : 0;
+
+                if (aposta.Valor <= 0 && aposta.ResultadoAnterior <= 0)
+                {
+                    _db.Apostas.Remove(aposta);
+                }
+            }
+
+            foreach (var (normalizado, saldo) in porNormalizado)
+            {
+                if (apostas.All(a => a.Participante.NomeNormalizado != normalizado))
+                {
+                    _db.Apostas.Add(new ApostaEntidade { ConcursoId = concurso.Id, ParticipanteId = participantes[normalizado].Id, ResultadoAnterior = saldo });
+                }
+            }
+
+            _db.SaveChanges();
+        }
+
+        public void RemoverParticipante(string id, string nome)
+        {
+            var normalizado = NormalizarNome(nome);
+            var concurso = ObterEntidade(id);
+            var participanteId = _db.Participantes.Where(p => p.NomeNormalizado == normalizado).Select(p => (int?)p.Id).FirstOrDefault();
+
+            if (participanteId == null)
+            {
+                return;
+            }
+
+            _db.PixRecebidos.Where(p => p.ConcursoId == concurso.Id && p.ParticipanteId == participanteId).ExecuteDelete();
+            _db.Apostas.Where(a => a.ConcursoId == concurso.Id && a.ParticipanteId == participanteId).ExecuteDelete();
+        }
+
+        /// <summary>Total de cada aposta = soma dos PIX + valor avulso; sem valor, a aposta sai.</summary>
+        private void RecalcularApostas(int concursoId, IEnumerable<int> participantesIds)
+        {
+            foreach (var participanteId in participantesIds.Distinct())
+            {
+                var somaPix = _db.PixRecebidos.Where(p => p.ConcursoId == concursoId && p.ParticipanteId == participanteId).Sum(p => p.Valor);
+                var aposta = _db.Apostas.FirstOrDefault(a => a.ConcursoId == concursoId && a.ParticipanteId == participanteId);
+
+                if (aposta == null)
+                {
+                    if (somaPix > 0)
+                    {
+                        _db.Apostas.Add(new ApostaEntidade { ConcursoId = concursoId, ParticipanteId = participanteId, Valor = somaPix });
+                    }
+
+                    continue;
+                }
+
+                aposta.Valor = somaPix + aposta.ValorAvulso;
+
+                if (aposta.Valor <= 0 && aposta.ResultadoAnterior <= 0)
+                {
+                    _db.Apostas.Remove(aposta);
+                }
+            }
+
+            _db.SaveChanges();
+        }
+
+        /// <summary>
+        /// Associa cada nome a um participante existente (mesmo nome sem
+        /// acentos/maiúsculas) ou a um novo. A grafia mais recente passa a ser a exibida.
+        /// </summary>
+        private Dictionary<string, ParticipanteEntidade> ObterOuCriarParticipantes(IEnumerable<string> nomes, DateTime agora)
+        {
+            var porNormalizado = nomes
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .GroupBy(NormalizarNome)
+                .ToDictionary(g => g.Key, g => Regex.Replace(g.Last().Trim(), @"\s+", " "));
+
+            var chaves = porNormalizado.Keys.ToList();
+            var existentes = _db.Participantes.Where(p => chaves.Contains(p.NomeNormalizado)).ToDictionary(p => p.NomeNormalizado);
+
+            foreach (var (normalizado, nome) in porNormalizado)
+            {
+                if (!existentes.TryGetValue(normalizado, out var participante))
+                {
+                    participante = new ParticipanteEntidade { NomeNormalizado = normalizado, CriadoEm = agora };
+                    _db.Participantes.Add(participante);
+                    existentes[normalizado] = participante;
+                }
+
+                participante.Nome = nome;
+            }
+
+            return existentes;
+        }
+
+        private ConcursoEntidade ObterEntidade(string id) =>
+            (IdEhValido(id) ? _db.Concursos.FirstOrDefault(c => c.Slug == id) : null)
+            ?? throw new InvalidOperationException("Concurso não encontrado.");
+
+        // ------------------------------------------------------------------
+        // Comprovantes
+        // ------------------------------------------------------------------
+
+        public Comprovante AdicionarComprovante(string id, string nomeOriginal, Stream conteudo)
+        {
+            var concurso = ObterEntidade(id);
+
+            using var memoria = new MemoryStream();
+            conteudo.CopyTo(memoria);
+            var dados = memoria.ToArray();
+
+            var entidade = new ComprovanteEntidade
+            {
+                Id = Guid.NewGuid(),
+                ConcursoId = concurso.Id,
+                NomeOriginal = string.IsNullOrWhiteSpace(nomeOriginal) ? "comprovante.pdf" : Path.GetFileName(nomeOriginal),
+                Tamanho = dados.LongLength,
+                EnviadoEm = DateTime.UtcNow,
+                Conteudo = new ComprovanteConteudoEntidade { Dados = dados }
+            };
+
+            _db.Comprovantes.Add(entidade);
+            _db.SaveChanges();
+
+            return ParaDominio(entidade);
+        }
+
+        public Stream AbrirComprovante(string id, string arquivo)
+        {
+            var comprovanteId = LerArquivo(arquivo);
+
+            if (!IdEhValido(id) || comprovanteId == null)
+            {
+                return null;
+            }
+
+            var dados = _db.Comprovantes
+                .Where(c => c.Id == comprovanteId && c.Concurso.Slug == id)
+                .Select(c => c.Conteudo.Dados)
+                .FirstOrDefault();
+
+            return dados == null ? null : new MemoryStream(dados, writable: false);
+        }
+
+        public void ExcluirComprovante(string id, string arquivo)
+        {
+            var comprovanteId = LerArquivo(arquivo);
+
+            if (IdEhValido(id) && comprovanteId != null)
+            {
+                _db.Comprovantes.Where(c => c.Id == comprovanteId && c.Concurso.Slug == id).ExecuteDelete();
+            }
+        }
+
+        // ------------------------------------------------------------------
+
+        private IQueryable<ConcursoEntidade> Consulta() =>
+            _db.Concursos
+                .AsNoTracking()
+                .Include(c => c.Apostas).ThenInclude(a => a.Participante)
+                .Include(c => c.Pix).ThenInclude(p => p.Participante)
+                .Include(c => c.Jogos)
+                .Include(c => c.Comprovantes)
+                .Include(c => c.ConcursoAnterior)
+                .AsSplitQuery();
+
+        private static Concurso ParaDominio(ConcursoEntidade e) => new()
+        {
+            Id = e.Slug,
+            Titulo = e.Titulo,
+            Loteria = e.Loteria,
+            NumeroConcurso = e.NumeroConcurso,
+            DataSorteio = e.DataSorteio,
+            Situacao = e.Situacao,
+            Premio = e.Premio,
+            ValorPorJogo = e.ValorPorJogo,
+            ApostasEfetivadas = e.ApostasEfetivadas,
+            PercentualAdministrador = e.PercentualAdministrador,
+            PercentualReserva = e.PercentualReserva,
+            Resultado = e.Resultado == null || e.Resultado.Length == 0 ? null : string.Join(",", e.Resultado),
+            ConcursoAnteriorId = e.ConcursoAnterior?.Slug,
+            ConcursoAnteriorTitulo = e.ConcursoAnterior?.Titulo,
+            CriadoEm = e.CriadoEm,
+            AtualizadoEm = e.AtualizadoEm,
+            Participantes = e.Apostas
+                .Select(a => new ParticipanteConcurso
+                {
+                    Nome = a.Participante?.Nome,
+                    Apostado = a.Valor,
+                    ValorAvulso = a.ValorAvulso,
+                    ValorPix = a.Valor - a.ValorAvulso,
+                    ResultadoAnterior = a.ResultadoAnterior
+                })
+                .ToList(),
+            Pix = e.Pix
+                .OrderByDescending(p => p.DataHora)
+                .Select(p => new PixRecebido
+                {
+                    Id = p.Id,
+                    DataHora = p.DataHora,
+                    Documento = p.Documento,
+                    Historico = p.Historico,
+                    NomeExtrato = p.NomeExtrato,
+                    Participante = p.Participante?.Nome,
+                    Valor = p.Valor
+                })
+                .ToList(),
+            Jogos = e.Jogos.OrderBy(j => j.Ordem).Select(j => string.Join(",", j.Dezenas)).ToList(),
+            Comprovantes = e.Comprovantes.OrderBy(c => c.EnviadoEm).Select(ParaDominio).ToList()
+        };
+
+        private static Comprovante ParaDominio(ComprovanteEntidade c) => new()
+        {
+            Arquivo = c.Id.ToString("N") + ".pdf",
+            NomeOriginal = c.NomeOriginal,
+            Tamanho = c.Tamanho,
+            EnviadoEm = c.EnviadoEm
+        };
+
+        private static Guid? LerArquivo(string arquivo)
+        {
+            var m = arquivo == null ? null : ArquivoValido.Match(arquivo);
+            return m is { Success: true } && Guid.TryParseExact(m.Groups[1].Value, "N", out var id) ? id : null;
+        }
+
+        private static int[] LerDezenas(string texto)
+        {
+            if (string.IsNullOrWhiteSpace(texto))
+            {
+                return null;
+            }
+
+            return texto.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Select(int.Parse)
+                        .ToArray();
+        }
+
+        /// <summary>Minúsculas, sem acentos e com espaços simples: "  José  Silva" → "jose silva".</summary>
+        public static string NormalizarNome(string nome)
+        {
+            var decomposto = (nome ?? string.Empty).Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var semAcento = new string(decomposto.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray());
+            return Regex.Replace(semAcento, @"\s+", " ");
+        }
+    }
+}

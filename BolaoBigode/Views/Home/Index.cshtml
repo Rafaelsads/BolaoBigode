@@ -1,161 +1,70 @@
-@model BolaoBigode.ViewModels.DashboardViewModel
+@model BolaoBigode.ViewModels.InicioViewModel
 @{
-    ViewData["Title"] = "Painel";
-    ViewData["Subtitulo"] = Model.TituloConcurso;
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
-
-    string Moeda(decimal valor) => valor.ToString("C", cultura);
-    string Numero(decimal valor, int decimais) => valor.ToString("N" + decimais, cultura);
-    string Tom(IndicadorTom tom) => tom switch
-    {
-        IndicadorTom.Positivo => "bb-kpi--positivo",
-        IndicadorTom.Atencao => "bb-kpi--atencao",
-        IndicadorTom.Destaque => "bb-kpi--destaque",
-        _ => string.Empty
-    };
+    ViewData["Title"] = Model.Bolao.Nome;
+    ViewData["Subtitulo"] = Model.Atual == null
+        ? "Bolão entre amigos: todo valor arrecadado vira jogo."
+        : Model.Atual.Concurso.Titulo;
 }
 
-<div class="row g-3 g-lg-4">
-    @foreach (var indicador in Model.Indicadores)
-    {
-        <div class="col-sm-6 col-xl-3">
-            <article class="bb-kpi @Tom(indicador.Tom)">
-                <p class="bb-kpi__topo">
-                    <i class="bi @indicador.Icone" aria-hidden="true"></i>
-                    <span>@indicador.Rotulo</span>
-                </p>
-                <p class="bb-kpi__valor">@indicador.Valor</p>
-                <p class="bb-kpi__detalhe">@indicador.Detalhe</p>
-            </article>
-        </div>
-    }
+<div class="row g-4 align-items-stretch">
+    <div class="col-lg-7">
+        <partial name="_PixCard" model="Model.Bolao" />
+    </div>
+    <div class="col-lg-5">
+        <section class="bb-card h-100" aria-labelledby="regrasTitulo">
+            <div class="bb-card__header">
+                <h2 class="bb-card__titulo" id="regrasTitulo">
+                    <i class="bi bi-info-circle" aria-hidden="true"></i>
+                    Como funciona
+                </h2>
+            </div>
+            <div class="bb-card__body">
+                <ol class="bb-passos mb-0">
+                    <li>Você faz o PIX com o valor que quiser apostar.</li>
+                    <li>Pelo extrato, seu nome e valor entram na planilha do concurso.</li>
+                    <li>Todo o valor arrecadado é usado para fazer os jogos na Caixa.</li>
+                    <li>Os jogos e os comprovantes ficam publicados aqui.</li>
+                    <li>Se ganharmos, cada participante recebe proporcionalmente ao valor apostado.</li>
+                </ol>
+            </div>
+        </section>
+    </div>
 </div>
 
-<section class="bb-card mt-4">
-    <div class="bb-card__header">
-        <h2 class="bb-card__titulo">
-            <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
-            Prêmio esperado por participante (top 10)
-        </h2>
-        <span class="text-body-secondary small">Projeção para @Model.TituloConcurso</span>
-    </div>
-    <div class="bb-card__body">
-        @if (Model.SeriesPremioEsperado.Count == 0)
-        {
+@if (Model.Atual == null)
+{
+    <section class="bb-card mt-4">
+        <div class="bb-card__body">
             <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
                 {
-                    Icone = "bi-bar-chart",
-                    Titulo = "Sem dados para o gráfico",
-                    Descricao = "Nenhum participante aportou neste concurso."
+                    Icone = "bi-calendar2-plus",
+                    Titulo = "Nenhum concurso aberto no momento",
+                    Descricao = "Assim que o próximo bolão for aberto, os participantes e os jogos aparecem aqui."
                 })" />
-        }
-        else
-        {
-            <div class="bb-chart">
-                <canvas id="graficoPremio" role="img"
-                        aria-label="Gráfico de barras do prêmio esperado por participante"></canvas>
-            </div>
-
-            @* Alternativa textual do gráfico para leitores de tela. *@
-            <table class="visually-hidden">
-                <caption>Prêmio esperado por participante</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Participante</th>
-                        <th scope="col">Prêmio esperado</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var serie in Model.SeriesPremioEsperado)
-                    {
-                        <tr>
-                            <td>@serie.Rotulo</td>
-                            <td>@Moeda(serie.Valor)</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        }
-    </div>
-</section>
-
-<section class="bb-card mt-4">
-    <div class="bb-card__header">
-        <h2 class="bb-card__titulo">
-            <i class="bi bi-people" aria-hidden="true"></i>
-            Saldo dos participantes
+        </div>
+    </section>
+}
+else
+{
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-5 mb-3">
+        <h2 class="h4 mb-0">
+            <i class="bi bi-star" aria-hidden="true"></i>
+            Concurso atual: @Model.Atual.Concurso.Titulo
         </h2>
-        <span class="text-body-secondary small">@Model.TotalParticipantes participantes</span>
-    </div>
-    <div class="bb-card__body p-0">
-        <div class="table-responsive">
-            <table class="table table-striped table-hover bb-tabela">
-                <caption class="visually-hidden">
-                    Saldo, aporte e prêmio esperado por participante em @Model.TituloConcurso
-                </caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Nome</th>
-                        <th scope="col" class="text-end">% relativo</th>
-                        <th scope="col" class="text-end">Saldo em conta</th>
-                        <th scope="col" class="text-end">Aportado</th>
-                        <th scope="col" class="text-end">Prêmio anterior</th>
-                        <th scope="col" class="text-end">Prêmio esperado</th>
-                        <th scope="col" class="text-center">Pagamento</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var participante in Model.Participantes.OrderByDescending(p => p.SaldoEmConta))
-                    {
-                        <tr>
-                            <th scope="row" class="fw-semibold">@participante.Nome</th>
-                            <td class="text-end">@Numero(participante.PercentualRelativo, 2)</td>
-                            <td class="text-end">@Moeda(participante.SaldoEmConta)</td>
-                            <td class="text-end">@Moeda(participante.AportadoNoConcurso)</td>
-                            <td class="text-end">@Moeda(participante.PremioConcursoAnterior)</td>
-                            <td class="text-end">@Moeda(participante.PremioEsperado)</td>
-                            <td class="text-center">
-                                @if (participante.Pago)
-                                {
-                                    <span class="bb-status bb-status--ok">
-                                        <i class="bi bi-check-circle" aria-hidden="true"></i> Pago
-                                    </span>
-                                }
-                                else
-                                {
-                                    <span class="bb-status bb-status--pendente">
-                                        <i class="bi bi-clock" aria-hidden="true"></i> Pendente
-                                    </span>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-                <tfoot>
-                    <tr class="fw-semibold">
-                        <td>Total</td>
-                        <td class="text-end">@Numero(Model.Participantes.Sum(p => p.PercentualRelativo), 2)</td>
-                        <td class="text-end">@Moeda(Model.TotalSaldoEmConta)</td>
-                        <td class="text-end">@Moeda(Model.TotalAportado)</td>
-                        <td class="text-end">@Moeda(Model.Participantes.Sum(p => p.PremioConcursoAnterior))</td>
-                        <td class="text-end">@Moeda(Model.TotalPremioEsperado)</td>
-                        <td class="text-center">@Model.TotalAdimplentes / @Model.TotalParticipantes</td>
-                    </tr>
-                </tfoot>
-            </table>
+        <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-outline-primary" asp-controller="Concursos" asp-action="Planilha" asp-route-id="@Model.Atual.Concurso.Id">
+            <i class="bi bi-table" aria-hidden="true"></i>
+            Ver planilha
+        </a>
+        @if (Model.TotalConcursos > 1)
+        {
+            <a class="btn btn-sm btn-outline-primary" asp-controller="Concursos" asp-action="Index">
+                <i class="bi bi-collection" aria-hidden="true"></i>
+                Ver concursos anteriores
+            </a>
+        }
         </div>
     </div>
-</section>
 
-@section Scripts {
-    <script src="~/lib/chart.js/dist/chart.umd.min.js" asp-append-version="true"></script>
-    <script>
-        // Dados serializados com o helper Json (JSON seguro para HTML).
-        window.BolaoBigodePainelDados = {
-            rotulos: @Json.Serialize(Model.SeriesPremioEsperado.Select(s => s.Rotulo)),
-            valores: @Json.Serialize(Model.SeriesPremioEsperado.Select(s => s.Valor))
-        };
-    </script>
-    <script src="~/js/painel.js" asp-append-version="true"></script>
+    <partial name="_Concurso" model="Model.Atual" />
 }
-

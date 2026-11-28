@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -6,7 +6,29 @@
     <Nullable>disable</Nullable>
     <RootNamespace>BolaoBigode</RootNamespace>
     <AssemblyName>BolaoBigode</AssemblyName>
+    <UserSecretsId>fcc1a70d-d844-4201-86be-61e781855134</UserSecretsId>
   </PropertyGroup>
 
-</Project>
+  <ItemGroup>
+    <!-- Histórico de sorteios: precisa acompanhar a aplicação publicada. -->
+    <None Update="JogosAnteriores\*.txt" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Modelo de português do Tesseract (OCR do extrato bancário). -->
+    <None Update="Ocr\tessdata\*.traineddata" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="BolaoBigode.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <PackageReference Include="Tesseract" Version="5.2.0" />
+  </ItemGroup>
+
+</Project>

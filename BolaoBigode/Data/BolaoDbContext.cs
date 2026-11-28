@@ -1,0 +1,308 @@
+using BolaoBigode.Domain.Bolao;
+using BolaoBigode.Domain.Loterias;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.Collections.Generic;
+
+namespace BolaoBigode.Data
+{
+    /// <summary>
+    /// Banco do bolão (PostgreSQL). Nomes de tabelas e colunas em snake_case
+    /// (convenção do PostgreSQL), configurado em <c>UseSnakeCaseNamingConvention</c>.
+    /// </summary>
+    public class BolaoDbContext : DbContext
+    {
+        public BolaoDbContext(DbContextOptions<BolaoDbContext> options) : base(options)
+        {
+        }
+
+        public DbSet<ConcursoEntidade> Concursos => Set<ConcursoEntidade>();
+
+        public DbSet<ParticipanteEntidade> Participantes => Set<ParticipanteEntidade>();
+
+        public DbSet<ApostaEntidade> Apostas => Set<ApostaEntidade>();
+
+        public DbSet<JogoEntidade> Jogos => Set<JogoEntidade>();
+
+        public DbSet<ComprovanteEntidade> Comprovantes => Set<ComprovanteEntidade>();
+
+        public DbSet<ComprovanteConteudoEntidade> ComprovantesConteudo => Set<ComprovanteConteudoEntidade>();
+
+        public DbSet<SorteioEntidade> Sorteios => Set<SorteioEntidade>();
+
+        public DbSet<PixRecebidoEntidade> PixRecebidos => Set<PixRecebidoEntidade>();
+
+        protected override void OnModelCreating(ModelBuilder modelo)
+        {
+            modelo.Entity<ConcursoEntidade>(e =>
+            {
+                e.HasIndex(c => c.Slug).IsUnique();
+                e.Property(c => c.Slug).HasMaxLength(80).IsRequired();
+                e.Property(c => c.Titulo).HasMaxLength(80).IsRequired();
+                e.Property(c => c.Loteria).HasConversion<string>().HasMaxLength(30);
+                e.Property(c => c.Situacao).HasConversion<string>().HasMaxLength(20);
+                e.Property(c => c.Premio).HasPrecision(16, 2);
+                e.Property(c => c.ValorPorJogo).HasPrecision(10, 2);
+                e.Property(c => c.PercentualAdministrador).HasPrecision(5, 2);
+                e.Property(c => c.PercentualReserva).HasPrecision(5, 2);
+                e.HasIndex(c => new { c.DataSorteio, c.CriadoEm });
+                e.HasOne(c => c.ConcursoAnterior).WithMany().HasForeignKey(c => c.ConcursoAnteriorId).OnDelete(DeleteBehavior.SetNull);
+                e.ToTable(t =>
+                {
+                    t.HasCheckConstraint("ck_concursos_percentuais",
+                        "percentual_administrador >= 0 AND percentual_reserva >= 0 AND percentual_administrador + percentual_reserva <= 100");
+                    t.HasCheckConstraint("ck_concursos_valores",
+                        "premio >= 0 AND valor_por_jogo >= 0 AND apostas_efetivadas >= 0");
+                });
+            });
+
+            modelo.Entity<ParticipanteEntidade>(e =>
+            {
+                e.Property(p => p.Nome).HasMaxLength(120).IsRequired();
+                e.Property(p => p.NomeNormalizado).HasMaxLength(120).IsRequired();
+                e.HasIndex(p => p.NomeNormalizado).IsUnique();
+            });
+
+            modelo.Entity<ApostaEntidade>(e =>
+            {
+                e.Property(a => a.Valor).HasPrecision(12, 2);
+                e.Property(a => a.ValorAvulso).HasPrecision(12, 2);
+                e.Property(a => a.ResultadoAnterior).HasPrecision(12, 2);
+                e.HasIndex(a => new { a.ConcursoId, a.ParticipanteId }).IsUnique();
+                e.HasOne(a => a.Concurso).WithMany(c => c.Apostas).HasForeignKey(a => a.ConcursoId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(a => a.Participante).WithMany(p => p.Apostas).HasForeignKey(a => a.ParticipanteId).OnDelete(DeleteBehavior.Restrict);
+                e.ToTable(t =>
+                {
+                    // Valor novo pode ser zero quando o participante entra só com o saldo anterior.
+                    t.HasCheckConstraint("ck_apostas_valor", "valor >= 0 AND resultado_anterior >= 0 AND valor + resultado_anterior > 0");
+                    t.HasCheckConstraint("ck_apostas_valor_avulso", "valor_avulso >= 0");
+                });
+            });
+
+            modelo.Entity<PixRecebidoEntidade>(e =>
+            {
+                // Horário do extrato, sem fuso (como aparece no banco).
+                e.Property(p => p.DataHora).HasColumnType("timestamp without time zone");
+                e.Property(p => p.Documento).HasMaxLength(20).IsRequired();
+                e.Property(p => p.Historico).HasMaxLength(60).IsRequired();
+                e.Property(p => p.NomeExtrato).HasMaxLength(120).IsRequired();
+                e.Property(p => p.Valor).HasPrecision(12, 2);
+                e.HasIndex(p => new { p.DataHora, p.Documento, p.Valor }).IsUnique();
+                e.HasOne(p => p.Concurso).WithMany(c => c.Pix).HasForeignKey(p => p.ConcursoId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(p => p.Participante).WithMany().HasForeignKey(p => p.ParticipanteId).OnDelete(DeleteBehavior.Restrict);
+                e.ToTable(t => t.HasCheckConstraint("ck_pix_recebidos_valor", "valor > 0"));
+            });
+
+            modelo.Entity<JogoEntidade>(e =>
+            {
+                e.Property(j => j.Dezenas).IsRequired();
+                e.HasIndex(j => new { j.ConcursoId, j.Ordem }).IsUnique();
+                e.HasOne(j => j.Concurso).WithMany(c => c.Jogos).HasForeignKey(j => j.ConcursoId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelo.Entity<ComprovanteEntidade>(e =>
+            {
+                e.Property(c => c.NomeOriginal).HasMaxLength(255).IsRequired();
+                e.HasOne(c => c.Concurso).WithMany(c => c.Comprovantes).HasForeignKey(c => c.ConcursoId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(c => c.Conteudo).WithOne().HasForeignKey<ComprovanteConteudoEntidade>(c => c.ComprovanteId).OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelo.Entity<ComprovanteConteudoEntidade>(e =>
+            {
+                e.HasKey(c => c.ComprovanteId);
+                e.Property(c => c.Dados).IsRequired();
+            });
+
+            modelo.Entity<SorteioEntidade>(e =>
+            {
+                e.Property(s => s.Loteria).HasConversion<string>().HasMaxLength(30);
+                e.Property(s => s.Dezenas).IsRequired();
+                e.HasIndex(s => new { s.Loteria, s.Sequencia, s.Extracao }).IsUnique();
+                e.ToTable(t =>
+                {
+                    t.HasCheckConstraint("ck_sorteios_sequencia", "sequencia > 0");
+                    t.HasCheckConstraint("ck_sorteios_extracao", "extracao IN (1, 2)");
+                    t.HasCheckConstraint("ck_sorteios_dezenas", "cardinality(dezenas) > 0");
+                });
+            });
+        }
+    }
+
+    public class ConcursoEntidade
+    {
+        public int Id { get; set; }
+
+        /// <summary>Identificador usado na URL (ex.: "mega-sena-24-2026").</summary>
+        public string Slug { get; set; }
+
+        public string Titulo { get; set; }
+
+        public TipoConcurso Loteria { get; set; }
+
+        public int? NumeroConcurso { get; set; }
+
+        public DateOnly? DataSorteio { get; set; }
+
+        public SituacaoConcurso Situacao { get; set; }
+
+        public decimal Premio { get; set; }
+
+        public decimal ValorPorJogo { get; set; }
+
+        public int ApostasEfetivadas { get; set; }
+
+        public decimal PercentualAdministrador { get; set; }
+
+        public decimal PercentualReserva { get; set; }
+
+        /// <summary>Dezenas sorteadas; <c>null</c> até o sorteio.</summary>
+        public int[] Resultado { get; set; }
+
+        /// <summary>Concurso de onde vieram os saldos de prêmio ("Result Ant.").</summary>
+        public int? ConcursoAnteriorId { get; set; }
+
+        public ConcursoEntidade ConcursoAnterior { get; set; }
+
+        public DateTime CriadoEm { get; set; }
+
+        public DateTime AtualizadoEm { get; set; }
+
+        public List<ApostaEntidade> Apostas { get; set; } = new();
+
+        public List<JogoEntidade> Jogos { get; set; } = new();
+
+        public List<ComprovanteEntidade> Comprovantes { get; set; } = new();
+
+        public List<PixRecebidoEntidade> Pix { get; set; } = new();
+    }
+
+    /// <summary>Pessoa que participa do bolão (reaproveitada entre concursos).</summary>
+    public class ParticipanteEntidade
+    {
+        public int Id { get; set; }
+
+        public string Nome { get; set; }
+
+        /// <summary>Nome em minúsculas e sem acentos, usado para reconhecer a mesma pessoa.</summary>
+        public string NomeNormalizado { get; set; }
+
+        public DateTime CriadoEm { get; set; }
+
+        public List<ApostaEntidade> Apostas { get; set; } = new();
+    }
+
+    /// <summary>Quanto um participante aportou em um concurso.</summary>
+    public class ApostaEntidade
+    {
+        public int Id { get; set; }
+
+        public int ConcursoId { get; set; }
+
+        public ConcursoEntidade Concurso { get; set; }
+
+        public int ParticipanteId { get; set; }
+
+        public ParticipanteEntidade Participante { get; set; }
+
+        /// <summary>Total apostado: soma dos PIX do participante + <see cref="ValorAvulso"/>.</summary>
+        public decimal Valor { get; set; }
+
+        /// <summary>Valor recebido fora do PIX (dinheiro, acerto manual).</summary>
+        public decimal ValorAvulso { get; set; }
+
+        public decimal ResultadoAnterior { get; set; }
+    }
+
+    /// <summary>PIX recebido, lido do extrato bancário.</summary>
+    public class PixRecebidoEntidade
+    {
+        public long Id { get; set; }
+
+        public int ConcursoId { get; set; }
+
+        public ConcursoEntidade Concurso { get; set; }
+
+        public int ParticipanteId { get; set; }
+
+        public ParticipanteEntidade Participante { get; set; }
+
+        public DateTime DataHora { get; set; }
+
+        /// <summary>Nº do documento no extrato.</summary>
+        public string Documento { get; set; }
+
+        /// <summary>Ex.: "CRED PIX CHAVE", "PIX RECEBIDO DADOS CONTA".</summary>
+        public string Historico { get; set; }
+
+        /// <summary>Nome do favorecido como veio no extrato.</summary>
+        public string NomeExtrato { get; set; }
+
+        public decimal Valor { get; set; }
+
+        public DateTime ImportadoEm { get; set; }
+    }
+
+    public class JogoEntidade
+    {
+        public long Id { get; set; }
+
+        public int ConcursoId { get; set; }
+
+        public ConcursoEntidade Concurso { get; set; }
+
+        /// <summary>Posição do jogo na lista (1, 2, 3...).</summary>
+        public int Ordem { get; set; }
+
+        public int[] Dezenas { get; set; }
+    }
+
+    /// <summary>Metadados do PDF; o conteúdo fica em <see cref="ComprovanteConteudoEntidade"/>.</summary>
+    public class ComprovanteEntidade
+    {
+        public Guid Id { get; set; }
+
+        public int ConcursoId { get; set; }
+
+        public ConcursoEntidade Concurso { get; set; }
+
+        public string NomeOriginal { get; set; }
+
+        public long Tamanho { get; set; }
+
+        public DateTime EnviadoEm { get; set; }
+
+        public ComprovanteConteudoEntidade Conteudo { get; set; }
+    }
+
+    /// <summary>Resultado oficial de um sorteio (histórico usado nas estatísticas).</summary>
+    public class SorteioEntidade
+    {
+        public long Id { get; set; }
+
+        public TipoConcurso Loteria { get; set; }
+
+        /// <summary>Posição cronológica no histórico: 1 = mais antigo.</summary>
+        public int Sequencia { get; set; }
+
+        /// <summary>1, ou 2 para o segundo sorteio da Dupla Sena.</summary>
+        public short Extracao { get; set; } = 1;
+
+        /// <summary>Dezenas na ordem do sorteio (a ordem importa no Jogo dos Animais).</summary>
+        public int[] Dezenas { get; set; }
+
+        /// <summary>Número oficial do concurso, quando conhecido.</summary>
+        public int? NumeroConcurso { get; set; }
+
+        public DateOnly? Data { get; set; }
+
+        public DateTime CriadoEm { get; set; }
+    }
+
+    /// <summary>Bytes do PDF, em tabela própria para não pesar nas consultas.</summary>
+    public class ComprovanteConteudoEntidade
+    {
+        public Guid ComprovanteId { get; set; }
+
+        public byte[] Dados { get; set; }
+    }
+}

@@ -1,0 +1,30 @@
+# Banco de dados de desenvolvimento.
+#   Subir:   docker compose up -d
+#   Parar:   docker compose stop
+#   Apagar:  docker compose down -v   (remove também os dados)
+#
+# A porta só é exposta em 127.0.0.1: o banco não fica acessível pela rede.
+# Para usar outra senha, crie um arquivo .env com POSTGRES_PASSWORD=... e
+# ajuste a connection string (user-secrets ou appsettings.Development.json).
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: bolaobigode-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bolao
+      POSTGRES_USER: bolao
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bolao_dev}
+      TZ: America/Sao_Paulo
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bolao -d bolao"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-dados:

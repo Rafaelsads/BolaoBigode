@@ -663,3 +663,346 @@ code,
 
 
 
+
+/* 5.x Tela de entrada: PIX ------------------------------------------------ */
+.bb-pix {
+  display: flex;
+  gap: 1.25rem;
+  height: 100%;
+  padding: 1.5rem;
+  border-radius: var(--bb-radius-lg);
+  background: linear-gradient(135deg, var(--bb-primary-soft), var(--bb-success-soft));
+  border: 1px solid var(--bb-border);
+  box-shadow: var(--bb-shadow-sm);
+}
+
+.bb-pix__icone {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--bb-radius);
+  background: var(--bb-primary);
+  color: #fff;
+  font-size: 1.75rem;
+}
+
+.bb-pix__conteudo {
+  flex: 1;
+  min-width: 0;
+}
+
+.bb-pix__titulo {
+  font-size: 1.375rem;
+  font-weight: 700;
+  margin-bottom: .5rem;
+}
+
+.bb-pix__chave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--bb-radius);
+  background: var(--bb-surface);
+  border: 1px dashed var(--bb-primary);
+}
+
+.bb-pix__rotulo {
+  display: block;
+  font-size: .8125rem;
+  color: var(--bb-text-muted);
+}
+
+.bb-pix__valor {
+  display: block;
+  font-size: 1.5rem;
+  letter-spacing: .04em;
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+}
+
+@media (max-width: 575.98px) {
+  .bb-pix {
+    flex-direction: column;
+  }
+}
+
+.bb-passos {
+  counter-reset: passo;
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: .75rem;
+}
+
+.bb-passos li {
+  counter-increment: passo;
+  display: flex;
+  gap: .75rem;
+  align-items: flex-start;
+}
+
+.bb-passos li::before {
+  content: counter(passo);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background: var(--bb-primary-soft);
+  color: var(--bb-primary);
+  font-weight: 700;
+  font-size: .8125rem;
+}
+
+/* 5.x Divisão do prêmio --------------------------------------------------- */
+.bb-divisao {
+  display: flex;
+  height: .875rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bb-surface-muted);
+}
+
+.bb-divisao__parte--participantes { background: var(--bb-success); }
+.bb-divisao__parte--reserva { background: var(--bb-accent); }
+.bb-divisao__parte--admin { background: var(--bb-primary); }
+
+.bb-divisao__marca {
+  display: inline-block;
+  width: .75rem;
+  height: .75rem;
+  border-radius: 3px;
+  margin-right: .25rem;
+  vertical-align: baseline;
+}
+
+/* 5.x Busca, listas e arquivos ------------------------------------------- */
+.bb-busca {
+  position: relative;
+  min-width: 14rem;
+}
+
+.bb-busca i {
+  position: absolute;
+  left: .625rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--bb-text-muted);
+  font-size: .8125rem;
+}
+
+.bb-busca .form-control {
+  padding-left: 2rem;
+}
+
+.bb-grade--colunas {
+  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+}
+
+.bb-arquivo,
+.bb-concurso-item {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .75rem 1rem;
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
+  background: var(--bb-surface);
+  color: var(--bb-text);
+  text-decoration: none;
+  transition: border-color var(--bb-transition), box-shadow var(--bb-transition);
+}
+
+.bb-arquivo:hover,
+.bb-concurso-item:hover,
+.bb-arquivo:focus-visible,
+.bb-concurso-item:focus-visible {
+  border-color: var(--bb-primary);
+  box-shadow: var(--bb-shadow);
+  color: var(--bb-text);
+}
+
+.bb-lista-concursos {
+  display: grid;
+  gap: .75rem;
+}
+
+.bb-concurso-item {
+  padding: 1rem 1.25rem;
+}
+
+.bb-concurso-item__icone {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--bb-radius-sm);
+  background: var(--bb-primary-soft);
+  color: var(--bb-primary);
+  font-size: 1.25rem;
+}
+
+.bb-concurso-item__texto {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.bb-concurso-item__valor {
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+}
+
+.bb-lista-compacta {
+  list-style: none;
+  padding: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.bb-lista-compacta li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .25rem 0;
+  border-bottom: 1px solid var(--bb-border);
+}
+
+/* 5.x Planilha do concurso ------------------------------------------------- */
+.bb-planilha {
+  background: var(--bb-surface);
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
+  padding: 1.25rem;
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bb-planilha__titulo {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: .75rem;
+}
+
+.bb-planilha__grade {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 991.98px) {
+  .bb-planilha__grade {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bb-planilha__tabela,
+.bb-planilha__resumo {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.bb-planilha__tabela th,
+.bb-planilha__tabela td,
+.bb-planilha__resumo th,
+.bb-planilha__resumo td {
+  padding: .25rem .5rem;
+  border-bottom: 1px solid var(--bb-border);
+  white-space: nowrap;
+}
+
+.bb-planilha__tabela thead th {
+  background: var(--bb-surface-muted);
+  font-weight: 600;
+}
+
+.bb-planilha__tabela tbody tr:nth-child(even) {
+  background: var(--bb-surface-muted);
+}
+
+.bb-planilha__tabela tfoot th,
+.bb-planilha__tabela tfoot td {
+  font-weight: 700;
+  border-top: 2px solid var(--bb-border);
+}
+
+.bb-planilha__admin td {
+  font-weight: 600;
+}
+
+.bb-planilha__resumo th {
+  font-weight: 400;
+}
+
+.bb-planilha__resumo td {
+  text-align: right;
+}
+
+.bb-planilha__destaque th,
+.bb-planilha__destaque td {
+  font-weight: 700;
+}
+
+.bb-planilha__premio td {
+  color: var(--bb-primary);
+}
+
+.bb-planilha__separador td {
+  border-bottom: 0;
+  height: .5rem;
+}
+
+.bb-planilha__rodape {
+  margin: 1rem 0 .25rem;
+  text-align: center;
+  color: var(--bb-text-muted);
+}
+
+/* Impressão: só a planilha, em preto e branco, sem menu nem botões. */
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  .bb-appbar,
+  .bb-sidebar,
+  .bb-footer,
+  .bb-skip-link,
+  .bb-nao-imprimir,
+  .bb-page-header,
+  .alert {
+    display: none !important;
+  }
+
+  body.bb-app,
+  .bb-main {
+    background: #fff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .bb-shell {
+    display: block !important;
+  }
+
+  .bb-planilha {
+    border: 0;
+    padding: 0;
+    font-size: 9pt;
+    color: #000;
+  }
+
+  .bb-planilha__grade {
+    grid-template-columns: 3fr 2fr;
+  }
+}

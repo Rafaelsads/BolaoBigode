@@ -171,6 +171,69 @@
   }
 
   /* ------------------------------------------------------------------------
+     Filtro de tabela por texto (ex.: "Procure seu nome")
+     ------------------------------------------------------------------------ */
+  function normalizar(texto) {
+    return (texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  }
+
+  function iniciarFiltros() {
+    document.querySelectorAll('[data-bb-filtro]').forEach(function (campo) {
+      var tabela = document.querySelector(campo.getAttribute('data-bb-filtro'));
+      if (!tabela) {
+        return;
+      }
+
+      var linhas = tabela.querySelectorAll('tbody tr[data-bb-filtro-texto]');
+      var vazio = tabela.parentElement.parentElement.querySelector('[data-bb-filtro-vazio]');
+
+      campo.addEventListener('input', function () {
+        var termo = normalizar(campo.value);
+        var visiveis = 0;
+
+        linhas.forEach(function (linha) {
+          var mostra = !termo || normalizar(linha.getAttribute('data-bb-filtro-texto')).indexOf(termo) >= 0;
+          linha.hidden = !mostra;
+          if (mostra) {
+            visiveis++;
+          }
+        });
+
+        if (vazio) {
+          vazio.hidden = visiveis > 0;
+        }
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     Confirmação antes de ações destrutivas (excluir concurso/comprovante)
+     ------------------------------------------------------------------------ */
+  function iniciarConfirmacoes() {
+    document.querySelectorAll('form[data-bb-confirmar]').forEach(function (formulario) {
+      formulario.addEventListener('submit', function (evento) {
+        if (!window.confirm(formulario.getAttribute('data-bb-confirmar'))) {
+          evento.preventDefault();
+        }
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     "Marcar todos" (revisão dos PIX do extrato)
+     ------------------------------------------------------------------------ */
+  function iniciarMarcarTodos() {
+    document.querySelectorAll('[data-bb-marcar-todos]').forEach(function (mestre) {
+      var seletor = mestre.getAttribute('data-bb-marcar-todos');
+      mestre.addEventListener('change', function () {
+        document.querySelectorAll(seletor).forEach(function (caixa) {
+          caixa.checked = mestre.checked;
+        });
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------------
      Inicialização
      ------------------------------------------------------------------------ */
   document.addEventListener('DOMContentLoaded', function () {
@@ -178,6 +241,9 @@
     iniciarCopiar();
     iniciarFormularios();
     iniciarAbas();
+    iniciarFiltros();
+    iniciarConfirmacoes();
+    iniciarMarcarTodos();
 
     // Tooltips declarados no HTML (no Bootstrap 5 são opt-in).
     if (window.bootstrap && window.bootstrap.Tooltip) {

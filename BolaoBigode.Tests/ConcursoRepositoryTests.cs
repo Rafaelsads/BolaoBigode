@@ -1,0 +1,364 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BolaoBigode.Data;
+using BolaoBigode.Domain.Bolao;
+using BolaoBigode.Domain.Loterias;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace BolaoBigode.Tests;
+
+/// <summary>
+/// Cria um banco temporário no PostgreSQL (o do docker compose, por padrão),
+/// aplica as migrações e o apaga no fim. Outro servidor pode ser usado pela
+/// variável de ambiente BOLAO_TESTES_CONEXAO.
+/// </summary>
+public sealed class PostgresFixture : IDisposable
+{
+    private const string ConexaoPadrao = "Host=localhost;Port=5432;Username=bolao;Password=bolao_dev";
+
+    public PostgresFixture()
+    {
+        var servidor = Environment.GetEnvironmentVariable("BOLAO_TESTES_CONEXAO") ?? ConexaoPadrao;
+        Conexao = new NpgsqlConnectionStringBuilder(servidor)
+        {
+            Database = "bolao_testes_" + Guid.NewGuid().ToString("N")[..12]
+        }.ConnectionString;
+
+        using var db = CriarContexto();
+
+        try
+        {
+            db.Database.Migrate();
+        }
+        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException)
+        {
+            throw new InvalidOperationException(
+                "Os testes de integração precisam do PostgreSQL. Rode \"docker compose up -d\" na raiz do repositório " +
+                "ou ignore-os com: dotnet test --filter Categoria!=Integracao", ex);
+        }
+    }
+
+    public string Conexao { get; }
+
+    public void Dispose()
+    {
+        using var db = CriarContexto();
+        db.Database.EnsureDeleted();
+    }
+
+    public BolaoDbContext CriarContexto() => new(new DbContextOptionsBuilder<BolaoDbContext>()
+        .UseNpgsql(Conexao)
+        .UseSnakeCaseNamingConvention()
+        .Options);
+
+    public void Limpar()
+    {
+        using var db = CriarContexto();
+        db.Database.ExecuteSqlRaw("TRUNCATE concursos, participantes, sorteios RESTART IDENTITY CASCADE");
+    }
+}
+
+[CollectionDefinition(Nome)]
+public class BancoCollection : ICollectionFixture<PostgresFixture>
+{
+    public const string Nome = "PostgreSQL";
+}
+
+/// <summary>Testes do repositório contra o PostgreSQL real.</summary>
+[Collection(BancoCollection.Nome)]
+[Trait("Categoria", "Integracao")]
+public class ConcursoRepositoryTests
+{
+    private readonly PostgresFixture _banco;
+
+    public ConcursoRepositoryTests(PostgresFixture banco)
+    {
+        _banco = banco;
+        _banco.Limpar();
+    }
+
+    /// <summary>Cada operação usa um contexto novo, como acontece em cada requisição.</summary>
+    private T Executar<T>(Func<ConcursoRepository, T> acao)
+    {
+        using var db = _banco.CriarContexto();
+        return acao(new ConcursoRepository(db));
+    }
+
+    private void Executar(Action<ConcursoRepository> acao) => Executar(r => { acao(r); return 0; });
+
+    private static Concurso NovoConcurso(string id, DateOnly? data = null) => new()
+    {
+        Id = id,
+        Titulo = "Concurso " + id,
+        Loteria = TipoConcurso.MegaSena,
+        DataSorteio = data,
+        Premio = 230_000_000m,
+        ValorPorJogo = 6m,
+        ApostasEfetivadas = 2,
+        Resultado = "1,2,3,4,5,6",
+        Jogos = new List<string> { "1,2,3,4,5,6", "7,8,9,10,11,12" }
+    };
+
+    /// <summary>Concurso com dois participantes sem PIX (valor avulso).</summary>
+    private void CriarComParticipantes(string id, DateOnly? data = null)
+    {
+        Executar(r => r.Salvar(NovoConcurso(id, data)));
+        Executar(r => r.SalvarParticipante(id, "Ana Exemplo", 30m, 0m));
+        Executar(r => r.SalvarParticipante(id, "Bruno Teste", 50m, 1.5m));
+    }
+
+    private static PixParaImportar Pix(string nome, decimal valor, int minuto, string? doc = null) =>
+        new(new DateTime(2026, 11, 27, 13, minuto, 0), doc ?? $"27{minuto:0000}", "CRED PIX CHAVE", nome, nome, valor);
+
+    [Fact]
+    public void Grava_e_le_o_concurso_completo()
+    {
+        CriarComParticipantes("mega-24-2026", new DateOnly(2026, 12, 5));
+
+        var lido = Executar(r => r.Obter("mega-24-2026"));
+
+        Assert.Equal("Concurso mega-24-2026", lido.Titulo);
+        Assert.Equal(new DateOnly(2026, 12, 5), lido.DataSorteio);
+        Assert.Equal(80m, lido.TotalRecebido);
+        Assert.Equal(81.5m, lido.TotalArrecadado);   // inclui o resultado anterior reinvestido
+        Assert.Equal(1.5m, lido.Participantes.Single(p => p.Nome == "Bruno Teste").ResultadoAnterior);
+        Assert.Equal(new[] { "1,2,3,4,5,6", "7,8,9,10,11,12" }, lido.Jogos);
+        Assert.Equal("1,2,3,4,5,6", lido.Resultado);
+    }
+
+    [Fact]
+    public void Salvar_o_concurso_mantem_participantes_e_substitui_jogos()
+    {
+        CriarComParticipantes("mega");
+
+        Executar(r =>
+        {
+            var concurso = r.Obter("mega");
+            concurso.Jogos = new List<string> { "20,21,22,23,24,25" };
+            concurso.Resultado = null;
+            r.Salvar(concurso);
+        });
+
+        var lido = Executar(r => r.Obter("mega"));
+        Assert.Equal(2, lido.Participantes.Count);
+        Assert.Equal("20,21,22,23,24,25", lido.Jogos.Single());
+        Assert.Null(lido.Resultado);
+    }
+
+    [Fact]
+    public void Importar_pix_soma_por_participante_e_ignora_repetidos()
+    {
+        Executar(r => r.Salvar(NovoConcurso("mega")));
+
+        var primeira = Executar(r => r.ImportarPix("mega", new[]
+        {
+            Pix("Renato Exemplo", 10m, 1),
+            Pix("Renato Exemplo", 10m, 2),
+            Pix("Carla Modelo", 25m, 3)
+        }));
+
+        // Mesmo extrato enviado de novo, com um PIX novo.
+        var segunda = Executar(r => r.ImportarPix("mega", new[]
+        {
+            Pix("Renato Exemplo", 10m, 1),
+            Pix("Diego Ficticio", 15m, 4)
+        }));
+
+        Assert.Equal(new ResultadoImportacaoPix(3, 0, 45m), primeira);
+        Assert.Equal(new ResultadoImportacaoPix(1, 1, 15m), segunda);
+
+        var lido = Executar(r => r.Obter("mega"));
+        Assert.Equal(60m, lido.TotalArrecadado);
+        Assert.Equal(4, lido.Pix.Count);
+        Assert.Equal(20m, lido.Participantes.Single(p => p.Nome == "Renato Exemplo").Apostado);
+        Assert.Equal(20m, lido.Participantes.Single(p => p.Nome == "Renato Exemplo").ValorPix);
+    }
+
+    [Fact]
+    public void Pix_ja_importado_informa_o_concurso()
+    {
+        Executar(r => r.Salvar(NovoConcurso("mega")));
+        Executar(r => r.ImportarPix("mega", new[] { Pix("Ana Exemplo", 30m, 1) }));
+
+        var ja = Executar(r => r.PixJaImportados(new[] { Pix("Ana Exemplo", 30m, 1), Pix("Ana Exemplo", 30m, 2) }));
+
+        Assert.Single(ja);
+        Assert.Equal("Concurso mega", ja[Pix("Ana Exemplo", 30m, 1).Chave]);
+    }
+
+    [Fact]
+    public void Total_soma_pix_e_valor_avulso_e_recalcula_ao_excluir_pix()
+    {
+        Executar(r => r.Salvar(NovoConcurso("mega")));
+        Executar(r => r.ImportarPix("mega", new[] { Pix("Ana Exemplo", 30m, 1) }));
+        Executar(r => r.SalvarParticipante("mega", "ana exemplo", 5m, 2m));   // mesma pessoa, outra grafia
+
+        var ana = Executar(r => r.Obter("mega")).Participantes.Single();
+        Assert.Equal(35m, ana.Apostado);
+        Assert.Equal(30m, ana.ValorPix);
+        Assert.Equal(5m, ana.ValorAvulso);
+        Assert.Equal(2m, ana.ResultadoAnterior);
+
+        var pixId = Executar(r => r.Obter("mega")).Pix.Single().Id;
+        Executar(r => r.ExcluirPix("mega", pixId));
+        Assert.Equal(5m, Executar(r => r.Obter("mega")).Participantes.Single().Apostado);
+
+        // Sem PIX e sem valor avulso, o participante sai do concurso.
+        Executar(r => r.SalvarParticipante("mega", "Ana Exemplo", 0m, 0m));
+        Assert.Empty(Executar(r => r.Obter("mega")).Participantes);
+    }
+
+    [Fact]
+    public void Remover_participante_remove_os_pix_dele()
+    {
+        Executar(r => r.Salvar(NovoConcurso("mega")));
+        Executar(r => r.ImportarPix("mega", new[] { Pix("Ana Exemplo", 30m, 1), Pix("Bruno Teste", 20m, 2) }));
+
+        Executar(r => r.RemoverParticipante("mega", "Ana Exemplo"));
+
+        var lido = Executar(r => r.Obter("mega"));
+        Assert.Equal("Bruno Teste", lido.Participantes.Single().Nome);
+        Assert.Equal("Bruno Teste", lido.Pix.Single().Participante);
+    }
+
+    [Fact]
+    public void Saldos_anteriores_criam_participante_so_com_saldo_e_somam_com_pix()
+    {
+        Executar(r => r.Salvar(NovoConcurso("anterior")));
+        var atual = NovoConcurso("atual");
+        atual.ConcursoAnteriorId = "anterior";
+        Executar(r => r.Salvar(atual));
+        Executar(r => r.ImportarPix("atual", new[] { Pix("Ana Exemplo", 20m, 1) }));
+
+        Executar(r => r.DefinirResultadosAnteriores("atual", new Dictionary<string, decimal>
+        {
+            ["Ana Exemplo"] = 5.76m,
+            ["Jaco Ficticio"] = 2.86m
+        }));
+
+        var lido = Executar(r => r.Obter("atual"));
+        Assert.Equal("anterior", lido.ConcursoAnteriorId);
+        Assert.Equal("Concurso anterior", lido.ConcursoAnteriorTitulo);
+        Assert.Equal(25.76m, lido.Participantes.Single(p => p.Nome == "Ana Exemplo").Cota);
+        var jaco = lido.Participantes.Single(p => p.Nome == "Jaco Ficticio");
+        Assert.Equal(0m, jaco.Apostado);
+        Assert.Equal(2.86m, jaco.ResultadoAnterior);
+
+        // Reimportar substitui: quem sai da lista fica sem saldo e, sem PIX, sai do concurso.
+        Executar(r => r.DefinirResultadosAnteriores("atual", new Dictionary<string, decimal> { ["Ana Exemplo"] = 1m }));
+        lido = Executar(r => r.Obter("atual"));
+        Assert.Equal("Ana Exemplo", lido.Participantes.Single().Nome);
+        Assert.Equal(1m, lido.Participantes.Single().ResultadoAnterior);
+        Assert.Equal(20m, lido.Participantes.Single().Apostado);
+    }
+
+    [Fact]
+    public void Excluir_o_concurso_anterior_desfaz_o_vinculo()
+    {
+        Executar(r => r.Salvar(NovoConcurso("anterior")));
+        var atual = NovoConcurso("atual");
+        atual.ConcursoAnteriorId = "anterior";
+        Executar(r => r.Salvar(atual));
+
+        Executar(r => r.Excluir("anterior"));
+
+        Assert.Null(Executar(r => r.Obter("atual")).ConcursoAnteriorId);
+    }
+
+    [Fact]
+    public void Mesmo_participante_e_reaproveitado_entre_concursos()
+    {
+        Executar(r => r.Salvar(NovoConcurso("primeiro")));
+        Executar(r => r.Salvar(NovoConcurso("segundo")));
+        Executar(r => r.ImportarPix("primeiro", new[] { Pix("Ana Exemplo", 30m, 1) }));
+        Executar(r => r.ImportarPix("segundo", new[] { Pix("ANA  EXEMPLO", 20m, 2), Pix("Ána Exemplo", 5m, 3) }));
+
+        using var db = _banco.CriarContexto();
+        Assert.Equal(1, db.Participantes.Count());
+        var ana = db.Participantes.Include(p => p.Apostas).Single();
+        Assert.Equal(new[] { 25m, 30m }, ana.Apostas.Select(a => a.Valor).OrderBy(v => v));
+    }
+
+    [Fact]
+    public void Lista_do_sorteio_mais_recente_para_o_mais_antigo()
+    {
+        Executar(r => r.Salvar(NovoConcurso("antigo", new DateOnly(2026, 1, 10))));
+        Executar(r => r.Salvar(NovoConcurso("sem-data")));
+        Executar(r => r.Salvar(NovoConcurso("recente", new DateOnly(2026, 6, 20))));
+
+        Assert.Equal(new[] { "recente", "antigo", "sem-data" }, Executar(r => r.Listar()).Select(c => c.Id));
+        Assert.Equal("recente", Executar(r => r.ObterAtual()).Id);
+    }
+
+    [Fact]
+    public void Guarda_abre_e_exclui_comprovante()
+    {
+        Executar(r => r.Salvar(NovoConcurso("mega")));
+        var bytes = "%PDF-1.4 conteudo de teste"u8.ToArray();
+
+        var comprovante = Executar(r => r.AdicionarComprovante("mega", @"C:\pasta\recibo.pdf", new MemoryStream(bytes)));
+
+        Assert.Equal("recibo.pdf", comprovante.NomeOriginal);
+        Assert.Equal(bytes.Length, comprovante.Tamanho);
+        Assert.Single(Executar(r => r.Obter("mega")).Comprovantes);
+
+        using (var lido = Executar(r => r.AbrirComprovante("mega", comprovante.Arquivo)))
+        {
+            var copia = new MemoryStream();
+            lido.CopyTo(copia);
+            Assert.Equal(bytes, copia.ToArray());
+        }
+
+        // Outro concurso não abre o comprovante deste.
+        Executar(r => r.Salvar(NovoConcurso("outro")));
+        Assert.Null(Executar(r => r.AbrirComprovante("outro", comprovante.Arquivo)));
+
+        Executar(r => r.ExcluirComprovante("mega", comprovante.Arquivo));
+        Assert.Null(Executar(r => r.AbrirComprovante("mega", comprovante.Arquivo)));
+        Assert.Empty(Executar(r => r.Obter("mega")).Comprovantes);
+    }
+
+    [Fact]
+    public void Excluir_concurso_remove_apostas_pix_jogos_e_comprovantes()
+    {
+        CriarComParticipantes("mega");
+        Executar(r => r.ImportarPix("mega", new[] { Pix("Carla Modelo", 10m, 1) }));
+        Executar(r => r.AdicionarComprovante("mega", "a.pdf", new MemoryStream(new byte[] { 1, 2, 3 })));
+
+        Executar(r => r.Excluir("mega"));
+
+        using var db = _banco.CriarContexto();
+        Assert.Null(Executar(r => r.Obter("mega")));
+        Assert.Equal(0, db.Apostas.Count());
+        Assert.Equal(0, db.Jogos.Count());
+        Assert.Equal(0, db.Comprovantes.Count());
+        Assert.Equal(0, db.ComprovantesConteudo.Count());
+        Assert.Equal(0, db.PixRecebidos.Count());
+        Assert.Equal(3, db.Participantes.Count());   // pessoas continuam cadastradas
+    }
+
+    [Theory]
+    [InlineData("../fora", "0123456789abcdef0123456789abcdef.pdf")]
+    [InlineData("mega", "../concurso.json")]
+    [InlineData("MEGA", "0123456789abcdef0123456789abcdef.pdf")]
+    public void Rejeita_identificadores_fora_do_padrao(string id, string arquivo)
+    {
+        Executar(r => r.Salvar(NovoConcurso("mega")));
+
+        Assert.Null(Executar(r => r.AbrirComprovante(id, arquivo)));
+        Assert.Null(Executar(r => r.Obter(id == "mega" ? "../mega" : id)));
+    }
+
+    [Fact]
+    public void Banco_rejeita_percentuais_acima_de_100()
+    {
+        var concurso = NovoConcurso("mega");
+        concurso.PercentualAdministrador = 60m;
+        concurso.PercentualReserva = 50m;
+
+        Assert.Throws<DbUpdateException>(() => Executar(r => r.Salvar(concurso)));
+    }
+}

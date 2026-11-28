@@ -1,4 +1,4 @@
-@using BolaoBigode.Models.Navegacao
+@using BolaoBigode.Navegacao
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Ambiente
 @{
     var menu = MenuPrincipal.Criar(ViewContext);
@@ -10,7 +10,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="description" content="Painel de administração do Bolão no Bigode: geração e conferência de jogos das loterias da Caixa." />
+    <meta name="description" content="Bolão no Bigode: participantes, jogos e comprovantes de cada concurso." />
     <title>@titulo · Bolão no Bigode</title>
     <link rel="icon" href="~/favicon.ico" />
     @*
@@ -46,11 +46,30 @@
                     <span class="bb-appbar__marca" aria-hidden="true"><i class="bi bi-mustache"></i></span>
                     <span>
                         Bolão no Bigode
-                        <span class="bb-appbar__marca-texto">Administração</span>
+                        <span class="bb-appbar__marca-texto">Transparência do bolão</span>
                     </span>
                 </a>
 
                 <div class="d-flex align-items-center gap-2 ms-auto">
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <span class="badge text-bg-warning d-none d-sm-inline">
+                            <i class="bi bi-shield-lock" aria-hidden="true"></i> Administrador
+                        </span>
+                        <form asp-controller="Admin" asp-action="Sair" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-outline-secondary btn-sm" title="Sair da administração">
+                                <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                                <span class="d-none d-md-inline">Sair</span>
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="btn btn-outline-secondary btn-sm" asp-controller="Admin" asp-action="Entrar" title="Área do administrador">
+                            <i class="bi bi-person-lock" aria-hidden="true"></i>
+                            <span class="d-none d-md-inline">Admin</span>
+                        </a>
+                    }
                     <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none"
                             data-bs-toggle="offcanvas" data-bs-target="#menuLateral"
                             aria-controls="menuLateral" aria-label="Abrir menu de navegação">
@@ -115,6 +134,20 @@
                     </div>
                 }
             </header>
+            @if (TempData["Mensagem"] is string mensagem)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="status">
+                    <i class="bi bi-check-circle" aria-hidden="true"></i> @mensagem
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+                </div>
+            }
+            @if (TempData["Erro"] is string erro)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @erro
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+                </div>
+            }
             @RenderBody()
         </main>
     </div>
@@ -122,7 +155,10 @@
     <footer class="bb-footer">
         <div class="bb-footer__inner">
             <span>&copy; @DateTime.Now.Year Bolão no Bigode</span>
-            <span>Ambiente: <strong>@Ambiente.EnvironmentName</strong></span>
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <span>Ambiente: <strong>@Ambiente.EnvironmentName</strong></span>
+            }
         </div>
     </footer>
 

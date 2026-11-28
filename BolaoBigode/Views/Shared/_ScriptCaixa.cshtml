@@ -1,17 +1,17 @@
-@model BolaoBigode.Models.JogosCaixa
+@model BolaoBigode.Domain.Jogos.JogosCaixa
 @{
     // A lógica abaixo é a mesma usada antes no site da Caixa: ela clica nas
     // dezenas (ids #n01..#n60) e no botão #colocarnocarrinho. Alterar nomes ou
     // a ordem dos cliques quebra a automação no site da Caixa.
 }
 
-@if (Model.TotalJogosEnviar.GetValueOrDefault() <= 0)
+@if (Model.JogosDaSorteExibir.Count == 0)
 {
-    <partial name="_EstadoVazio" model="@(new BolaoBigode.ViewModels.EstadoVazioViewModel
+    <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
         {
             Icone = "bi-code-slash",
             Titulo = "Script não gerado",
-            Descricao = "Informe a quantidade de jogos em \"Utilizar X jogos\" para gerar o script de inclusão."
+            Descricao = "Gere os jogos na aba \"Gerar números\" para montar o script de inclusão."
         })" />
 }
 else
@@ -44,8 +44,8 @@ else
 
 let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
 
-let timeCoracao = @Model.TimeManiaTimeInio;
-let diaDeSorte = @Model.DiaDeSorteInio;
+let timeCoracao = @Model.TimeManiaTimeInicio;
+let diaDeSorte = @Model.DiaDeSorteInicio;
 let tempoEspera = 1000;
 
 let usarJogoDe = 0;

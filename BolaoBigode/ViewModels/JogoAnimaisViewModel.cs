@@ -1,18 +1,19 @@
-using BolaoBigode.Models;
+using BolaoBigode.Services.Geracao;
+using System.Collections.Generic;
 
 namespace BolaoBigode.ViewModels
 {
     /// <summary>View model da tela do Jogo dos Animais.</summary>
     public class JogoAnimaisViewModel
     {
-        public string Titulo { get; set; }
+        public string Titulo { get; init; }
 
-        public string Subtitulo { get; set; }
+        public JogoParametrosViewModel Parametros { get; init; }
 
-        public JogoParametrosViewModel Parametros { get; set; }
+        public ResultadoJogoDosAnimais Resultado { get; set; } = new ResultadoJogoDosAnimais();
 
-        public JogoAnimaisBigodeBusinessObject Animais { get; set; }
+        public IReadOnlyList<AbaNav> Abas { get; set; }
 
-        public AbaNav[] Abas { get; set; }
+        public IReadOnlyList<string> Milhares => Resultado?.Jogo?.JogosDaSorte ?? new List<string>();
     }
 }

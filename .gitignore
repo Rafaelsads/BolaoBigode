@@ -361,3 +361,6 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Extratos e planilhas reais do bolão (dados pessoais e financeiros): não versionar
+ArquivosDeExemplo/

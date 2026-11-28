@@ -1,0 +1,171 @@
+@model BolaoBigode.ViewModels.RevisarPixViewModel
+@{
+    ViewData["Title"] = "Conferir PIX do extrato";
+    ViewData["Subtitulo"] = $"Marque os PIX que entram em {Model.ConcursoTitulo}. Nome e valor podem ser corrigidos antes de importar.";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var selecionaveis = Model.Linhas.Count(l => l.JaImportadoEm == null);
+}
+
+@section PageActions {
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Editar" asp-route-id="@Model.ConcursoId">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Voltar sem importar
+    </a>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <article class="bb-kpi bb-kpi--destaque">
+            <p class="bb-kpi__topo"><i class="bi bi-bank" aria-hidden="true"></i><span>Extrato lido</span></p>
+            <p class="bb-kpi__valor fs-6">@(Model.Periodo ?? "Período não identificado")</p>
+            <p class="bb-kpi__detalhe">@Model.Cliente</p>
+        </article>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <article class="bb-kpi bb-kpi--positivo">
+            <p class="bb-kpi__topo"><i class="bi bi-arrow-down-left-circle" aria-hidden="true"></i><span>PIX recebidos</span></p>
+            <p class="bb-kpi__valor">@Model.Linhas.Count</p>
+            <p class="bb-kpi__detalhe">@Model.Linhas.Sum(l => l.Valor).ToString("C", cultura) no total</p>
+        </article>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <article class="bb-kpi @(Model.ComDivergencia > 0 ? "bb-kpi--atencao" : "bb-kpi--positivo")">
+            <p class="bb-kpi__topo"><i class="bi bi-calculator" aria-hidden="true"></i><span>Conferência pelo saldo</span></p>
+            <p class="bb-kpi__valor">@(Model.ComDivergencia == 0 ? "OK" : Model.ComDivergencia + " a revisar")</p>
+            <p class="bb-kpi__detalhe">Cada valor é conferido com a coluna Saldo</p>
+        </article>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <article class="bb-kpi">
+            <p class="bb-kpi__topo"><i class="bi bi-funnel" aria-hidden="true"></i><span>Ignorados</span></p>
+            <p class="bb-kpi__valor">@Model.OutrosLancamentos</p>
+            <p class="bb-kpi__detalhe">Débitos e saldos do dia não entram</p>
+        </article>
+    </div>
+</div>
+
+@if (Model.LinhasNaoReconhecidas.Count > 0)
+{
+    <div class="alert alert-warning" role="alert">
+        <p class="fw-semibold mb-1">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            @Model.LinhasNaoReconhecidas.Count linha(s) do extrato não puderam ser lidas. Confira no PDF se algum PIX ficou de fora
+            e, se for o caso, inclua o participante manualmente.
+        </p>
+        <ul class="small mb-0">
+            @foreach (var linha in Model.LinhasNaoReconhecidas)
+            {
+                <li><code>@linha</code></li>
+            }
+        </ul>
+    </div>
+}
+
+@if (Model.Linhas.Count == 0)
+{
+    <section class="bb-card">
+        <div class="bb-card__body">
+            <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                {
+                    Icone = "bi-inbox",
+                    Titulo = "Nenhum PIX recebido no extrato",
+                    Descricao = "O extrato não tem créditos por PIX no período."
+                })" />
+        </div>
+    </section>
+}
+else
+{
+    <form asp-controller="Admin" asp-action="ImportarPix" method="post" class="bb-card" data-bb-processar>
+        <input type="hidden" asp-for="ConcursoId" />
+
+        <div class="bb-card__header">
+            <h2 class="bb-card__titulo">
+                <i class="bi bi-list-check" aria-hidden="true"></i>
+                PIX recebidos
+            </h2>
+            @if (selecionaveis > 0)
+            {
+                <div class="form-check mb-0">
+                    <input class="form-check-input" type="checkbox" id="marcarTodos" checked data-bb-marcar-todos="[data-bb-pix]" />
+                    <label class="form-check-label small" for="marcarTodos">Marcar todos</label>
+                </div>
+            }
+        </div>
+
+        <div class="bb-card__body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover bb-tabela align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col"><span class="visually-hidden">Importar</span></th>
+                            <th scope="col">Data</th>
+                            <th scope="col">Participante</th>
+                            <th scope="col" class="text-end">Valor (R$)</th>
+                            <th scope="col">Situação</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.Linhas.Count; i++)
+                        {
+                            var linha = Model.Linhas[i];
+                            var importado = linha.JaImportadoEm != null;
+                            <tr class="@(importado ? "text-body-secondary" : null)">
+                                <td>
+                                    <input type="hidden" name="Linhas[@i].DataHora" value="@linha.DataHora.ToString("yyyy-MM-ddTHH:mm:ss")" />
+                                    <input type="hidden" name="Linhas[@i].Documento" value="@linha.Documento" />
+                                    <input type="hidden" name="Linhas[@i].Historico" value="@linha.Historico" />
+                                    <input type="hidden" name="Linhas[@i].NomeExtrato" value="@linha.NomeExtrato" />
+                                    @if (!importado)
+                                    {
+                                        <input class="form-check-input" type="checkbox" name="Linhas[@i].Selecionado" value="true"
+                                               checked="@linha.Selecionado" data-bb-pix aria-label="Importar PIX de @linha.NomeExtrato" />
+                                    }
+                                </td>
+                                <td class="text-nowrap small">
+                                    @linha.DataHora.ToString("dd/MM HH:mm", cultura)
+                                    <span class="d-block text-body-secondary">doc @linha.Documento</span>
+                                </td>
+                                <td>
+                                    <input type="text" name="Linhas[@i].Participante" value="@linha.Participante" maxlength="120"
+                                           class="form-control form-control-sm" aria-label="Nome do participante" disabled="@importado" />
+                                </td>
+                                <td class="text-end" style="max-width: 8rem">
+                                    <input type="text" name="Linhas[@i].Valor" value="@linha.Valor.ToString("N2", cultura)" inputmode="decimal"
+                                           class="form-control form-control-sm text-end @(linha.SaldoConfere == false ? "is-invalid" : null)"
+                                           aria-label="Valor" disabled="@importado" />
+                                </td>
+                                <td class="small">
+                                    @if (importado)
+                                    {
+                                        <span class="bb-status bb-status--ok"><i class="bi bi-check2-all" aria-hidden="true"></i> Já importado em @linha.JaImportadoEm</span>
+                                    }
+                                    else if (linha.SaldoConfere == false)
+                                    {
+                                        <span class="bb-status bb-status--pendente" title="O valor lido não bate com a coluna Saldo do extrato. Confira no PDF.">
+                                            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Conferir valor
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-body-secondary"><i class="bi bi-check2" aria-hidden="true"></i> Conferido pelo saldo</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="bb-card__body border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <p class="bb-hint mb-0">
+                Vários PIX da mesma pessoa são somados. Use o mesmo nome para juntar o PIX a um participante que já existe.
+            </p>
+            <button type="submit" class="btn btn-primary" disabled="@(selecionaveis == 0)">
+                <i class="bi bi-download" aria-hidden="true"></i>
+                Importar PIX marcados
+            </button>
+        </div>
+    </form>
+}

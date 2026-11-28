@@ -1,8 +1,13 @@
-@model BolaoBigode.Models.JogosCaixa
+@model BolaoBigode.Domain.Jogos.JogosCaixa
+@functions {
+    // Coluna 0 = 01–09, 1 = 10–19, ...
+    private static string RotuloColuna(int coluna) =>
+        coluna == 0 ? "01–09" : $"{coluna * 10}–{coluna * 10 + 9}";
+}
 @{
-    var sequencias = Model.HistoricoSequenciaJogo ?? new Dictionary<int, int>();
+    var sequencias = (Model.HistoricoSequenciaJogo ?? new Dictionary<int, int>()).Where(c => c.Value > 0).ToDictionary(c => c.Key, c => c.Value);
     var pares = Model.PercentuaisParHistorico ?? new List<decimal>();
-    var colunas = Model.RepeticoesColunaDezena ?? new Dictionary<int, int>();
+    var colunas = (Model.RepeticoesColunaDezena ?? new Dictionary<int, int>()).Where(c => c.Value > 0).ToDictionary(c => c.Key, c => c.Value);
 }
 
 <div class="row g-4">
@@ -26,7 +31,7 @@
                             <caption class="visually-hidden">Quantidade de sorteios por quantidade de números em sequência</caption>
                             <thead>
                                 <tr>
-                                    <th scope="col">Sequência</th>
+                                    <th scope="col">Maior sequência</th>
                                     <th scope="col" class="text-end">Sorteios</th>
                                 </tr>
                             </thead>
@@ -96,7 +101,7 @@
             <div class="bb-card__header">
                 <h3 class="bb-card__titulo">
                     <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
-                    Incidência por coluna de dezena
+                    Dezenas por faixa
                 </h3>
             </div>
             <div class="bb-card__body p-0">
@@ -108,18 +113,18 @@
                 {
                     <div class="table-responsive">
                         <table class="table table-sm table-striped bb-tabela">
-                            <caption class="visually-hidden">Repetições de números na mesma coluna de dezena (10, 13, 17...)</caption>
+                            <caption class="visually-hidden">Quantidade de dezenas sorteadas em cada faixa de dez números</caption>
                             <thead>
                                 <tr>
-                                    <th scope="col">Coluna</th>
-                                    <th scope="col" class="text-end">Repetições</th>
+                                    <th scope="col">Dezenas</th>
+                                    <th scope="col" class="text-end">Ocorrências</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach (var item in colunas.OrderBy(o => o.Key))
                                 {
                                     <tr>
-                                        <td>@item.Key</td>
+                                        <td>@RotuloColuna(item.Key)</td>
                                         <td class="text-end">@item.Value</td>
                                     </tr>
                                 }

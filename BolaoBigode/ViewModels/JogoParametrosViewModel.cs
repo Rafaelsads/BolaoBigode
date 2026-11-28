@@ -1,14 +1,10 @@
-using BolaoBigode.Models;
-using BolaoBigode.Models.Enuns;
+using BolaoBigode.Domain.Jogos;
+using BolaoBigode.Domain.Loterias;
 using System.ComponentModel.DataAnnotations;
 
 namespace BolaoBigode.ViewModels
 {
-    /// <summary>
-    /// Parâmetros informados na tela de geração de jogos.
-    /// Substitui o binding direto em <see cref="JogosCaixa"/>, que não tinha
-    /// nenhuma validação e permitia valores que causavam erro 500.
-    /// </summary>
+    /// <summary>Parâmetros informados na tela de geração de jogos (com validação).</summary>
     public class JogoParametrosViewModel
     {
         /// <summary>
@@ -41,12 +37,16 @@ namespace BolaoBigode.ViewModels
 
         [Display(Name = "Time (Timemania) a partir de")]
         [Range(0, 80, ErrorMessage = "Informe a posição do time entre 0 e 80.")]
-        public int? TimeManiaTimeInio { get; set; }
+        public int? TimeManiaTimeInicio { get; set; }
+
+        /// <summary>Apenas a Timemania usa a posição do time do coração.</summary>
+        public bool ExigeTimeDoCoracao => TipoConcurso == TipoConcurso.TimeMania;
 
         /// <summary>
-        /// Apenas Timemania usa a posição do time do coração.
+        /// Enviado pelo botão "Processar números". Ao abrir a tela pelo menu o
+        /// valor é falso e apenas o formulário é exibido, sem gerar jogos.
         /// </summary>
-        public bool ExigeTimeDoCoracao => TipoConcurso == TipoConcurso.TimeMania;
+        public bool Processar { get; set; }
 
         /// <summary>
         /// Projeta os parâmetros validados no objeto de domínio, aplicando os
@@ -60,22 +60,7 @@ namespace BolaoBigode.ViewModels
             ConsiderarDe = ConsiderarDe ?? 0,
             ConsiderarAte = ConsiderarAte ?? 100,
             TotalJogosEnviar = TotalJogosEnviar ?? 100,
-            TimeManiaTimeInio = TimeManiaTimeInio ?? 0
-        };
-
-        /// <summary>
-        /// Recria os parâmetros a partir do objeto de domínio já processado,
-        /// para que o formulário reapareça preenchido após o envio.
-        /// </summary>
-        public static JogoParametrosViewModel DeJogosCaixa(IJogosCaixa jogo) => new JogoParametrosViewModel
-        {
-            TipoConcurso = jogo.TipoConcurso,
-            NumerosIgnorarJogoView = jogo.NumerosIgnorarJogoView,
-            NumerosUsarNoJogoView = jogo.NumerosUsarNoJogoView,
-            ConsiderarDe = jogo.ConsiderarDe,
-            ConsiderarAte = jogo.ConsiderarAte,
-            TotalJogosEnviar = jogo.TotalJogosEnviar,
-            TimeManiaTimeInio = jogo.TimeManiaTimeInio
+            TimeManiaTimeInicio = TimeManiaTimeInicio ?? 0
         };
     }
 }

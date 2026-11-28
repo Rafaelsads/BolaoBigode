@@ -1,15 +1,19 @@
 @model ErrorViewModel
 @{
-    ViewData["Title"] = "Erro";
-    ViewData["Subtitulo"] = "Não foi possível concluir a operação solicitada.";
+    ViewData["Title"] = Model.NaoEncontrado ? "Página não encontrada" : "Erro";
+    ViewData["Subtitulo"] = Model.NaoEncontrado
+        ? "O endereço acessado não existe ou foi alterado."
+        : "Não foi possível concluir a operação solicitada.";
 }
 
 <section class="bb-card">
     <div class="bb-card__body">
         <div class="bb-empty">
-            <i class="bi bi-exclamation-octagon bb-empty__icone text-danger" aria-hidden="true"></i>
-            <p class="bb-empty__titulo">Ocorreu um erro ao processar sua solicitação.</p>
-            @if (Model.ShowRequestId)
+            <i class="bi @(Model.NaoEncontrado ? "bi-signpost-split" : "bi-exclamation-octagon text-danger") bb-empty__icone" aria-hidden="true"></i>
+            <p class="bb-empty__titulo">
+                @(Model.NaoEncontrado ? "Não encontramos esta página." : "Ocorreu um erro ao processar sua solicitação.")
+            </p>
+            @if (Model.ShowRequestId && !Model.NaoEncontrado)
             {
                 <p class="mb-0">
                     Identificador da requisição: <code>@Model.RequestId</code>
@@ -26,7 +30,7 @@
     </div>
 </section>
 
-@if (Model.ShowRequestId)
+@if (Model.ShowRequestId && !Model.NaoEncontrado)
 {
     <p class="bb-hint mt-3">
         Informe o identificador acima ao solicitar suporte. Em ambiente de

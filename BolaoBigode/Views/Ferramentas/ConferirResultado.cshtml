@@ -1,0 +1,223 @@
+@model BolaoBigode.ViewModels.ConferirResultadoViewModel
+@{
+    ViewData["Title"] = "Conferir resultado";
+    ViewData["Subtitulo"] = "Informe o resultado do sorteio e os jogos realizados para apurar os prêmios.";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    string Moeda(decimal? valor) => valor.HasValue ? valor.Value.ToString("C", cultura) : "Rateio variável";
+}
+
+<form asp-controller="Ferramentas" asp-action="ConferirResultado" method="post"
+      data-bb-processar class="bb-card">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+            Dados da conferência
+        </h2>
+    </div>
+
+    <div class="bb-card__body">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label asp-for="TipoConcurso" class="form-label"></label>
+                <select asp-for="TipoConcurso" class="form-select">
+                    @foreach (var loteria in Model.Loterias)
+                    {
+                        <option value="@loteria.Tipo" selected="@(loteria.Tipo == Model.TipoConcurso)">
+                            @loteria.Nome (@loteria.DezenasSorteadas dezenas sorteadas)
+                        </option>
+                    }
+                </select>
+                <p class="bb-hint">Define a quantidade de dezenas e as faixas de premiação.</p>
+            </div>
+
+            <div class="col-md-4">
+                <label asp-for="Resultado" class="form-label"></label>
+                <input asp-for="Resultado" class="form-control" placeholder="Ex.: 1,5,12,23,44,51"
+                       inputmode="numeric" autocomplete="off" />
+                <p class="bb-hint">Dezenas sorteadas, separadas por vírgula.</p>
+                <span asp-validation-for="Resultado" class="text-danger small"></span>
+            </div>
+
+            <div class="col-md-4">
+                <label asp-for="Premio" class="form-label"></label>
+                <input asp-for="Premio" class="form-control" inputmode="decimal" step="0.01" min="0" />
+                <p class="bb-hint">Opcional. Valor do rateio da faixa máxima, se já divulgado.</p>
+                <span asp-validation-for="Premio" class="text-danger small"></span>
+            </div>
+
+            <div class="col-12">
+                <label asp-for="Jogos" class="form-label"></label>
+                <textarea asp-for="Jogos" class="bb-script" rows="10" spellcheck="false"
+                          placeholder="1,5,12,23,44,51&#10;2,9,17,28,33,60"></textarea>
+                <p class="bb-hint">
+                    Um jogo por linha ou separados por <code>|</code>. Apostas com mais dezenas
+                    que o mínimo são desdobradas automaticamente.
+                </p>
+                <span asp-validation-for="Jogos" class="text-danger small"></span>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                Conferir jogos
+            </button>
+        </div>
+    </div>
+</form>
+
+@if (Model.Processado)
+{
+    var conferencia = Model.Conferencia;
+    var premiados = conferencia.Premiados
+        .OrderByDescending(p => p.MaiorFaixa)
+        .ThenByDescending(p => p.ValorConhecido)
+        .ToList();
+
+    <section class="row g-3 g-lg-4 mt-2" aria-label="Resumo da conferência">
+        <div class="col-sm-6 col-xl-3">
+            <article class="bb-kpi">
+                <p class="bb-kpi__topo"><i class="bi bi-list-ol" aria-hidden="true"></i><span>Jogos conferidos</span></p>
+                <p class="bb-kpi__valor">@conferencia.Jogos.Count</p>
+                <p class="bb-kpi__detalhe">@conferencia.TotalApostasSimples aposta(s) simples equivalentes</p>
+            </article>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <article class="bb-kpi bb-kpi--destaque">
+                <p class="bb-kpi__topo"><i class="bi bi-bullseye" aria-hidden="true"></i><span>Resultado · @conferencia.Loteria.Nome</span></p>
+                <div class="d-flex flex-wrap gap-1 my-2">
+                    @foreach (var dezena in conferencia.DezenasSorteadas)
+                    {
+                        <span class="bb-bola bb-bola--destaque">@dezena.ToString("00")</span>
+                    }
+                </div>
+            </article>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <article class="bb-kpi bb-kpi--positivo">
+                <p class="bb-kpi__topo"><i class="bi bi-trophy" aria-hidden="true"></i><span>Jogos premiados</span></p>
+                <p class="bb-kpi__valor">@premiados.Count</p>
+                <p class="bb-kpi__detalhe">A partir de @conferencia.Loteria.FaixasPremiadas.Min() acertos</p>
+            </article>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <article class="bb-kpi @(conferencia.TotalPremio > 0 ? "bb-kpi--positivo" : null)">
+                <p class="bb-kpi__topo"><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Total em prêmios</span></p>
+                <p class="bb-kpi__valor">@Moeda(conferencia.TotalPremio)</p>
+                <p class="bb-kpi__detalhe">
+                    @(conferencia.PossuiValoresIndefinidos ? "Há também faixas com rateio variável" : "Somente faixas com valor conhecido")
+                </p>
+            </article>
+        </div>
+    </section>
+
+    <section class="bb-card mt-4">
+        <div class="bb-card__header">
+            <h2 class="bb-card__titulo">
+                <i class="bi bi-layers" aria-hidden="true"></i>
+                Prêmios por faixa
+            </h2>
+        </div>
+        <div class="bb-card__body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm bb-tabela mb-0">
+                    <caption class="visually-hidden">Quantidade e valor dos prêmios em cada faixa de acertos</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Faixa</th>
+                            <th scope="col" class="text-end">Prêmios</th>
+                            <th scope="col" class="text-end">Valor unitário</th>
+                            <th scope="col" class="text-end">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var faixa in conferencia.ResumoFaixas)
+                        {
+                            <tr class="@(faixa.Quantidade > 0 ? "fw-semibold" : "text-body-secondary")">
+                                <th scope="row">@faixa.Acertos acertos</th>
+                                <td class="text-end">@faixa.Quantidade</td>
+                                <td class="text-end">@Moeda(faixa.ValorUnitario)</td>
+                                <td class="text-end">@(faixa.Quantidade == 0 ? "—" : Moeda(faixa.ValorTotal))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section class="bb-card mt-4">
+        <div class="bb-card__header">
+            <h2 class="bb-card__titulo">
+                <i class="bi bi-award" aria-hidden="true"></i>
+                Jogos premiados
+            </h2>
+            <partial name="_LegendaBolas" />
+        </div>
+        <div class="bb-card__body">
+            @if (premiados.Count == 0)
+            {
+                <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                    {
+                        Icone = "bi-emoji-neutral",
+                        Titulo = "Nenhum jogo premiado",
+                        Descricao = "Nenhum dos jogos informados atingiu as faixas de premiação."
+                    })" />
+            }
+            else
+            {
+                <div class="bb-grade">
+                    @foreach (var premiado in premiados)
+                    {
+                        <div class="bb-jogo bb-jogo--premiado">
+                            @foreach (var numero in premiado.Dezenas)
+                            {
+                                var acertou = premiado.Acertou(numero);
+                                <span class="bb-bola @(acertou ? "bb-bola--acerto" : "bb-bola--erro")"
+                                      title="@(acertou ? "Dezena sorteada" : "Dezena não sorteada")">
+                                    @numero.ToString("00")
+                                </span>
+                            }
+                            <span class="ms-auto text-end small">
+                                <strong>@premiado.Acertos.Count acerto(s)</strong><br />
+                                @string.Join(" · ", premiado.Faixas.Select(f => f.Quantidade + "× " + f.Acertos + " pts"))
+                                @if (premiado.ValorConhecido > 0)
+                                {
+                                    <text> · <strong>@Moeda(premiado.ValorConhecido)</strong></text>
+                                }
+                            </span>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="bb-card mt-4">
+        <div class="bb-card__header">
+            <h2 class="bb-card__titulo">
+                <i class="bi bi-bar-chart" aria-hidden="true"></i>
+                Frequência das dezenas jogadas
+            </h2>
+            <span class="text-body-secondary small">Considera o desdobramento das apostas</span>
+        </div>
+        <div class="bb-card__body">
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var item in conferencia.FrequenciaDezenas.OrderByDescending(o => o.Value).ThenBy(o => o.Key))
+                {
+                    var sorteada = conferencia.DezenasSorteadas.Contains(item.Key);
+                    <span class="bb-jogo py-1" title="@(sorteada ? "Dezena sorteada" : null)">
+                        <span class="bb-bola @(sorteada ? "bb-bola--acerto" : null)">@item.Key.ToString("00")</span>
+                        <span class="small text-body-secondary">@item.Value×</span>
+                    </span>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

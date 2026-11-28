@@ -1,0 +1,472 @@
+@model BolaoBigode.ViewModels.ConcursoFormViewModel
+@{
+    ViewData["Title"] = Model.Novo ? "Novo concurso" : $"Editar: {Model.Atual?.Titulo ?? Model.Titulo}";
+    ViewData["Subtitulo"] = "Os dados ficam visíveis para os participantes na página do concurso.";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var atual = Model.Atual;
+    var situacoes = new[]
+    {
+        (SituacaoConcurso.Arrecadando, "Arrecadando (recebendo PIX)"),
+        (SituacaoConcurso.Apostado, "Apostado (aguardando sorteio)"),
+        (SituacaoConcurso.Encerrado, "Encerrado (sorteio realizado)")
+    };
+}
+
+@section PageActions {
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Index">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Concursos
+    </a>
+    @if (!Model.Novo)
+    {
+        <a class="btn btn-sm btn-outline-primary" asp-controller="Concursos" asp-action="Detalhe" asp-route-id="@Model.Id">
+            <i class="bi bi-eye" aria-hidden="true"></i>
+            Ver como participante
+        </a>
+    }
+}
+
+<div class="row g-4">
+    <div class="col-xl-7">
+        <form asp-controller="Admin" asp-action="Salvar" method="post" class="bb-card" data-bb-processar>
+            <div class="bb-card__header">
+                <h2 class="bb-card__titulo">
+                    <i class="bi bi-card-checklist" aria-hidden="true"></i>
+                    Dados do concurso
+                </h2>
+            </div>
+            <div class="bb-card__body">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                <input type="hidden" asp-for="Id" />
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label asp-for="Titulo" class="form-label"></label>
+                        <input asp-for="Titulo" class="form-control" placeholder="Ex.: Mega-Sena 24/2026" />
+                        <span asp-validation-for="Titulo" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label asp-for="Loteria" class="form-label"></label>
+                        <select asp-for="Loteria" class="form-select">
+                            @foreach (var loteria in CatalogoLoterias.Todas.Where(l => l.PermiteConferencia))
+                            {
+                                <option value="@loteria.Tipo" selected="@(loteria.Tipo == Model.Loteria)">@loteria.Nome</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label asp-for="Situacao" class="form-label"></label>
+                        <select asp-for="Situacao" class="form-select">
+                            @foreach (var (valor, texto) in situacoes)
+                            {
+                                <option value="@valor" selected="@(valor == Model.Situacao)">@texto</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="ConcursoAnteriorId" class="form-label"></label>
+                        <select asp-for="ConcursoAnteriorId" class="form-select">
+                            <option value="">Nenhum (sem saldos de prêmio para levar)</option>
+                            @foreach (var encerrado in Model.ConcursosEncerrados)
+                            {
+                                <option value="@encerrado.Id" selected="@(encerrado.Id == Model.ConcursoAnteriorId)">
+                                    @encerrado.Titulo · prêmio @encerrado.Premio.ToString("C", cultura)
+                                </option>
+                            }
+                        </select>
+                        <p class="bb-hint mb-0">
+                            Só aparecem concursos encerrados. Ao salvar, o sistema mostra os saldos de prêmio de cada
+                            participante para virarem o "Result Ant." deste concurso.
+                        </p>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label asp-for="NumeroConcurso" class="form-label"></label>
+                        <input asp-for="NumeroConcurso" class="form-control" inputmode="numeric" />
+                        <span asp-validation-for="NumeroConcurso" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label asp-for="DataSorteio" class="form-label"></label>
+                        <input asp-for="DataSorteio" class="form-control" type="date" />
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label asp-for="Premio" class="form-label"></label>
+                        <input asp-for="Premio" class="form-control" inputmode="decimal" />
+                        <span asp-validation-for="Premio" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-sm-3">
+                        <label asp-for="ValorPorJogo" class="form-label"></label>
+                        <input asp-for="ValorPorJogo" class="form-control" inputmode="decimal" />
+                        <span asp-validation-for="ValorPorJogo" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-sm-3">
+                        <label asp-for="ApostasEfetivadas" class="form-label"></label>
+                        <input asp-for="ApostasEfetivadas" class="form-control" inputmode="numeric" />
+                        <span asp-validation-for="ApostasEfetivadas" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label asp-for="PercentualAdministrador" class="form-label"></label>
+                        <input asp-for="PercentualAdministrador" class="form-control" inputmode="decimal" />
+                        <span asp-validation-for="PercentualAdministrador" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label asp-for="PercentualReserva" class="form-label"></label>
+                        <input asp-for="PercentualReserva" class="form-control" inputmode="decimal" />
+                        <span asp-validation-for="PercentualReserva" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="Resultado" class="form-label"></label>
+                        <input asp-for="Resultado" class="form-control" placeholder="Preencha depois do sorteio. Ex.: 4,15,23,38,41,57" inputmode="numeric" autocomplete="off" />
+                        <p class="bb-hint">Com o resultado preenchido, os jogos são conferidos automaticamente na página do concurso.</p>
+                        <span asp-validation-for="Resultado" class="text-danger small"></span>
+
+                        @if (Model.ResultadoNoHistorico)
+                        {
+                            <p class="small text-success mb-0 mt-2">
+                                <i class="bi bi-check-circle" aria-hidden="true"></i>
+                                Este resultado já está no
+                                <a asp-action="Historico" asp-route-loteria="@Model.Loteria">histórico de sorteios</a>.
+                            </p>
+                        }
+                        else
+                        {
+                            <div class="form-check mt-2">
+                                <input asp-for="IncluirNoHistorico" class="form-check-input" />
+                                <label asp-for="IncluirNoHistorico" class="form-check-label"></label>
+                            </div>
+                            <p class="bb-hint mb-0">
+                                Usa o número do concurso e a data acima. Na Dupla Sena, inclua os dois sorteios na tela
+                                <a asp-action="Historico" asp-route-loteria="@TipoConcurso.DuplaSena">Histórico de sorteios</a>.
+                            </p>
+                            <span asp-validation-for="IncluirNoHistorico" class="text-danger small"></span>
+                        }
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="Jogos" class="form-label"></label>
+                        <textarea asp-for="Jogos" class="bb-script" rows="8" spellcheck="false"
+                                  placeholder="Um jogo por linha. Ex.: 4,15,23,38,41,57"></textarea>
+                        <p class="bb-hint">
+                            Um jogo por linha. Também dá para enviar direto da tela <em>Gerar jogos</em>
+                            com o botão "Salvar no concurso".
+                        </p>
+                        <span asp-validation-for="Jogos" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary mt-4">
+                    <i class="bi bi-check-lg" aria-hidden="true"></i>
+                    @(Model.Novo ? "Criar concurso" : "Salvar alterações")
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-xl-5">
+        @if (Model.Novo)
+        {
+            <section class="bb-card">
+                <div class="bb-card__body">
+                    <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                        {
+                            Icone = "bi-upload",
+                            Titulo = "Planilha e comprovantes",
+                            Descricao = "Depois de criar o concurso, importe a planilha (CSV) e envie os PDFs aqui."
+                        })" />
+                </div>
+            </section>
+        }
+        else
+        {
+            <section class="bb-card">
+                <div class="bb-card__header">
+                    <h2 class="bb-card__titulo">
+                        <i class="bi bi-bank" aria-hidden="true"></i>
+                        Importar PIX do extrato
+                    </h2>
+                </div>
+                <div class="bb-card__body">
+                    <form asp-controller="Admin" asp-action="LerExtrato" asp-route-id="@Model.Id"
+                          method="post" enctype="multipart/form-data" data-bb-processar>
+                        <label for="arquivoExtrato" class="form-label">Extrato da CAIXA (PDF)</label>
+                        <input type="file" id="arquivoExtrato" name="arquivo" class="form-control" accept="application/pdf,.pdf" required />
+                        <p class="bb-hint">
+                            "Extrato por período" exportado pelo app ou internet banking. Os PIX recebidos são lidos
+                            e mostrados para você conferir antes de entrar no concurso. PIX já importados são ignorados.
+                        </p>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-upload" aria-hidden="true"></i>
+                            Ler extrato
+                        </button>
+                    </form>
+
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top">
+                        <span class="small">
+                            <strong>@atual.Participantes.Count</strong> participante(s) ·
+                            <strong>@atual.TotalArrecadado.ToString("C", cultura)</strong> · @atual.Pix.Count PIX
+                        </span>
+                        <a class="btn btn-sm btn-outline-primary" asp-controller="Concursos" asp-action="Planilha" asp-route-id="@Model.Id">
+                            <i class="bi bi-table" aria-hidden="true"></i>
+                            Ver planilha
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <section class="bb-card mt-4">
+                <div class="bb-card__header">
+                    <h2 class="bb-card__titulo">
+                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                        Saldos do concurso anterior
+                    </h2>
+                </div>
+                <div class="bb-card__body">
+                    @if (string.IsNullOrEmpty(atual.ConcursoAnteriorId))
+                    {
+                        <p class="small text-body-secondary">
+                            Nenhum concurso anterior vinculado. Quando o bolão ganhar, o prêmio de cada participante vira
+                            o "Result Ant." do concurso seguinte e é reinvestido.
+                        </p>
+                    }
+                    else
+                    {
+                        <p class="small">
+                            Vinculado a <a asp-controller="Concursos" asp-action="Detalhe" asp-route-id="@atual.ConcursoAnteriorId">@atual.ConcursoAnteriorTitulo</a>.
+                            <br />Saldos reinvestidos: <strong>@atual.TotalResultadoAnterior.ToString("C", cultura)</strong>
+                            em @atual.Participantes.Count(p => p.ResultadoAnterior > 0) participante(s).
+                        </p>
+                    }
+                    <a class="btn btn-sm btn-outline-primary" asp-action="SaldosAnteriores" asp-route-id="@Model.Id">
+                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                        @(string.IsNullOrEmpty(atual.ConcursoAnteriorId) ? "Escolher concurso anterior" : "Atualizar saldos")
+                    </a>
+                </div>
+            </section>
+
+            <section class="bb-card mt-4">
+                <div class="bb-card__header">
+                    <h2 class="bb-card__titulo">
+                        <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+                        Comprovantes (PDF)
+                    </h2>
+                </div>
+                <div class="bb-card__body">
+                    <form asp-controller="Admin" asp-action="EnviarComprovante" asp-route-id="@Model.Id"
+                          method="post" enctype="multipart/form-data" data-bb-processar>
+                        <label for="arquivoPdf" class="form-label">Arquivo PDF</label>
+                        <input type="file" id="arquivoPdf" name="arquivo" class="form-control" accept="application/pdf,.pdf" required />
+                        <p class="bb-hint">Comprovante dos jogos registrados na Caixa (até 20 MB). Pode enviar mais de um.</p>
+                        <button type="submit" class="btn btn-outline-primary">
+                            <i class="bi bi-upload" aria-hidden="true"></i>
+                            Enviar PDF
+                        </button>
+                    </form>
+
+                    @if (atual.Comprovantes.Count > 0)
+                    {
+                        <ul class="list-unstyled d-grid gap-2 mt-3 mb-0">
+                            @foreach (var comprovante in atual.Comprovantes)
+                            {
+                                <li class="d-flex align-items-center gap-2">
+                                    <a class="bb-arquivo flex-grow-1" asp-controller="Concursos" asp-action="Comprovante"
+                                       asp-route-id="@Model.Id" asp-route-arquivo="@comprovante.Arquivo" target="_blank" rel="noopener">
+                                        <i class="bi bi-file-earmark-pdf text-danger" aria-hidden="true"></i>
+                                        <span>@comprovante.NomeOriginal</span>
+                                    </a>
+                                    <form asp-controller="Admin" asp-action="ExcluirComprovante" asp-route-id="@Model.Id"
+                                          asp-route-arquivo="@comprovante.Arquivo" method="post"
+                                          data-bb-confirmar="Remover o comprovante @comprovante.NomeOriginal?">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Remover">
+                                            <i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Remover</span>
+                                        </button>
+                                    </form>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </section>
+
+            <section class="bb-card mt-4 border-danger-subtle">
+                <div class="bb-card__body d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <span class="small text-body-secondary">Excluir apaga o concurso, os participantes, os PIX e os PDFs.</span>
+                    <form asp-controller="Admin" asp-action="Excluir" asp-route-id="@Model.Id" method="post"
+                          data-bb-confirmar="Excluir definitivamente o concurso @(atual.Titulo)?">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                            <i class="bi bi-trash" aria-hidden="true"></i>
+                            Excluir concurso
+                        </button>
+                    </form>
+                </div>
+            </section>
+        }
+    </div>
+</div>
+
+@if (!Model.Novo)
+{
+    <section class="bb-card mt-4" id="participantes">
+        <div class="bb-card__header">
+            <h2 class="bb-card__titulo">
+                <i class="bi bi-people" aria-hidden="true"></i>
+                Participantes
+            </h2>
+            <span class="text-body-secondary small">
+                Total = PIX + valor avulso (dinheiro ou acerto fora do PIX)
+            </span>
+        </div>
+        <div class="bb-card__body p-0">
+            @if (atual.Participantes.Count == 0)
+            {
+                <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                    {
+                        Icone = "bi-bank",
+                        Titulo = "Nenhum participante ainda",
+                        Descricao = "Leia o extrato para importar os PIX, ou inclua um participante abaixo."
+                    })" />
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover bb-tabela align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th scope="col">Nome</th>
+                                <th scope="col" class="text-end">PIX</th>
+                                <th scope="col" class="text-end">Avulso (R$)</th>
+                                <th scope="col" class="text-end">Result. ant. (R$)</th>
+                                <th scope="col" class="text-end">Total</th>
+                                <th scope="col"><span class="visually-hidden">Ações</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{ var linhaParticipante = 0; }
+                            @foreach (var p in atual.Participantes.OrderBy(p => p.Nome, StringComparer.Create(cultura, true)))
+                            {
+                                var formId = "participante-" + linhaParticipante++;
+                                <tr>
+                                    <th scope="row" class="fw-semibold">@p.Nome</th>
+                                    <td class="text-end">@p.ValorPix.ToString("C", cultura)</td>
+                                    <td class="text-end" style="max-width: 8rem">
+                                        <input form="@formId" type="text" name="valorAvulso" value="@p.ValorAvulso.ToString("N2", cultura)"
+                                               class="form-control form-control-sm text-end" inputmode="decimal" aria-label="Valor avulso de @p.Nome" />
+                                    </td>
+                                    <td class="text-end" style="max-width: 8rem">
+                                        <input form="@formId" type="text" name="resultadoAnterior" value="@p.ResultadoAnterior.ToString("N2", cultura)"
+                                               class="form-control form-control-sm text-end" inputmode="decimal" aria-label="Resultado anterior de @p.Nome" />
+                                    </td>
+                                    <td class="text-end fw-semibold">@p.Apostado.ToString("C", cultura)</td>
+                                    <td class="text-end text-nowrap">
+                                        <form id="@formId" asp-controller="Admin" asp-action="SalvarParticipante" asp-route-id="@Model.Id" method="post" class="d-inline">
+                                            <input type="hidden" name="nome" value="@p.Nome" />
+                                            <button type="submit" class="btn btn-sm btn-outline-primary" title="Salvar valores de @p.Nome">
+                                                <i class="bi bi-check-lg" aria-hidden="true"></i><span class="visually-hidden">Salvar</span>
+                                            </button>
+                                        </form>
+                                        <form asp-controller="Admin" asp-action="RemoverParticipante" asp-route-id="@Model.Id" method="post" class="d-inline"
+                                              data-bb-confirmar="Remover @p.Nome do concurso (inclusive os PIX dele)?">
+                                            <input type="hidden" name="nome" value="@p.Nome" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Remover @p.Nome">
+                                                <i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Remover</span>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr class="fw-semibold">
+                                <th scope="row">Total</th>
+                                <td class="text-end">@atual.Participantes.Sum(p => p.ValorPix).ToString("C", cultura)</td>
+                                <td class="text-end">@atual.Participantes.Sum(p => p.ValorAvulso).ToString("C", cultura)</td>
+                                <td class="text-end">@atual.Participantes.Sum(p => p.ResultadoAnterior).ToString("C", cultura)</td>
+                                <td class="text-end">@atual.TotalArrecadado.ToString("C", cultura)</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="bb-card__body border-top">
+            <form asp-controller="Admin" asp-action="SalvarParticipante" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <label for="novoNome" class="form-label small mb-1">Incluir participante sem PIX</label>
+                    <input id="novoNome" name="nome" class="form-control form-control-sm" maxlength="120" required placeholder="Nome" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label for="novoValor" class="form-label small mb-1">Valor (R$)</label>
+                    <input id="novoValor" name="valorAvulso" class="form-control form-control-sm" inputmode="decimal" value="0,00" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label for="novoResultado" class="form-label small mb-1">Result. ant. (R$)</label>
+                    <input id="novoResultado" name="resultadoAnterior" class="form-control form-control-sm" inputmode="decimal" value="0,00" />
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-sm btn-outline-primary w-100">
+                        <i class="bi bi-person-plus" aria-hidden="true"></i>
+                        Incluir
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        @if (atual.Pix.Count > 0)
+        {
+            <div class="bb-card__body border-top">
+                <details>
+                    <summary>@atual.Pix.Count PIX importado(s) · @atual.Pix.Sum(p => p.Valor).ToString("C", cultura)</summary>
+                    <div class="table-responsive mt-2">
+                        <table class="table table-sm bb-tabela align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Data</th>
+                                    <th scope="col">Doc</th>
+                                    <th scope="col">Nome no extrato</th>
+                                    <th scope="col">Participante</th>
+                                    <th scope="col" class="text-end">Valor</th>
+                                    <th scope="col"><span class="visually-hidden">Ações</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var pix in atual.Pix)
+                                {
+                                    <tr>
+                                        <td class="text-nowrap">@pix.DataHora.ToString("dd/MM/yyyy HH:mm", cultura)</td>
+                                        <td>@pix.Documento</td>
+                                        <td>@pix.NomeExtrato</td>
+                                        <td>@pix.Participante</td>
+                                        <td class="text-end">@pix.Valor.ToString("C", cultura)</td>
+                                        <td class="text-end">
+                                            <form asp-controller="Admin" asp-action="ExcluirPix" asp-route-id="@Model.Id" asp-route-pixId="@pix.Id" method="post"
+                                                  data-bb-confirmar="Remover o PIX de @pix.NomeExtrato (@pix.Valor.ToString("C", cultura))?">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Remover PIX">
+                                                    <i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">Remover</span>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
+            </div>
+        }
+    </section>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
