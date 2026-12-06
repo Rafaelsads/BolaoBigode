@@ -1,12 +1,18 @@
 @model BolaoBigode.ViewModels.InicioViewModel
 @{
     ViewData["Title"] = Model.Bolao.Nome;
-    ViewData["Subtitulo"] = Model.Atual == null
-        ? "Bolão entre amigos: todo valor arrecadado vira jogo."
-        : Model.Atual.Concurso.Titulo;
+    ViewData["Subtitulo"] = "Bolão entre amigos: todo valor arrecadado vira jogo.";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
 }
 
-<div class="row g-4 align-items-stretch">
+@if (Model.Atual != null)
+{
+    ViewData["HeroAcoes"] = true;
+    <partial name="_ConcursoHero" model="Model.Atual" />
+    ViewData["HeroAcoes"] = null;
+}
+
+<div class="row g-4 align-items-stretch @(Model.Atual != null ? "mt-0" : null)">
     <div class="col-lg-7">
         <partial name="_PixCard" model="Model.Bolao" />
     </div>
@@ -31,6 +37,58 @@
     </div>
 </div>
 
+@if (Model.UltimosResultados.Count > 0)
+{
+    <section class="mt-5" aria-labelledby="ultimosResultadosTitulo">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h2 class="bb-section__titulo h4 mb-0" id="ultimosResultadosTitulo">
+                <i class="bi bi-trophy" aria-hidden="true"></i>
+                Últimos resultados
+            </h2>
+            <a class="btn btn-sm btn-outline-primary" asp-controller="Resultados" asp-action="Index">
+                <i class="bi bi-list-ol" aria-hidden="true"></i>
+                Todos os resultados
+            </a>
+        </div>
+
+        <div class="bb-resultados">
+            @foreach (var item in Model.UltimosResultados)
+            {
+                var animais = item.Loteria.Tipo == TipoConcurso.JogoDosAnimais;
+                var concurso = item.Concurso;
+                <article class="bb-resultado @item.Loteria.ClasseCss">
+                    <div class="bb-resultado__topo">
+                        <span class="bb-page-title__lot" aria-hidden="true"><i class="bi @item.Loteria.Icone"></i></span>
+                        <div>
+                            <h3 class="bb-resultado__nome">@item.Loteria.Nome</h3>
+                            <span class="bb-resultado__concurso">
+                                Concurso @concurso.Numero@(concurso.Data.HasValue ? " · " + concurso.Data.Value.ToString("dd/MM/yyyy", cultura) : null)
+                            </span>
+                        </div>
+                    </div>
+                    <div class="bb-resultado__corpo">
+                        @for (var e = 0; e < concurso.Extracoes.Count; e++)
+                        {
+                            <div class="bb-bolas @(e > 0 ? "mt-2" : null)"
+                                 aria-label="@(concurso.Extracoes.Count > 1 ? $"{e + 1}º sorteio: " : "Dezenas sorteadas: ")@string.Join(", ", concurso.Extracoes[e])">
+                                @foreach (var d in animais ? concurso.Extracoes[e].AsEnumerable() : concurso.Extracoes[e].OrderBy(x => x))
+                                {
+                                    <span class="bb-bola bb-bola--sm bb-bola--sorteada" aria-hidden="true">@(animais ? d.ToString() : d.ToString("00"))</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                    <div class="bb-resultado__rodape">
+                        <a asp-controller="Resultados" asp-action="Index" asp-route-loteria="@item.Loteria.Tipo">
+                            Mais resultados <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </article>
+            }
+        </div>
+    </section>
+}
+
 @if (Model.Atual == null)
 {
     <section class="bb-card mt-4">
@@ -47,15 +105,10 @@
 else
 {
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-5 mb-3">
-        <h2 class="h4 mb-0">
+        <h2 class="bb-section__titulo h4 mb-0">
             <i class="bi bi-star" aria-hidden="true"></i>
             Concurso atual: @Model.Atual.Concurso.Titulo
         </h2>
-        <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-sm btn-outline-primary" asp-controller="Concursos" asp-action="Planilha" asp-route-id="@Model.Atual.Concurso.Id">
-            <i class="bi bi-table" aria-hidden="true"></i>
-            Ver planilha
-        </a>
         @if (Model.TotalConcursos > 1)
         {
             <a class="btn btn-sm btn-outline-primary" asp-controller="Concursos" asp-action="Index">
@@ -63,8 +116,9 @@ else
                 Ver concursos anteriores
             </a>
         }
-        </div>
     </div>
 
+    ViewData["SemHero"] = true;
     <partial name="_Concurso" model="Model.Atual" />
+    ViewData["SemHero"] = null;
 }

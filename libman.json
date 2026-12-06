@@ -41,7 +41,17 @@
       "files": [
         "dist/jquery.validate.unobtrusive.min.js"
       ]
+    },
+    {
+      "library": "@fontsource/jost@5.3.1",
+      "destination": "BolaoBigode/wwwroot/lib/jost/",
+      "files": [
+        "files/jost-latin-500-normal.woff2",
+        "files/jost-latin-600-normal.woff2",
+        "files/jost-latin-700-normal.woff2",
+        "files/jost-latin-800-normal.woff2",
+        "LICENSE"
+      ]
     }
   ]
 }
-

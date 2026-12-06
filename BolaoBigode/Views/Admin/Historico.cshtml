@@ -5,14 +5,15 @@
     var cultura = CultureInfo.GetCultureInfo("pt-BR");
     var loteria = Model.Loteria;
     var animais = loteria.Tipo == TipoConcurso.JogoDosAnimais;
+    ViewData["Loteria"] = loteria;
     var exemplo = animais ? "Ex.: 6,0,6,0" : "Ex.: " + string.Join(",", Enumerable.Range(0, loteria.DezenasSorteadas).Select(i => (loteria.DezenaMinima + i * 7) % loteria.DezenaMaxima + 1));
 }
 
-<nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Loterias">
+<nav class="bb-lot-nav mb-4" aria-label="Loterias">
     @foreach (var item in CatalogoLoterias.Todas)
     {
         var ativa = item.Tipo == loteria.Tipo;
-        <a class="btn btn-sm @(ativa ? "btn-primary" : "btn-outline-secondary")"
+        <a class="bb-lot-chip @item.ClasseCss"
            asp-action="Historico" asp-route-loteria="@item.Tipo" aria-current="@(ativa ? "page" : null)">
             <i class="bi @item.Icone" aria-hidden="true"></i> @item.Nome
         </a>
@@ -126,7 +127,7 @@
                                 <span class="bb-jogo__indice" title="Concurso">@(sorteio.NumeroConcurso ?? sorteio.Sequencia)@(Model.DuasExtracoes ? $"·{sorteio.Extracao}" : null)</span>
                                 @foreach (var dezena in sorteio.Dezenas)
                                 {
-                                    <span class="bb-bola">@(animais ? dezena.ToString() : dezena.ToString("00"))</span>
+                                    <span class="bb-bola bb-bola--sorteada">@(animais ? dezena.ToString() : dezena.ToString("00"))</span>
                                 }
                                 <span class="ms-auto small text-body-secondary text-end">
                                     @(sorteio.Data.HasValue ? sorteio.Data.Value.ToString("dd/MM/yyyy", cultura) : null)

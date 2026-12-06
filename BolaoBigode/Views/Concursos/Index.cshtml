@@ -23,7 +23,7 @@ else
     <div class="bb-lista-concursos">
         @foreach (var c in Model)
         {
-            <a class="bb-concurso-item" asp-controller="Concursos" asp-action="Detalhe" asp-route-id="@c.Id">
+            <a class="bb-concurso-item @CatalogoLoterias.ClasseCss(c.Loteria)" asp-controller="Concursos" asp-action="Detalhe" asp-route-id="@c.Id">
                 <span class="bb-concurso-item__icone" aria-hidden="true">
                     <i class="bi @(CatalogoLoterias.Existe(c.Loteria) ? CatalogoLoterias.Obter(c.Loteria).Icone : "bi-dice-5")"></i>
                 </span>
@@ -37,6 +37,13 @@ else
                 <span class="bb-concurso-item__valor">
                     <span class="small text-body-secondary">Arrecadado</span>
                     <strong>@c.TotalArrecadado.ToString("C", cultura)</strong>
+                    @if (c.Premio > 0)
+                    {
+                        <span class="small bb-premio">
+                            <i class="bi bi-trophy-fill" aria-hidden="true"></i>
+                            Prêmio @c.Premio.ToString("C", cultura)
+                        </span>
+                    }
                 </span>
                 <i class="bi bi-chevron-right text-body-secondary" aria-hidden="true"></i>
             </a>

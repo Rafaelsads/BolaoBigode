@@ -12,6 +12,7 @@ namespace BolaoBigode.Domain.Loterias
         public Loteria(
             TipoConcurso tipo,
             string nome,
+            string slug,
             string icone,
             int dezenaMinima,
             int dezenaMaxima,
@@ -22,6 +23,7 @@ namespace BolaoBigode.Domain.Loterias
         {
             Tipo = tipo;
             Nome = nome;
+            Slug = slug;
             Icone = icone;
             DezenaMinima = dezenaMinima;
             DezenaMaxima = dezenaMaxima;
@@ -35,6 +37,15 @@ namespace BolaoBigode.Domain.Loterias
 
         /// <summary>Nome oficial exibido nas telas (ex.: "Mega-Sena").</summary>
         public string Nome { get; }
+
+        /// <summary>Identificador em minúsculas e sem acento (ex.: "mega-sena"), usado nas cores da modalidade.</summary>
+        public string Slug { get; }
+
+        /// <summary>
+        /// Classes CSS que aplicam as cores da modalidade (definidas em app.css)
+        /// ao elemento e a tudo dentro dele: bolas, destaques e faixas.
+        /// </summary>
+        public string ClasseCss => $"bb-lot bb-lot-{Slug}";
 
         /// <summary>Classe do Bootstrap Icons usada no menu e nos atalhos.</summary>
         public string Icone { get; }

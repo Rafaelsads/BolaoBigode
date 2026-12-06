@@ -4,6 +4,10 @@
     ViewData["Subtitulo"] = "Os dados ficam visíveis para os participantes na página do concurso.";
     var cultura = CultureInfo.GetCultureInfo("pt-BR");
     var atual = Model.Atual;
+    if (!Model.Novo && CatalogoLoterias.Existe(Model.Loteria))
+    {
+        ViewData["Loteria"] = CatalogoLoterias.Obter(atual?.Loteria ?? Model.Loteria);
+    }
     var situacoes = new[]
     {
         (SituacaoConcurso.Arrecadando, "Arrecadando (recebendo PIX)"),

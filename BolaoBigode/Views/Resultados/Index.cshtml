@@ -6,20 +6,21 @@
     var loteria = Model.Loteria;
     var pagina = Model.Pagina;
     var animais = loteria.Tipo == TipoConcurso.JogoDosAnimais;
+    ViewData["Loteria"] = loteria;
 }
 
-<nav class="d-flex flex-wrap gap-2 mb-3" aria-label="Loterias">
+<nav class="bb-lot-nav mb-3" aria-label="Loterias">
     @foreach (var item in CatalogoLoterias.Todas)
     {
         var ativa = item.Tipo == loteria.Tipo;
-        <a class="btn btn-sm @(ativa ? "btn-primary" : "btn-outline-secondary")"
+        <a class="bb-lot-chip @item.ClasseCss"
            asp-action="Index" asp-route-loteria="@item.Tipo" aria-current="@(ativa ? "page" : null)">
             <i class="bi @item.Icone" aria-hidden="true"></i> @item.Nome
         </a>
     }
 </nav>
 
-<section class="bb-card">
+<section class="bb-card bb-card--lot">
     <div class="bb-card__header">
         <h2 class="bb-card__titulo">
             <i class="bi @loteria.Icone" aria-hidden="true"></i>
@@ -79,7 +80,7 @@
                                             }
                                             @foreach (var d in animais ? concurso.Extracoes[e].AsEnumerable() : concurso.Extracoes[e].OrderBy(x => x))
                                             {
-                                                <span class="bb-bola">@(animais ? d.ToString() : d.ToString("00"))</span>
+                                                <span class="bb-bola bb-bola--sorteada">@(animais ? d.ToString() : d.ToString("00"))</span>
                                             }
                                         </div>
                                     }

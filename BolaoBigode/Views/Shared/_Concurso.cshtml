@@ -4,32 +4,20 @@
     var cultura = CultureInfo.GetCultureInfo("pt-BR");
     string Moeda(decimal valor) => valor.ToString("C", cultura);
     string Pct(decimal valor) => (valor / 100m).ToString("P2", cultura);
-    var situacao = c.Situacao switch
-    {
-        SituacaoConcurso.Arrecadando => ("Arrecadando", "text-bg-info", "bi-piggy-bank"),
-        SituacaoConcurso.Apostado => ("Jogos feitos, aguardando sorteio", "text-bg-primary", "bi-hourglass-split"),
-        _ => ("Sorteio realizado", "text-bg-secondary", "bi-flag")
-    };
     var conferencia = Model.Conferencia;
     var temSaldoAnterior = c.TotalResultadoAnterior > 0;
 }
 
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-    <span class="badge @situacao.Item2"><i class="bi @situacao.Item3" aria-hidden="true"></i> @situacao.Item1</span>
-    <span class="text-body-secondary small">
-        @c.Nome@(c.NumeroConcurso.HasValue ? $" · concurso {c.NumeroConcurso}" : null)@(c.DataSorteio.HasValue ? $" · sorteio em {c.DataSorteio.Value.ToString("dd/MM/yyyy", cultura)}" : null)
-    </span>
-</div>
+@* As cores da modalidade valem para todo o concurso (bolas sorteadas e acertos). *@
+<div class="@CatalogoLoterias.ClasseCss(c.Loteria)">
 
-<div class="row g-3 g-lg-4">
-    <div class="col-sm-6 col-xl-3">
-        <article class="bb-kpi bb-kpi--destaque">
-            <p class="bb-kpi__topo"><i class="bi bi-trophy" aria-hidden="true"></i><span>Prêmio estimado</span></p>
-            <p class="bb-kpi__valor">@Moeda(c.Premio)</p>
-            <p class="bb-kpi__detalhe">@Pct(c.PercentualParticipantes) dividido entre os participantes</p>
-        </article>
-    </div>
-    <div class="col-sm-6 col-xl-3">
+@if (ViewData["SemHero"] is not true)
+{
+    <partial name="_ConcursoHero" model="Model" />
+}
+
+<div class="row g-3 g-lg-4 mt-0">
+    <div class="col-sm-6 col-xl-4">
         <article class="bb-kpi">
             <p class="bb-kpi__topo"><i class="bi bi-cash-stack" aria-hidden="true"></i><span>Total arrecadado</span></p>
             <p class="bb-kpi__valor">@Moeda(c.TotalArrecadado)</p>
@@ -38,14 +26,14 @@
             </p>
         </article>
     </div>
-    <div class="col-sm-6 col-xl-3">
+    <div class="col-sm-6 col-xl-4">
         <article class="bb-kpi bb-kpi--positivo">
             <p class="bb-kpi__topo"><i class="bi bi-ticket-perforated" aria-hidden="true"></i><span>Apostas efetivadas</span></p>
             <p class="bb-kpi__valor">@c.ApostasEfetivadas</p>
             <p class="bb-kpi__detalhe">@Moeda(c.TotalAplicado) aplicados (@Moeda(c.ValorPorJogo) cada)</p>
         </article>
     </div>
-    <div class="col-sm-6 col-xl-3">
+    <div class="col-sm-12 col-xl-4">
         @if (c.Margem > 0)
         {
             <article class="bb-kpi bb-kpi--atencao">
@@ -345,3 +333,5 @@ else if (!string.IsNullOrEmpty(Model.ErroConferencia))
         }
     </div>
 </section>
+
+</div>

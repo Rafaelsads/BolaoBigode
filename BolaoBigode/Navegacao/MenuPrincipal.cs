@@ -41,12 +41,21 @@ namespace BolaoBigode.Navegacao
 
         private static MenuItemViewModel ItemLoteria(Loteria loteria) =>
             loteria.Tipo == TipoConcurso.JogoDosAnimais
-                ? Item(GrupoLoterias, loteria.Nome, loteria.Icone, "Jogos", "Animais")
+                ? new MenuItemViewModel
+                {
+                    Grupo = GrupoLoterias,
+                    Titulo = loteria.Nome,
+                    Icone = loteria.Icone,
+                    ClasseCss = loteria.ClasseCss,
+                    Controller = "Jogos",
+                    Action = "Animais"
+                }
                 : new MenuItemViewModel
                 {
                     Grupo = GrupoLoterias,
                     Titulo = loteria.Nome,
                     Icone = loteria.Icone,
+                    ClasseCss = loteria.ClasseCss,
                     Controller = "Jogos",
                     Action = "Gerar",
                     TipoConcurso = (int)loteria.Tipo

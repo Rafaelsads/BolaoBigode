@@ -1,9 +1,11 @@
 using BolaoBigode.Data;
+using BolaoBigode.Domain.Loterias;
 using BolaoBigode.Services.Bolao;
 using BolaoBigode.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using System.Diagnostics;
+using System.Linq;
 
 namespace BolaoBigode.Controllers
 {
@@ -32,7 +34,12 @@ namespace BolaoBigode.Controllers
             {
                 Bolao = _bolao,
                 Atual = atual == null ? null : ConcursoViewModel.Criar(atual, _servico, _resultados),
-                TotalConcursos = lista.Count
+                TotalConcursos = lista.Count,
+                UltimosResultados = CatalogoLoterias.Todas
+                    .Select(l => (Loteria: l, Pagina: _resultados.Listar(l.Tipo, 1, 1)))
+                    .Where(r => r.Pagina.Itens.Count > 0)
+                    .Select(r => new UltimoResultado(r.Loteria, r.Pagina.Itens[0]))
+                    .ToList()
             });
         }
 

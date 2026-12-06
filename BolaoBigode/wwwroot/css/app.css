@@ -1,8 +1,46 @@
 /* ==========================================================================
    Bolão no Bigode — folha de estilo da aplicação
-   Estrutura: 1) design tokens  2) base  3) ajustes do Bootstrap 5.3
-              4) layout  5) componentes
+   Estrutura: 0) fontes  1) design tokens  1.1) cores das modalidades
+              2) base  3) ajustes do Bootstrap 5.3  4) layout  5) componentes
    ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   0) Fontes
+   Jost (SIL Open Font License, via LibMan): geométrica, usada só nos
+   destaques (títulos, valores, prêmios e dezenas). O texto corrido segue
+   com a fonte do sistema, mais legível em tamanhos pequenos.
+   -------------------------------------------------------------------------- */
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../lib/jost/files/jost-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../lib/jost/files/jost-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../lib/jost/files/jost-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("../lib/jost/files/jost-latin-800-normal.woff2") format("woff2");
+}
 
 /* --------------------------------------------------------------------------
    1) Design tokens
@@ -36,6 +74,13 @@
   --bb-shadow: 0 6px 20px rgba(16, 24, 40, .07);
   --bb-shadow-lg: 0 18px 40px rgba(16, 24, 40, .12);
 
+  /* Tipografia de destaque */
+  --bb-font-display: "Jost", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Prêmios */
+  --bb-ouro: #a16207;
+  --bb-ouro-soft: rgba(202, 138, 4, .14);
+
   /* Layout e movimento */
   --bb-appbar-height: 3.75rem;
   --bb-sidebar-width: 16.5rem;
@@ -63,6 +108,125 @@
   --bb-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
   --bb-shadow: 0 6px 20px rgba(0, 0, 0, .45);
   --bb-shadow-lg: 0 18px 40px rgba(0, 0, 0, .55);
+
+  --bb-ouro: #facc15;
+  --bb-ouro-soft: rgba(250, 204, 21, .16);
+}
+
+/* --------------------------------------------------------------------------
+   1.1) Cores das modalidades
+   As cores seguem a convenção das loterias que todo apostador reconhece
+   (Mega-Sena verde, Lotofácil roxa, Quina azul...). Onde a cor oficial não
+   dá contraste suficiente para o número dentro da bola, usamos um tom mais
+   escuro (WCAG AA, 4,5:1). A classe .bb-lot-<modalidade> vale para o
+   elemento e tudo dentro dele; sem modalidade, valem as cores da marca.
+
+   --bb-lot             cor da modalidade (faixas, bordas, marcadores)
+   --bb-lot-texto       texto/ícone na cor da modalidade sobre a superfície
+   --bb-lot-bola        fundo da bola sorteada / acertada
+   --bb-lot-bola-texto  número dentro da bola
+   --bb-lot-hero(-fim)  degradê do destaque do concurso
+   --bb-lot-hero-texto  texto sobre o degradê
+   -------------------------------------------------------------------------- */
+:root,
+.bb-lot {
+  --bb-lot: var(--bb-primary);
+  --bb-lot-texto: var(--bb-primary);
+  --bb-lot-bola: #4338ca;
+  --bb-lot-bola-texto: #fff;
+  --bb-lot-bola-borda: var(--bb-lot-bola);
+  --bb-lot-hero: #4338ca;
+  --bb-lot-hero-fim: #1e1b4b;
+  --bb-lot-hero-texto: #fff;
+  --bb-lot-hero-bola: #fff;
+  --bb-lot-hero-bola-texto: var(--bb-lot-hero);
+  --bb-lot-suave: color-mix(in srgb, var(--bb-lot) 13%, transparent);
+}
+
+.bb-lot-mega-sena {
+  --bb-lot: #00a651;
+  --bb-lot-texto: #00703a;
+  --bb-lot-bola: #00833f;
+  --bb-lot-hero: #00843f;
+  --bb-lot-hero-fim: #004d25;
+}
+
+.bb-lot-lotofacil {
+  --bb-lot: #91278f;
+  --bb-lot-texto: #91278f;
+  --bb-lot-bola: #91278f;
+  --bb-lot-hero: #91278f;
+  --bb-lot-hero-fim: #4f124e;
+}
+
+.bb-lot-quina {
+  --bb-lot: #2e3192;
+  --bb-lot-texto: #2e3192;
+  --bb-lot-bola: #2e3192;
+  --bb-lot-hero: #2e3192;
+  --bb-lot-hero-fim: #15174f;
+}
+
+.bb-lot-dupla-sena {
+  --bb-lot: #a62b43;
+  --bb-lot-texto: #a62b43;
+  --bb-lot-bola: #a62b43;
+  --bb-lot-hero: #a62b43;
+  --bb-lot-hero-fim: #5c1524;
+}
+
+.bb-lot-dia-de-sorte {
+  --bb-lot: #cba312;
+  --bb-lot-texto: #7e6906;
+  --bb-lot-bola: #e3c021;
+  --bb-lot-bola-texto: #3d3200;
+  --bb-lot-bola-borda: #c9a514;
+  --bb-lot-hero: #e3c021;
+  --bb-lot-hero-fim: #b8960f;
+  --bb-lot-hero-texto: #2e2600;
+  --bb-lot-hero-bola: #fff;
+  --bb-lot-hero-bola-texto: #7e6906;
+}
+
+.bb-lot-timemania {
+  --bb-lot: #038141;
+  --bb-lot-texto: #038141;
+  --bb-lot-bola: #fff200;
+  --bb-lot-bola-texto: #02612f;
+  --bb-lot-bola-borda: #038141;
+  --bb-lot-hero: #038141;
+  --bb-lot-hero-fim: #014a25;
+  --bb-lot-hero-bola: #fff200;
+  --bb-lot-hero-bola-texto: #02612f;
+}
+
+/* Jogo dos Animais não é da Caixa: cor própria (verde-azulado). */
+.bb-lot-jogo-dos-animais {
+  --bb-lot: #0f766e;
+  --bb-lot-texto: #0f766e;
+  --bb-lot-bola: #0f766e;
+  --bb-lot-hero: #0f766e;
+  --bb-lot-hero-fim: #083f3b;
+}
+
+/* No tema escuro, só o texto na cor da modalidade precisa clarear. */
+[data-bs-theme="dark"] .bb-lot-mega-sena { --bb-lot-texto: #4ade80; }
+[data-bs-theme="dark"] .bb-lot-lotofacil { --bb-lot-texto: #e29ce1; }
+[data-bs-theme="dark"] .bb-lot-quina { --bb-lot-texto: #a5a8f5; }
+[data-bs-theme="dark"] .bb-lot-dupla-sena { --bb-lot-texto: #f0849a; }
+[data-bs-theme="dark"] .bb-lot-dia-de-sorte { --bb-lot-texto: #e3c021; }
+[data-bs-theme="dark"] .bb-lot-timemania { --bb-lot-texto: #fff200; }
+[data-bs-theme="dark"] .bb-lot-jogo-dos-animais { --bb-lot-texto: #2dd4bf; }
+
+[data-bs-theme="dark"],
+[data-bs-theme="dark"] .bb-lot {
+  --bb-lot-suave: color-mix(in srgb, var(--bb-lot) 24%, transparent);
+}
+
+/* Sem modalidade no tema escuro: a cor da marca clara não serve de fundo. */
+[data-bs-theme="dark"] {
+  --bb-lot-bola: #6366f1;
+  --bb-lot-hero: #4338ca;
 }
 
 /* --------------------------------------------------------------------------
@@ -439,38 +603,74 @@ code,
   color: var(--bb-primary);
 }
 
-/* 5.3 Dezenas ("bolas") --------------------------------------------------- */
+/* 5.3 Dezenas ("bolas") ---------------------------------------------------
+   Neutra: dezena apostada. Cheia, na cor da modalidade: dezena sorteada
+   (--sorteada / --destaque), acertada (--acerto) ou gerada (--escolhida). O brilho no canto dá o
+   volume de bola sem atrapalhar a leitura do número no centro. */
 .bb-bola {
   display: inline-grid;
   place-items: center;
-  min-width: 2.125rem;
-  height: 2.125rem;
+  min-width: 2.25rem;
+  height: 2.25rem;
   padding-inline: .375rem;
   border-radius: 50%;
-  background: var(--bb-surface-muted);
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .55) 0, rgba(255, 255, 255, 0) 38%),
+    var(--bb-surface-muted);
   border: 1px solid var(--bb-border);
   color: var(--bb-text);
-  font-size: .875rem;
-  font-weight: 600;
+  font-family: var(--bb-font-display);
+  font-size: .9375rem;
+  font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
-.bb-bola--acerto {
-  background: var(--bb-success-soft);
-  border-color: var(--bb-success);
-  color: var(--bb-success);
+[data-bs-theme="dark"] .bb-bola {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .10) 0, rgba(255, 255, 255, 0) 38%),
+    var(--bb-surface-muted);
 }
 
-.bb-bola--erro {
+.bb-bola--acerto,
+.bb-bola--destaque,
+.bb-bola--sorteada,
+.bb-bola--escolhida,
+[data-bs-theme="dark"] .bb-bola--acerto,
+[data-bs-theme="dark"] .bb-bola--destaque,
+[data-bs-theme="dark"] .bb-bola--sorteada,
+[data-bs-theme="dark"] .bb-bola--escolhida {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .34) 0, rgba(255, 255, 255, 0) 38%),
+    var(--bb-lot-bola);
+  border-color: var(--bb-lot-bola-borda);
+  color: var(--bb-lot-bola-texto);
+  box-shadow: 0 2px 4px rgba(16, 24, 40, .18);
+}
+
+.bb-bola--erro,
+[data-bs-theme="dark"] .bb-bola--erro {
   background: var(--bb-danger-soft);
   border-color: var(--bb-danger);
   color: var(--bb-danger);
 }
 
-.bb-bola--destaque {
-  background: var(--bb-primary);
-  border-color: var(--bb-primary);
-  color: #fff;
+.bb-bola--sm {
+  min-width: 1.875rem;
+  height: 1.875rem;
+  font-size: .8125rem;
+}
+
+.bb-bola--lg {
+  min-width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.125rem;
+}
+
+.bb-bolas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3125rem;
 }
 
 .bb-legenda {
@@ -623,6 +823,24 @@ code,
 .bb-status--pendente {
   background: var(--bb-accent-soft);
   color: var(--bb-accent);
+}
+
+.bb-status--info {
+  background: var(--bb-primary-soft);
+  color: var(--bb-primary);
+}
+
+/* Título do concurso nas tabelas: texto forte, sublinhado só ao passar o mouse. */
+.bb-tabela th a {
+  color: var(--bb-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.bb-tabela th a:hover,
+.bb-tabela th a:focus-visible {
+  color: var(--bb-primary);
+  text-decoration: underline;
 }
 
 /* 5.7 Abas ---------------------------------------------------------------- */
@@ -813,7 +1031,7 @@ code,
 }
 
 .bb-grade--colunas {
-  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
 }
 
 /* Lista longa somente leitura (jogos lidos dos comprovantes) */
@@ -983,6 +1201,407 @@ code,
   margin: 1rem 0 .25rem;
   text-align: center;
   color: var(--bb-text-muted);
+}
+
+/* 5.x Identidade das loterias -------------------------------------------- */
+
+/* Faixa com as cores das modalidades sob a barra superior. */
+.bb-appbar::after {
+  content: "";
+  display: block;
+  height: 3px;
+  background: linear-gradient(90deg,
+    #00a651 0 14.28%, #91278f 0 28.57%, #2e3192 0 42.85%, #a62b43 0 57.14%,
+    #e3c021 0 71.42%, #038141 0 85.71%, #0f766e 0 100%);
+}
+
+.bb-appbar__brand,
+.bb-page-title,
+.bb-card__titulo,
+.bb-section__titulo,
+.bb-kpi__valor,
+.bb-pix__titulo,
+.bb-pix__valor,
+.bb-empty__titulo {
+  font-family: var(--bb-font-display);
+}
+
+.bb-appbar__brand {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.bb-appbar__marca {
+  background: linear-gradient(135deg, #6366f1, #4338ca 55%, #312e81);
+  box-shadow: 0 2px 6px rgba(67, 56, 202, .35);
+}
+
+.bb-page-title {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  font-size: 1.625rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.bb-card__titulo,
+.bb-section__titulo {
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+
+.bb-kpi__valor {
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+/* Página de uma modalidade: ícone e linha do cabeçalho na cor dela. */
+.bb-page-title__lot {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--bb-lot-bola);
+  color: var(--bb-lot-bola-texto);
+  border: 1px solid var(--bb-lot-bola-borda);
+  font-size: 1.0625rem;
+  flex: none;
+}
+
+.bb-main.bb-lot .bb-page-header {
+  border-bottom: 2px solid var(--bb-lot);
+}
+
+.bb-main.bb-lot .bb-tabs .nav-link:hover,
+.bb-main.bb-lot .bb-tabs .nav-link.active {
+  color: var(--bb-lot-texto);
+}
+
+.bb-main.bb-lot .bb-tabs .nav-link.active {
+  border-bottom-color: var(--bb-lot);
+}
+
+/* Menu: cada modalidade com o ícone na sua cor. */
+.bb-menu__link.bb-lot i {
+  color: var(--bb-lot-texto);
+}
+
+.bb-menu__link.bb-lot:hover {
+  color: var(--bb-lot-texto);
+}
+
+.bb-menu__link.bb-lot[aria-current="page"] {
+  background: var(--bb-lot-suave);
+  color: var(--bb-lot-texto);
+}
+
+/* Seletor de modalidade (Resultados, Histórico). */
+.bb-lot-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.bb-lot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .4375rem;
+  padding: .375rem .875rem;
+  border-radius: 999px;
+  border: 1px solid var(--bb-border);
+  background: var(--bb-surface);
+  color: var(--bb-text);
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color var(--bb-transition), background-color var(--bb-transition), color var(--bb-transition);
+}
+
+.bb-lot-chip i {
+  color: var(--bb-lot-texto);
+}
+
+.bb-lot-chip:hover {
+  border-color: var(--bb-lot);
+  color: var(--bb-lot-texto);
+}
+
+.bb-lot-chip[aria-current="page"] {
+  background: var(--bb-lot-bola);
+  border-color: var(--bb-lot-bola-borda);
+  color: var(--bb-lot-bola-texto);
+}
+
+.bb-lot-chip[aria-current="page"] i {
+  color: inherit;
+}
+
+/* Cartão com faixa superior na cor da modalidade. */
+.bb-card--lot {
+  border-top: 4px solid var(--bb-lot);
+}
+
+/* Lista de concursos: marca da modalidade. */
+.bb-concurso-item.bb-lot {
+  border-left: 4px solid var(--bb-lot);
+}
+
+.bb-concurso-item.bb-lot:hover,
+.bb-concurso-item.bb-lot:focus-visible {
+  border-color: var(--bb-lot);
+}
+
+.bb-concurso-item.bb-lot .bb-concurso-item__icone {
+  border-radius: 50%;
+  background: var(--bb-lot-bola);
+  color: var(--bb-lot-bola-texto);
+  border: 1px solid var(--bb-lot-bola-borda);
+}
+
+.bb-lot-ponto {
+  display: inline-block;
+  width: .625rem;
+  height: .625rem;
+  border-radius: 50%;
+  background: var(--bb-lot);
+  flex: none;
+}
+
+/* 5.x Destaque do concurso ------------------------------------------------
+   Faixa principal da página do concurso: modalidade, data do sorteio e o
+   prêmio em destaque. Os círculos translúcidos lembram bolas do sorteio. */
+.bb-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 1.25rem 2rem;
+  padding: 1.75rem 1.75rem 1.5rem;
+  border-radius: var(--bb-radius-lg);
+  color: var(--bb-lot-hero-texto);
+  background:
+    radial-gradient(circle at 88% 18%, rgba(255, 255, 255, .16) 0 4.5rem, transparent 4.55rem),
+    radial-gradient(circle at 72% 105%, rgba(255, 255, 255, .10) 0 3.25rem, transparent 3.3rem),
+    radial-gradient(circle at 101% 78%, rgba(255, 255, 255, .12) 0 2.25rem, transparent 2.3rem),
+    linear-gradient(135deg, var(--bb-lot-hero), var(--bb-lot-hero-fim));
+  box-shadow: var(--bb-shadow);
+}
+
+.bb-hero a:not(.btn) {
+  color: inherit;
+}
+
+.bb-hero__modalidade {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 0 0 .5rem;
+  padding: .25rem .75rem .25rem .3125rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  font-size: .8125rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+.bb-lot-dia-de-sorte .bb-hero__modalidade,
+.bb-hero.bb-lot-dia-de-sorte .bb-hero__modalidade {
+  background: rgba(46, 38, 0, .10);
+}
+
+.bb-hero__modalidade-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background: var(--bb-lot-hero-bola);
+  color: var(--bb-lot-hero-bola-texto);
+  font-size: .875rem;
+}
+
+.bb-hero__titulo {
+  margin: 0;
+  font-family: var(--bb-font-display);
+  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.01em;
+}
+
+.bb-hero__info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem 1rem;
+  margin: .625rem 0 0;
+  font-size: .9375rem;
+  opacity: .95;
+}
+
+.bb-hero__info span {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+}
+
+.bb-hero__quando {
+  padding: .0625rem .5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .92);
+  color: var(--bb-lot-hero-bola-texto);
+  font-size: .75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.bb-hero__premio {
+  text-align: right;
+}
+
+.bb-hero__rotulo {
+  display: block;
+  font-size: .8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  opacity: .9;
+}
+
+.bb-hero__valor {
+  display: block;
+  font-family: var(--bb-font-display);
+  font-size: clamp(1.875rem, 1.2rem + 2.6vw, 3rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bb-hero__detalhe {
+  display: block;
+  margin-top: .25rem;
+  font-size: .8125rem;
+  opacity: .9;
+}
+
+.bb-hero__ganho {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  margin-top: .5rem;
+  padding: .25rem .75rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .92);
+  color: var(--bb-lot-hero-bola-texto);
+  font-size: .875rem;
+}
+
+.bb-hero__acoes {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.bb-hero__acoes .btn-light {
+  --bs-btn-color: var(--bb-lot-hero-bola-texto);
+  --bs-btn-hover-color: var(--bb-lot-hero-bola-texto);
+  --bs-btn-active-color: var(--bb-lot-hero-bola-texto);
+  font-weight: 600;
+}
+
+.bb-hero__acoes .btn-outline-light {
+  --bs-btn-color: var(--bb-lot-hero-texto);
+  --bs-btn-border-color: currentColor;
+  --bs-btn-hover-color: var(--bb-lot-hero-bola-texto);
+}
+
+@media (max-width: 767.98px) {
+  .bb-hero {
+    grid-template-columns: 1fr;
+    padding: 1.375rem 1.25rem 1.25rem;
+  }
+
+  .bb-hero__premio {
+    text-align: left;
+  }
+}
+
+/* Valores de prêmio em destaque (ouro) */
+.bb-premio {
+  color: var(--bb-ouro);
+  font-weight: 700;
+}
+
+/* 5.x Últimos resultados (tela inicial) ----------------------------------- */
+.bb-resultados {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(15.5rem, 100%), 1fr));
+}
+
+.bb-resultado {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--bb-border);
+  border-top: 4px solid var(--bb-lot);
+  border-radius: var(--bb-radius);
+  background: var(--bb-surface);
+  box-shadow: var(--bb-shadow-sm);
+  transition: box-shadow var(--bb-transition), transform var(--bb-transition);
+}
+
+.bb-resultado:hover {
+  box-shadow: var(--bb-shadow);
+  transform: translateY(-1px);
+}
+
+.bb-resultado__topo {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  padding: .875rem 1rem .5rem;
+}
+
+.bb-resultado__nome {
+  margin: 0;
+  font-family: var(--bb-font-display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--bb-lot-texto);
+}
+
+.bb-resultado__concurso {
+  display: block;
+  font-size: .75rem;
+  color: var(--bb-text-muted);
+}
+
+.bb-resultado__corpo {
+  flex: 1;
+  padding: .25rem 1rem .875rem;
+}
+
+.bb-resultado__rodape {
+  padding: .625rem 1rem;
+  border-top: 1px solid var(--bb-border);
+  font-size: .8125rem;
+}
+
+.bb-resultado__rodape a {
+  color: var(--bb-lot-texto);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.bb-resultado__rodape a:hover {
+  text-decoration: underline;
 }
 
 /* Impressão: só a planilha, em preto e branco, sem menu nem botões. */

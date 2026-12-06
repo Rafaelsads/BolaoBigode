@@ -3,6 +3,9 @@
 @{
     var menu = MenuPrincipal.Criar(ViewContext);
     var titulo = ViewData["Title"] as string ?? "Início";
+    // Páginas de uma modalidade (geração, resultados, concurso) informam a
+    // loteria: o conteúdo inteiro passa a usar as cores dela.
+    var loteriaPagina = ViewData["Loteria"] as BolaoBigode.Domain.Loterias.Loteria;
 }
 <!DOCTYPE html>
 <html lang="pt-BR" data-bs-theme="light">
@@ -13,6 +16,7 @@
     <meta name="description" content="Bolão no Bigode: participantes, jogos e comprovantes de cada concurso." />
     <title>@titulo · Bolão no Bigode</title>
     <link rel="icon" href="~/favicon.ico" />
+    <link rel="preload" href="~/lib/jost/files/jost-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
     @*
         asp-append-version garante que a URL mude sempre que o arquivo mudar.
         Sem isso o navegador reutiliza do cache a versão anterior do Bootstrap
@@ -102,7 +106,7 @@
                             @foreach (var item in grupo)
                             {
                                 <li>
-                                    <a class="bb-menu__link"
+                                    <a class="bb-menu__link @item.ClasseCss"
                                        asp-controller="@item.Controller"
                                        asp-action="@item.Action"
                                        asp-route-TipoConcurso="@item.TipoConcurso"
@@ -118,10 +122,16 @@
             </div>
         </aside>
 
-        <main id="conteudo" class="bb-main">
+        <main id="conteudo" class="bb-main @loteriaPagina?.ClasseCss">
             <header class="bb-page-header">
                 <div>
-                    <h1 class="bb-page-title">@titulo</h1>
+                    <h1 class="bb-page-title">
+                        @if (loteriaPagina != null)
+                        {
+                            <span class="bb-page-title__lot" aria-hidden="true"><i class="bi @loteriaPagina.Icone"></i></span>
+                        }
+                        <span>@titulo</span>
+                    </h1>
                     @if (ViewData["Subtitulo"] is string subtitulo && !string.IsNullOrWhiteSpace(subtitulo))
                     {
                         <p class="bb-page-subtitle">@subtitulo</p>

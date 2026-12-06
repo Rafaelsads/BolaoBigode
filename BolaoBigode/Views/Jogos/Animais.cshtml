@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = Model.Titulo;
     ViewData["Subtitulo"] = "Milhares de 4 dígitos geradas a partir dos sorteios anteriores.";
+    ViewData["Loteria"] = CatalogoLoterias.Obter(TipoConcurso.JogoDosAnimais);
     var milhares = Model.Milhares;
     var historicoMilhar = Model.Resultado.MilharHistorico;
     var historicoCentena = Model.Resultado.CentenaHistorico;

@@ -42,13 +42,27 @@
                         @foreach (var c in Model)
                         {
                             <tr>
-                                <th scope="row">
+                                <th scope="row" class="@CatalogoLoterias.ClasseCss(c.Loteria)">
+                                    <span class="bb-lot-ponto me-1" aria-hidden="true"></span>
                                     <a asp-action="Editar" asp-route-id="@c.Id">@c.Titulo</a>
                                     <span class="d-block small text-body-secondary fw-normal">
                                         @c.Nome@(c.DataSorteio.HasValue ? " · " + c.DataSorteio.Value.ToString("dd/MM/yyyy", cultura) : null)
                                     </span>
                                 </th>
-                                <td>@c.Situacao</td>
+                                <td>
+                                    @switch (c.Situacao)
+                                    {
+                                        case SituacaoConcurso.Arrecadando:
+                                            <span class="bb-status bb-status--pendente"><i class="bi bi-piggy-bank" aria-hidden="true"></i> Arrecadando</span>
+                                            break;
+                                        case SituacaoConcurso.Apostado:
+                                            <span class="bb-status bb-status--info"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Apostado</span>
+                                            break;
+                                        default:
+                                            <span class="bb-status bb-status--ok"><i class="bi bi-flag" aria-hidden="true"></i> Encerrado</span>
+                                            break;
+                                    }
+                                </td>
                                 <td class="text-end">@c.Participantes.Count</td>
                                 <td class="text-end">@c.TotalArrecadado.ToString("C", cultura)</td>
                                 <td class="text-end">@c.Jogos.Count</td>

@@ -18,6 +18,9 @@ namespace BolaoBigode.ViewModels
         /// </summary>
         public int? TipoConcurso { get; init; }
 
+        /// <summary>Classes das cores da modalidade (itens de loteria); <c>null</c> nos demais.</summary>
+        public string ClasseCss { get; init; }
+
         /// <summary>Agrupamento exibido como cabeçalho de seção no menu lateral.</summary>
         public string Grupo { get; init; }
 

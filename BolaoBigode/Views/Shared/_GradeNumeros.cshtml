@@ -35,7 +35,7 @@ else
                 <span class="bb-jogo__indice">@((i + 1).ToString("000"))</span>
                 @foreach (var numero in jogos[i].Split(','))
                 {
-                    <span class="bb-bola">@(int.TryParse(numero, out var n) ? n.ToString("00") : numero)</span>
+                    <span class="bb-bola bb-bola--escolhida">@(int.TryParse(numero, out var n) ? n.ToString("00") : numero)</span>
                 }
             </li>
         }

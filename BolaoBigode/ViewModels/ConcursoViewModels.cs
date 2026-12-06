@@ -70,7 +70,13 @@ namespace BolaoBigode.ViewModels
         public ConcursoViewModel Atual { get; init; }
 
         public int TotalConcursos { get; init; }
+
+        /// <summary>Último resultado oficial de cada modalidade com histórico.</summary>
+        public IReadOnlyList<UltimoResultado> UltimosResultados { get; init; } = new List<UltimoResultado>();
     }
+
+    /// <summary>Resultado mais recente de uma modalidade, para os cartões da tela inicial.</summary>
+    public record UltimoResultado(Loteria Loteria, ConcursoOficial Concurso);
 
     /// <summary>Formulário de cadastro/edição de concurso (administração).</summary>
     public class ConcursoFormViewModel

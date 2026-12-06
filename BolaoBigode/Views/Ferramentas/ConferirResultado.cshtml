@@ -76,6 +76,8 @@
         .ThenByDescending(p => p.ValorConhecido)
         .ToList();
 
+    @:<div class="@conferencia.Loteria.ClasseCss">
+
     <section class="row g-3 g-lg-4 mt-2" aria-label="Resumo da conferência">
         <div class="col-sm-6 col-xl-3">
             <article class="bb-kpi">
@@ -216,6 +218,8 @@
             </div>
         </div>
     </section>
+
+    @:</div>
 }
 
 @section Scripts {

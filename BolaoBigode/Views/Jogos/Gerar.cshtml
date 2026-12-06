@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = Model.Loteria.Nome;
     ViewData["Subtitulo"] = Model.Subtitulo;
+    ViewData["Loteria"] = Model.Loteria;
     bool Ativa(string id) => Model.Abas.Any(a => a.Id == id && a.Ativa);
     string Painel(string id) => Ativa(id) ? "tab-pane fade show active" : "tab-pane fade";
 }
