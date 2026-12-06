@@ -195,6 +195,27 @@ public class BolaoTests
     }
 
     [Fact]
+    public void Com_premios_por_faixa_o_premio_do_concurso_nao_vale_como_faixa_principal()
+    {
+        var servico = new ConcursoService(new ConferenciaService(Options.Create(new PremiacaoOptions())));
+        var concurso = new Concurso
+        {
+            Loteria = TipoConcurso.Quina,
+            Resultado = "1,2,3,4,5",
+            Premio = 1_264m,   // total ganho gravado no concurso
+            PremiosFaixa = new Dictionary<int, decimal> { [2] = 4m, [3] = 60m, [4] = 1_200m },
+            Jogos = new List<string> { "1,2,3,4,5", "1,2,3,4,70" }
+        };
+
+        var (conferencia, erro) = servico.Conferir(concurso);
+
+        Assert.Null(erro);
+        Assert.Null(conferencia.ResumoFaixas.Single(f => f.Acertos == 5).ValorUnitario);
+        Assert.Equal(1_200m, conferencia.TotalPremio);
+        Assert.True(conferencia.PossuiValoresIndefinidos);
+    }
+
+    [Fact]
     public void Sem_resultado_nao_confere()
     {
         var servico = new ConcursoService(new ConferenciaService(Options.Create(new PremiacaoOptions())));

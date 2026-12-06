@@ -186,7 +186,11 @@ namespace BolaoBigode.Services.Bolao
 
             try
             {
-                var resultado = _conferencia.Conferir(concurso.Loteria, concurso.Resultado, string.Join("|", concurso.Jogos), concurso.Premio, concurso.PremiosFaixa);
+                // Com valores por faixa informados, o "Prêmio" do concurso pode ser o total
+                // ganho pelo bolão; não serve mais de valor da faixa principal.
+                var premioPrincipal = concurso.PremiosFaixa.Count > 0 ? 0 : concurso.Premio;
+                var resultado = _conferencia.Conferir(concurso.Loteria, concurso.Resultado, string.Join("|", concurso.Jogos),
+                    premioPrincipal, concurso.PremiosFaixa);
                 return (resultado, null);
             }
             catch (Exception ex) when (ex is InvalidOperationException or FormatException)

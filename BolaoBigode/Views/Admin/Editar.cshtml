@@ -453,6 +453,16 @@
                     Informe os valores do rateio divulgados pela Caixa; deixe em branco a faixa ainda sem valor.
                     Os valores são usados na conferência dos jogos na página do concurso.
                 </p>
+                <div class="form-check mb-3">
+                    <input id="atualizarPremio" name="atualizarPremio" type="checkbox" value="true" class="form-check-input" checked />
+                    <label for="atualizarPremio" class="form-check-label">
+                        Atualizar o prêmio do concurso com o total ganho pelo bolão
+                    </label>
+                    <p class="bb-hint mb-0">
+                        Hoje o prêmio do concurso é <strong>@atual.Premio.ToString("C", cultura)</strong>. Ele é a base da
+                        divisão entre participantes, administrador e fundo de reserva.
+                    </p>
+                </div>
                 <button type="submit" class="btn btn-primary">
                     <i class="bi bi-check-lg" aria-hidden="true"></i>
                     Salvar prêmios

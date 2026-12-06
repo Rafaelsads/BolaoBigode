@@ -244,9 +244,10 @@ namespace BolaoBigode.Controllers
         /// Grava o valor do prêmio de cada faixa de acertos (campo vazio = não
         /// informado). Só disponível com jogos e resultado já salvos.
         /// </summary>
+        /// <param name="atualizarPremio">Grava o total ganho pelo bolão como prêmio do concurso (base do rateio).</param>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult SalvarPremiosFaixa(string id, Dictionary<int, decimal?> valores)
+        public IActionResult SalvarPremiosFaixa(string id, Dictionary<int, decimal?> valores, bool atualizarPremio)
         {
             var concurso = _concursos.Obter(id);
 
@@ -278,9 +279,29 @@ namespace BolaoBigode.Controllers
                     .ToDictionary(v => v.Key, v => v.Value.Value);
 
                 _concursos.DefinirPremiosFaixa(id, informados);
-                TempData["Mensagem"] = informados.Count == 0
+                var mensagem = informados.Count == 0
                     ? "Valores dos prêmios removidos."
                     : $"Valores dos prêmios salvos para {informados.Count} faixa(s).";
+
+                if (atualizarPremio && informados.Count > 0)
+                {
+                    concurso.PremiosFaixa = informados;
+                    var conferencia = _servico.Conferir(concurso).Conferencia;
+
+                    if (conferencia != null)
+                    {
+                        concurso.Premio = conferencia.TotalPremio;
+                        _concursos.Salvar(concurso);
+                        mensagem += $" Prêmio do concurso atualizado para {concurso.Premio:C} (total ganho pelo bolão).";
+
+                        if (conferencia.PossuiValoresIndefinidos)
+                        {
+                            mensagem += " Ainda há faixa premiada sem valor informado.";
+                        }
+                    }
+                }
+
+                TempData["Mensagem"] = mensagem;
             }
 
             return Redirect(Url.Action(nameof(Editar), new { id }) + "#premios-faixa");
