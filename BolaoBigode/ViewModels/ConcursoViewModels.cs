@@ -27,15 +27,21 @@ namespace BolaoBigode.ViewModels
         /// <param name="resultados">Quando informado e o concurso não tiver resultado digitado, usa o oficial pelo nº do concurso.</param>
         public static ConcursoViewModel Criar(Concurso concurso, ConcursoService servico, Data.IResultadosOficiais resultados = null)
         {
+            var encontrado = string.IsNullOrWhiteSpace(concurso.Resultado) && concurso.NumeroConcurso.HasValue && resultados != null
+                ? resultados.ObterConcurso(concurso.Loteria, concurso.NumeroConcurso.Value)
+                : null;
+
+            return CriarComOficial(concurso, servico, encontrado);
+        }
+
+        /// <param name="encontrado">Resultado oficial do concurso, já buscado; vale só quando não há resultado digitado.</param>
+        public static ConcursoViewModel CriarComOficial(Concurso concurso, ConcursoService servico, ConcursoOficial encontrado)
+        {
             var oficial = false;
-            if (string.IsNullOrWhiteSpace(concurso.Resultado) && concurso.NumeroConcurso.HasValue && resultados != null)
+            if (string.IsNullOrWhiteSpace(concurso.Resultado) && encontrado != null)
             {
-                var encontrado = resultados.ObterConcurso(concurso.Loteria, concurso.NumeroConcurso.Value);
-                if (encontrado != null)
-                {
-                    concurso.Resultado = encontrado.ResultadoOrdenado;
-                    oficial = true;
-                }
+                concurso.Resultado = encontrado.ResultadoOrdenado;
+                oficial = true;
             }
 
             var (conferencia, erro) = servico.Conferir(concurso);

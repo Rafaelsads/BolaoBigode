@@ -1,37 +1,67 @@
-using BolaoBigode.Domain.Conferencia;
+using BolaoBigode.Data;
+using BolaoBigode.Domain.Bolao;
 using BolaoBigode.Domain.Loterias;
+using BolaoBigode.Services.Bolao;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 
 namespace BolaoBigode.ViewModels
 {
-    /// <summary>View model do formulário de conferência de resultado.</summary>
+    /// <summary>
+    /// Tela "Conferir resultado": os concursos do bolão que já têm jogos e
+    /// resultado, com os jogos conferidos e os prêmios ganhos.
+    /// </summary>
     public class ConferirResultadoViewModel
     {
-        [Display(Name = "Loteria")]
-        public TipoConcurso TipoConcurso { get; set; } = TipoConcurso.LotoFacil;
+        /// <summary>Concursos conferidos, do sorteio mais recente para o mais antigo.</summary>
+        public IReadOnlyList<ConcursoViewModel> Conferidos { get; init; } = new List<ConcursoViewModel>();
 
-        [Display(Name = "Prêmio da faixa principal (R$)")]
-        [Range(0, 999999999999.99, ErrorMessage = "Informe um valor de prêmio maior ou igual a zero.")]
-        public decimal Premio { get; set; }
+        /// <summary>Concurso exibido; <c>null</c> quando nenhum concurso foi conferido ainda.</summary>
+        public ConcursoViewModel Selecionado { get; init; }
 
-        [Display(Name = "Resultado do sorteio")]
-        [Required(ErrorMessage = "Informe as dezenas sorteadas.")]
-        public string Resultado { get; set; }
+        /// <summary>
+        /// Confere os concursos que têm jogos e resultado (o digitado ou, sem ele,
+        /// o oficial pelo nº do concurso) e seleciona o pedido em
+        /// <paramref name="id"/> ou, sem ele, o mais recente.
+        /// </summary>
+        /// <param name="concursos">Do sorteio mais recente para o mais antigo.</param>
+        /// <returns><c>null</c> quando <paramref name="id"/> não é de um concurso conferido.</returns>
+        public static ConferirResultadoViewModel Criar(IEnumerable<Concurso> concursos, string id, ConcursoService servico, IResultadosOficiais resultados)
+        {
+            var candidatos = concursos
+                .Where(c => c.Jogos.Count > 0
+                    && CatalogoLoterias.Existe(c.Loteria)
+                    && CatalogoLoterias.Obter(c.Loteria).PermiteConferencia)
+                .ToList();
 
-        [Display(Name = "Jogos realizados")]
-        [Required(ErrorMessage = "Informe os jogos realizados.")]
-        public string Jogos { get; set; }
+            // Uma consulta por loteria, e não uma por concurso.
+            var oficiais = candidatos
+                .Where(c => string.IsNullOrWhiteSpace(c.Resultado) && c.NumeroConcurso.HasValue)
+                .GroupBy(c => c.Loteria)
+                .ToDictionary(g => g.Key, g => resultados.ObterConcursos(g.Key, g.Select(c => c.NumeroConcurso.Value).ToList()));
 
-        /// <summary>Resultado do processamento; <c>null</c> antes do primeiro envio.</summary>
-        public ConferenciaResultado Conferencia { get; set; }
+            var conferidos = candidatos
+                .Select(c => ConcursoViewModel.CriarComOficial(c, servico, OficialDe(c, oficiais)))
+                .Where(c => c.Conferencia != null)
+                .ToList();
 
-        public bool Processado => Conferencia != null;
+            var selecionado = string.IsNullOrEmpty(id)
+                ? conferidos.FirstOrDefault()
+                : conferidos.Find(c => c.Concurso.Id == id);
 
-        /// <summary>Modalidades disponíveis no seletor.</summary>
-        public IReadOnlyList<Loteria> Loterias { get; } =
-            CatalogoLoterias.Todas.Where(l => l.PermiteConferencia).ToList();
+            if (!string.IsNullOrEmpty(id) && selecionado == null)
+            {
+                return null;
+            }
+
+            return new ConferirResultadoViewModel { Conferidos = conferidos, Selecionado = selecionado };
+        }
+
+        private static ConcursoOficial OficialDe(Concurso concurso, Dictionary<TipoConcurso, IReadOnlyDictionary<int, ConcursoOficial>> oficiais) =>
+            concurso.NumeroConcurso.HasValue && oficiais.TryGetValue(concurso.Loteria, out var daLoteria)
+                ? daLoteria.GetValueOrDefault(concurso.NumeroConcurso.Value)
+                : null;
     }
 
     /// <summary>View model da tela de conversão da string colada do site da Caixa.</summary>

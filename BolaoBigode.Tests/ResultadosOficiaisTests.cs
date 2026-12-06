@@ -217,4 +217,28 @@ public class ImportacaoResultadosTests
         Assert.Throws<InvalidOperationException>(() =>
             Executar(r => r.Adicionar(TipoConcurso.MegaSena, new[] { new[] { 31, 32, 33, 34, 35, 36 } }, 3, null)));
     }
+
+    [Fact]
+    public void Busca_varios_concursos_de_uma_vez_e_ignora_os_que_nao_estao_no_historico()
+    {
+        Executar(r => r.Importar(TipoConcurso.MegaSena, new[] { R(1, 1, 2, 3, 4, 5, 6), R(2, 7, 8, 9, 10, 11, 12), R(3, 18, 17, 16, 15, 14, 13) }));
+
+        var encontrados = Executar(r => r.ObterConcursos(TipoConcurso.MegaSena, new[] { 1, 3, 3, 99 }));
+
+        Assert.Equal(new[] { 1, 3 }, encontrados.Keys.OrderBy(n => n));
+        Assert.Equal("13,14,15,16,17,18", encontrados[3].ResultadoOrdenado);
+        Assert.Empty(Executar(r => r.ObterConcursos(TipoConcurso.LotoFacil, new[] { 1 })));
+        Assert.Empty(Executar(r => r.ObterConcursos(TipoConcurso.MegaSena, Array.Empty<int>())));
+    }
+
+    [Fact]
+    public void Busca_em_lote_acha_sorteio_sem_numero_pela_sequencia()
+    {
+        Executar(r => r.Adicionar(TipoConcurso.MegaSena, new[] { new[] { 60, 50, 40, 30, 20, 10 } }, null, null));
+
+        var encontrados = Executar(r => r.ObterConcursos(TipoConcurso.MegaSena, new[] { 1 }));
+
+        Assert.Equal("10,20,30,40,50,60", encontrados[1].ResultadoOrdenado);
+        Assert.Equal("10,20,30,40,50,60", Executar(r => r.ObterConcurso(TipoConcurso.MegaSena, 1)).ResultadoOrdenado);
+    }
 }

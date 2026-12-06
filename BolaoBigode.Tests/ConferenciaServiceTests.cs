@@ -35,6 +35,22 @@ public class ConferenciaServiceTests
     }
 
     [Fact]
+    public void Faixa_sem_jogo_premiado_mostra_o_valor_informado()
+    {
+        // Só o jogo de 2 acertos é premiado; a faixa de 3 tem valor, mas nenhum jogo.
+        var informados = new Dictionary<int, decimal> { [2] = 4.34m, [3] = 60m };
+
+        var resultado = CriarServico().Conferir(TipoConcurso.Quina, "1,2,3,4,5", "1,2,70,71,72", 0m, informados);
+
+        var faixa3 = resultado.ResumoFaixas.Single(f => f.Acertos == 3);
+        Assert.Equal(0, faixa3.Quantidade);
+        Assert.Equal(60m, faixa3.ValorUnitario);
+        Assert.Null(resultado.ResumoFaixas.Single(f => f.Acertos == 4).ValorUnitario);
+        Assert.Equal(4.34m, resultado.TotalPremio);
+        Assert.False(resultado.PossuiValoresIndefinidos);
+    }
+
+    [Fact]
     public void Quina_usa_os_valores_informados_de_2_a_5_acertos()
     {
         var jogos = string.Join("\n", "1,2,70,71,72", "1,2,3,70,71", "1,2,3,4,70");

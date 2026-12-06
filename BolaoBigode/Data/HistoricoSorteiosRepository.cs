@@ -48,6 +48,12 @@ namespace BolaoBigode.Data
 
         /// <summary>Resultado de um concurso; <c>null</c> quando não está no histórico.</summary>
         ConcursoOficial ObterConcurso(TipoConcurso tipo, int numero);
+
+        /// <summary>
+        /// Resultados de vários concursos numa só consulta, pelo número. Os que
+        /// não estão no histórico ficam fora do dicionário.
+        /// </summary>
+        IReadOnlyDictionary<int, ConcursoOficial> ObterConcursos(TipoConcurso tipo, IReadOnlyCollection<int> numeros);
     }
 
     /// <summary>
@@ -292,14 +298,30 @@ namespace BolaoBigode.Data
             return new PaginaResultados(Agrupar(linhas), total, pagina, tamanhoPagina);
         }
 
-        public ConcursoOficial ObterConcurso(TipoConcurso tipo, int numero)
+        public ConcursoOficial ObterConcurso(TipoConcurso tipo, int numero) =>
+            ObterConcursos(tipo, new[] { numero }).GetValueOrDefault(numero);
+
+        public IReadOnlyDictionary<int, ConcursoOficial> ObterConcursos(TipoConcurso tipo, IReadOnlyCollection<int> numeros)
         {
+            var procurados = (numeros ?? Array.Empty<int>()).Distinct().ToList();
+
+            if (procurados.Count == 0)
+            {
+                return new Dictionary<int, ConcursoOficial>();
+            }
+
+            // Sorteios sem número de concurso (histórico antigo) são achados pela sequência.
             var linhas = _db.Sorteios.AsNoTracking()
-                .Where(s => s.Loteria == tipo && (s.NumeroConcurso == numero || (s.NumeroConcurso == null && s.Sequencia == numero)))
-                .OrderBy(s => s.Extracao)
+                .Where(s => s.Loteria == tipo
+                    && ((s.NumeroConcurso != null && procurados.Contains(s.NumeroConcurso.Value))
+                        || (s.NumeroConcurso == null && procurados.Contains(s.Sequencia))))
                 .ToList();
 
-            return linhas.Count == 0 ? null : Agrupar(linhas)[0];
+            // Se o mesmo número aparecer das duas formas, vale o sorteio numerado.
+            return Agrupar(linhas.Where(s => s.NumeroConcurso != null))
+                .Concat(Agrupar(linhas.Where(s => s.NumeroConcurso == null)))
+                .GroupBy(c => c.Numero)
+                .ToDictionary(g => g.Key, g => g.First());
         }
 
         private static List<ConcursoOficial> Agrupar(IEnumerable<SorteioEntidade> linhas) =>

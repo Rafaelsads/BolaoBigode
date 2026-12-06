@@ -1,58 +1,35 @@
-using BolaoBigode.Services.Conferencia;
+using BolaoBigode.Data;
+using BolaoBigode.Services.Bolao;
 using BolaoBigode.Services.Conversao;
 using BolaoBigode.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
-using System;
 
 namespace BolaoBigode.Controllers
 {
-    /// <summary>Ferramentas de apoio: conferência de resultados e conversão de texto.</summary>
+    /// <summary>Ferramentas de apoio: conferência dos concursos e conversão de texto.</summary>
     public class FerramentasController : Controller
     {
-        private readonly ConferenciaService _conferencia;
-        private readonly ILogger<FerramentasController> _logger;
+        private readonly IConcursoRepository _concursos;
+        private readonly ConcursoService _servico;
+        private readonly IResultadosOficiais _resultados;
 
-        public FerramentasController(ConferenciaService conferencia, ILogger<FerramentasController> logger)
+        public FerramentasController(IConcursoRepository concursos, ConcursoService servico, IResultadosOficiais resultados)
         {
-            _conferencia = conferencia;
-            _logger = logger;
+            _concursos = concursos;
+            _servico = servico;
+            _resultados = resultados;
         }
 
+        /// <summary>
+        /// Jogos dos concursos já sorteados, conferidos com o resultado, e os
+        /// prêmios ganhos. Sem <paramref name="id"/>, mostra o mais recente.
+        /// </summary>
         [HttpGet]
-        public IActionResult ConferirResultado()
+        public IActionResult ConferirResultado(string id)
         {
-            return View(new ConferirResultadoViewModel());
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult ConferirResultado(ConferirResultadoViewModel modelo)
-        {
-            modelo ??= new ConferirResultadoViewModel();
-
-            if (!ModelState.IsValid)
-            {
-                return View(modelo);
-            }
-
-            try
-            {
-                modelo.Conferencia = _conferencia.Conferir(modelo.TipoConcurso, modelo.Resultado, modelo.Jogos, modelo.Premio);
-            }
-            catch (InvalidOperationException ex)
-            {
-                ModelState.AddModelError(string.Empty, ex.Message);
-            }
-            catch (Exception ex) when (ex is FormatException or ArgumentException or OverflowException)
-            {
-                _logger.LogWarning(ex, "Falha ao conferir os jogos informados");
-                ModelState.AddModelError(string.Empty,
-                    "Não foi possível interpretar os jogos. Use apenas dezenas separadas por vírgula e um jogo por linha (ou separados por \"|\").");
-            }
-
-            return View(modelo);
+            var modelo = ConferirResultadoViewModel.Criar(_concursos.Listar(), id, _servico, _resultados);
+            return modelo == null ? NotFound() : View(modelo);
         }
 
         [Authorize]

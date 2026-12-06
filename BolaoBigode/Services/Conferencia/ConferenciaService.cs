@@ -83,7 +83,7 @@ namespace BolaoBigode.Services.Conferencia
                 throw new InvalidOperationException("Informe ao menos um jogo para conferir.");
             }
 
-            return new ConferenciaResultado(loteria, sorteadas, conferidos, frequencia);
+            return new ConferenciaResultado(loteria, sorteadas, conferidos, frequencia, valores);
         }
 
         /// <summary>

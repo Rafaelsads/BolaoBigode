@@ -7,11 +7,16 @@ namespace BolaoBigode.Domain.Conferencia
     /// <summary>Resultado da conferência de um conjunto de jogos contra um sorteio.</summary>
     public class ConferenciaResultado
     {
+        /// <param name="valoresPorFaixa">
+        /// Valor de cada prêmio por faixa de acertos (<c>null</c> quando depende
+        /// de rateio não informado). Vale também para as faixas sem jogos premiados.
+        /// </param>
         public ConferenciaResultado(
             Loteria loteria,
             IReadOnlyList<int> dezenasSorteadas,
             IReadOnlyList<JogoConferido> jogos,
-            IReadOnlyDictionary<int, long> frequenciaDezenas)
+            IReadOnlyDictionary<int, long> frequenciaDezenas,
+            IReadOnlyDictionary<int, decimal?> valoresPorFaixa)
         {
             Loteria = loteria;
             DezenasSorteadas = dezenasSorteadas;
@@ -20,12 +25,10 @@ namespace BolaoBigode.Domain.Conferencia
 
             ResumoFaixas = loteria.FaixasPremiadas
                 .OrderByDescending(acertos => acertos)
-                .Select(acertos =>
-                {
-                    var faixas = jogos.SelectMany(j => j.Faixas).Where(f => f.Acertos == acertos).ToList();
-                    var valorUnitario = faixas.Select(f => f.ValorUnitario).FirstOrDefault();
-                    return new FaixaApurada(acertos, faixas.Sum(f => f.Quantidade), valorUnitario);
-                })
+                .Select(acertos => new FaixaApurada(
+                    acertos,
+                    jogos.SelectMany(j => j.Faixas).Where(f => f.Acertos == acertos).Sum(f => f.Quantidade),
+                    valoresPorFaixa.GetValueOrDefault(acertos)))
                 .ToList();
         }
 
@@ -47,6 +50,9 @@ namespace BolaoBigode.Domain.Conferencia
         public IReadOnlyDictionary<int, long> FrequenciaDezenas { get; }
 
         public long TotalApostasSimples => Jogos.Sum(j => j.ApostasSimples);
+
+        /// <summary>Maior quantidade de dezenas sorteadas acertadas por um mesmo jogo.</summary>
+        public int MaiorAcerto => Jogos.Count == 0 ? 0 : Jogos.Max(j => j.Acertos.Count);
 
         /// <summary>Soma dos prêmios com valor conhecido.</summary>
         public decimal TotalPremio => ResumoFaixas.Sum(f => f.ValorTotal ?? 0);
