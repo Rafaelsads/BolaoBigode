@@ -22,9 +22,14 @@ namespace BolaoBigode.Services.Conferencia
         /// <param name="resultado">Dezenas sorteadas, separadas por vírgula.</param>
         /// <param name="jogos">Um jogo por linha ou separados por "|".</param>
         /// <param name="premioPrincipal">Valor da faixa máxima (0 = não informado).</param>
+        /// <param name="valoresInformados">
+        /// Valor de cada faixa (acertos → valor por aposta) informado pelo administrador;
+        /// tem prioridade sobre os valores fixos e o prêmio principal.
+        /// </param>
         /// <exception cref="InvalidOperationException">Entrada fora das regras da modalidade (mensagem para o usuário).</exception>
         /// <exception cref="FormatException">Texto com itens não numéricos.</exception>
-        public ConferenciaResultado Conferir(TipoConcurso tipo, string resultado, string jogos, decimal premioPrincipal)
+        public ConferenciaResultado Conferir(TipoConcurso tipo, string resultado, string jogos, decimal premioPrincipal,
+            IReadOnlyDictionary<int, decimal> valoresInformados = null)
         {
             var loteria = CatalogoLoterias.Obter(tipo);
 
@@ -44,7 +49,7 @@ namespace BolaoBigode.Services.Conferencia
 
             ValidarIntervalo(loteria, sorteadas, "O resultado");
 
-            var valores = ValoresPorFaixa(loteria, premioPrincipal);
+            var valores = ValoresPorFaixa(loteria, premioPrincipal, valoresInformados);
             var conferidos = new List<JogoConferido>();
             var frequencia = new SortedDictionary<int, long>();
             var numeroJogo = 0;
@@ -105,7 +110,8 @@ namespace BolaoBigode.Services.Conferencia
             return new JogoConferido(dezenas, acertos, Combinatoria.Combinacoes(n, k), faixas);
         }
 
-        private IReadOnlyDictionary<int, decimal?> ValoresPorFaixa(Loteria loteria, decimal premioPrincipal)
+        private IReadOnlyDictionary<int, decimal?> ValoresPorFaixa(Loteria loteria, decimal premioPrincipal,
+            IReadOnlyDictionary<int, decimal> valoresInformados)
         {
             _premiacao.ValoresFixos.TryGetValue(loteria.Tipo, out var fixos);
             var faixaMaxima = loteria.FaixasPremiadas.Max();
@@ -114,6 +120,11 @@ namespace BolaoBigode.Services.Conferencia
                 faixa => faixa,
                 faixa =>
                 {
+                    if (valoresInformados != null && valoresInformados.TryGetValue(faixa, out var informado))
+                    {
+                        return (decimal?)informado;
+                    }
+
                     if (fixos != null && fixos.TryGetValue(faixa, out var valor))
                     {
                         return (decimal?)valor;

@@ -371,6 +371,32 @@ namespace BolaoBigode.Data.Migracoes
                         });
                 });
 
+            modelBuilder.Entity("BolaoBigode.Data.PremioFaixaEntidade", b =>
+                {
+                    b.Property<int>("ConcursoId")
+                        .HasColumnType("integer")
+                        .HasColumnName("concurso_id");
+
+                    b.Property<int>("Acertos")
+                        .HasColumnType("integer")
+                        .HasColumnName("acertos");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("ConcursoId", "Acertos")
+                        .HasName("pk_premios_faixa");
+
+                    b.ToTable("premios_faixa", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_premios_faixa_acertos", "acertos > 0");
+
+                            t.HasCheckConstraint("ck_premios_faixa_valor", "valor >= 0");
+                        });
+                });
+
             modelBuilder.Entity("BolaoBigode.Data.SorteioEntidade", b =>
                 {
                     b.Property<long>("Id")
@@ -523,6 +549,18 @@ namespace BolaoBigode.Data.Migracoes
                     b.Navigation("Participante");
                 });
 
+            modelBuilder.Entity("BolaoBigode.Data.PremioFaixaEntidade", b =>
+                {
+                    b.HasOne("BolaoBigode.Data.ConcursoEntidade", "Concurso")
+                        .WithMany("PremiosFaixa")
+                        .HasForeignKey("ConcursoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_premios_faixa_concursos_concurso_id");
+
+                    b.Navigation("Concurso");
+                });
+
             modelBuilder.Entity("BolaoBigode.Data.ComprovanteEntidade", b =>
                 {
                     b.Navigation("Conteudo");
@@ -539,6 +577,8 @@ namespace BolaoBigode.Data.Migracoes
                     b.Navigation("Jogos");
 
                     b.Navigation("Pix");
+
+                    b.Navigation("PremiosFaixa");
                 });
 
             modelBuilder.Entity("BolaoBigode.Data.ParticipanteEntidade", b =>

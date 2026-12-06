@@ -102,6 +102,12 @@
                         <li>@faixa.Quantidade prêmio(s) de @faixa.Acertos acertos@(faixa.ValorUnitario.HasValue ? $" · {Moeda(faixa.ValorUnitario.Value)} cada" : " · valor do rateio a confirmar")</li>
                     }
                 </ul>
+                @if (conferencia.TotalPremio > 0)
+                {
+                    <p class="fw-semibold mt-2 mb-0">
+                        Total ganho: @Moeda(conferencia.TotalPremio)@(conferencia.PossuiValoresIndefinidos ? " (mais as faixas a confirmar)" : null)
+                    </p>
+                }
             }
         </div>
     </section>

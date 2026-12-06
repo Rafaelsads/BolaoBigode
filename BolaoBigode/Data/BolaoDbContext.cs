@@ -32,6 +32,8 @@ namespace BolaoBigode.Data
 
         public DbSet<PixRecebidoEntidade> PixRecebidos => Set<PixRecebidoEntidade>();
 
+        public DbSet<PremioFaixaEntidade> PremiosFaixa => Set<PremioFaixaEntidade>();
+
         protected override void OnModelCreating(ModelBuilder modelo)
         {
             modelo.Entity<ConcursoEntidade>(e =>
@@ -110,6 +112,18 @@ namespace BolaoBigode.Data
                 e.HasOne(c => c.Conteudo).WithOne().HasForeignKey<ComprovanteConteudoEntidade>(c => c.ComprovanteId).OnDelete(DeleteBehavior.Cascade);
             });
 
+            modelo.Entity<PremioFaixaEntidade>(e =>
+            {
+                e.HasKey(p => new { p.ConcursoId, p.Acertos });
+                e.Property(p => p.Valor).HasPrecision(16, 2);
+                e.HasOne(p => p.Concurso).WithMany(c => c.PremiosFaixa).HasForeignKey(p => p.ConcursoId).OnDelete(DeleteBehavior.Cascade);
+                e.ToTable(t =>
+                {
+                    t.HasCheckConstraint("ck_premios_faixa_acertos", "acertos > 0");
+                    t.HasCheckConstraint("ck_premios_faixa_valor", "valor >= 0");
+                });
+            });
+
             modelo.Entity<ComprovanteConteudoEntidade>(e =>
             {
                 e.HasKey(c => c.ComprovanteId);
@@ -177,6 +191,22 @@ namespace BolaoBigode.Data
         public List<ComprovanteEntidade> Comprovantes { get; set; } = new();
 
         public List<PixRecebidoEntidade> Pix { get; set; } = new();
+
+        public List<PremioFaixaEntidade> PremiosFaixa { get; set; } = new();
+    }
+
+    /// <summary>Valor do prêmio de uma faixa de acertos, informado depois do sorteio.</summary>
+    public class PremioFaixaEntidade
+    {
+        public int ConcursoId { get; set; }
+
+        public ConcursoEntidade Concurso { get; set; }
+
+        /// <summary>Quantidade de acertos da faixa (ex.: 2, 3, 4 ou 5 na Quina).</summary>
+        public int Acertos { get; set; }
+
+        /// <summary>Valor pago por aposta simples premiada nesta faixa.</summary>
+        public decimal Valor { get; set; }
     }
 
     /// <summary>Pessoa que participa do bolão (reaproveitada entre concursos).</summary>

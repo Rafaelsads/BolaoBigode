@@ -186,7 +186,7 @@ namespace BolaoBigode.Services.Bolao
 
             try
             {
-                var resultado = _conferencia.Conferir(concurso.Loteria, concurso.Resultado, string.Join("|", concurso.Jogos), concurso.Premio);
+                var resultado = _conferencia.Conferir(concurso.Loteria, concurso.Resultado, string.Join("|", concurso.Jogos), concurso.Premio, concurso.PremiosFaixa);
                 return (resultado, null);
             }
             catch (Exception ex) when (ex is InvalidOperationException or FormatException)

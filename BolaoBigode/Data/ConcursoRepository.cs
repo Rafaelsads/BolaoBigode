@@ -78,6 +78,14 @@ namespace BolaoBigode.Data
 
         /// <summary>Remove os jogos digitados antes da leitura dos comprovantes.</summary>
         int RemoverJogosSemComprovante(string id);
+
+        // Prêmios por faixa --------------------------------------------------
+
+        /// <summary>
+        /// Substitui os valores de prêmio por faixa (acertos → valor). Faixas
+        /// ausentes deixam de ter valor informado.
+        /// </summary>
+        void DefinirPremiosFaixa(string id, IReadOnlyDictionary<int, decimal> valores);
     }
 
     /// <summary>Implementação com Entity Framework Core e PostgreSQL.</summary>
@@ -452,6 +460,39 @@ namespace BolaoBigode.Data
                 : 0;
 
         // ------------------------------------------------------------------
+        // Prêmios por faixa
+        // ------------------------------------------------------------------
+
+        public void DefinirPremiosFaixa(string id, IReadOnlyDictionary<int, decimal> valores)
+        {
+            ArgumentNullException.ThrowIfNull(valores);
+
+            var concurso = ObterEntidade(id);
+            var existentes = _db.PremiosFaixa.Where(p => p.ConcursoId == concurso.Id).ToList();
+
+            // Um único SaveChanges grava tudo em uma transação e é compatível
+            // com a estratégia de repetição do Npgsql (EnableRetryOnFailure).
+            _db.PremiosFaixa.RemoveRange(existentes.Where(p => !valores.ContainsKey(p.Acertos)));
+
+            foreach (var (acertos, valor) in valores)
+            {
+                var premio = existentes.FirstOrDefault(p => p.Acertos == acertos);
+
+                if (premio == null)
+                {
+                    _db.PremiosFaixa.Add(new PremioFaixaEntidade { ConcursoId = concurso.Id, Acertos = acertos, Valor = valor });
+                }
+                else
+                {
+                    premio.Valor = valor;
+                }
+            }
+
+            concurso.AtualizadoEm = DateTime.UtcNow;
+            _db.SaveChanges();
+        }
+
+        // ------------------------------------------------------------------
 
         private IQueryable<ConcursoEntidade> Consulta() =>
             _db.Concursos
@@ -461,6 +502,7 @@ namespace BolaoBigode.Data
                 .Include(c => c.Jogos)
                 .Include(c => c.Comprovantes)
                 .Include(c => c.ConcursoAnterior)
+                .Include(c => c.PremiosFaixa)
                 .AsSplitQuery();
 
         private static Concurso ParaDominio(ConcursoEntidade e) => new()
@@ -509,7 +551,8 @@ namespace BolaoBigode.Data
             Comprovantes = e.Comprovantes
                 .OrderBy(c => c.EnviadoEm)
                 .Select(c => ParaDominio(c, e.Jogos.Count(j => j.ComprovanteId == c.Id)))
-                .ToList()
+                .ToList(),
+            PremiosFaixa = e.PremiosFaixa.ToDictionary(p => p.Acertos, p => p.Valor)
         };
 
         private static Comprovante ParaDominio(ComprovanteEntidade c, int quantidadeJogos = 0) => new()

@@ -50,7 +50,8 @@ public sealed class PostgresFixture : IDisposable
     }
 
     public BolaoDbContext CriarContexto() => new(new DbContextOptionsBuilder<BolaoDbContext>()
-        .UseNpgsql(Conexao)
+        // Mesma estratégia de repetição do Program.cs: barra transações manuais nos testes também.
+        .UseNpgsql(Conexao, npgsql => npgsql.EnableRetryOnFailure())
         .UseSnakeCaseNamingConvention()
         .Options);
 
@@ -134,6 +135,20 @@ public class ConcursoRepositoryTests
         Assert.Equal("123456", lido.Comprovantes.Single().NumeroCompra);
         Assert.Equal(2, lido.Comprovantes.Single().QuantidadeJogos);
         Assert.Equal("1,2,3,4,5,6", lido.Resultado);
+    }
+
+    [Fact]
+    public void Premios_por_faixa_sao_substituidos_e_mantidos_ao_salvar_o_concurso()
+    {
+        CriarComParticipantes("mega-25-2026");
+
+        Executar(r => r.DefinirPremiosFaixa("mega-25-2026", new Dictionary<int, decimal> { [4] = 1_000m, [5] = 50_000m }));
+        Executar(r => r.DefinirPremiosFaixa("mega-25-2026", new Dictionary<int, decimal> { [4] = 1_234.56m }));
+        Executar(r => r.Salvar(r.Obter("mega-25-2026")));
+
+        var lido = Executar(r => r.Obter("mega-25-2026"));
+
+        Assert.Equal(new Dictionary<int, decimal> { [4] = 1_234.56m }, lido.PremiosFaixa);
     }
 
     [Fact]

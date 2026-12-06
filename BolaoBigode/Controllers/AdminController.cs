@@ -38,6 +38,7 @@ namespace BolaoBigode.Controllers
         private readonly ILeitorExtrato _leitorExtrato;
         private readonly ILeitorComprovante _leitorComprovante;
         private readonly IResultadosOficiais _resultadosOficiais;
+        private readonly ConcursoService _servico;
         private readonly AdminOptions _admin;
         private readonly ILogger<AdminController> _logger;
 
@@ -47,6 +48,7 @@ namespace BolaoBigode.Controllers
             ILeitorExtrato leitorExtrato,
             ILeitorComprovante leitorComprovante,
             IResultadosOficiais resultadosOficiais,
+            ConcursoService servico,
             IOptions<AdminOptions> admin,
             ILogger<AdminController> logger)
         {
@@ -55,6 +57,7 @@ namespace BolaoBigode.Controllers
             _leitorExtrato = leitorExtrato;
             _leitorComprovante = leitorComprovante;
             _resultadosOficiais = resultadosOficiais;
+            _servico = servico;
             _admin = admin.Value;
             _logger = logger;
         }
@@ -147,6 +150,7 @@ namespace BolaoBigode.Controllers
 
             modelo.ResultadoNoHistorico = ResultadoJaNoHistorico(concurso);
             modelo.ConcursosEncerrados = ConcursosEncerrados(concurso.Id);
+            modelo.Conferencia = _servico.Conferir(concurso).Conferencia;
             return View(modelo);
         }
 
@@ -230,6 +234,56 @@ namespace BolaoBigode.Controllers
             _concursos.Excluir(id);
             TempData["Mensagem"] = "Concurso excluído.";
             return RedirectToAction(nameof(Index));
+        }
+
+        // ------------------------------------------------------------------
+        // Prêmios por faixa
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Grava o valor do prêmio de cada faixa de acertos (campo vazio = não
+        /// informado). Só disponível com jogos e resultado já salvos.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult SalvarPremiosFaixa(string id, Dictionary<int, decimal?> valores)
+        {
+            var concurso = _concursos.Obter(id);
+
+            if (concurso == null)
+            {
+                return NotFound();
+            }
+
+            var faixas = CatalogoLoterias.Existe(concurso.Loteria)
+                ? CatalogoLoterias.Obter(concurso.Loteria).FaixasPremiadas
+                : Array.Empty<int>();
+
+            if (!ConcursoFormViewModel.AceitaPremiosFaixa(concurso))
+            {
+                TempData["Erro"] = "Salve o resultado do sorteio e envie os comprovantes dos jogos antes de informar os prêmios.";
+            }
+            else if (!ModelState.IsValid)
+            {
+                TempData["Erro"] = "Informe os valores dos prêmios em reais. Ex.: 1.234,56";
+            }
+            else if ((valores ?? new()).Any(v => !faixas.Contains(v.Key) || v.Value < 0 || v.Value > 99_999_999_999_999m))
+            {
+                TempData["Erro"] = "Os valores dos prêmios devem ser maiores ou iguais a zero.";
+            }
+            else
+            {
+                var informados = (valores ?? new())
+                    .Where(v => v.Value.HasValue)
+                    .ToDictionary(v => v.Key, v => v.Value.Value);
+
+                _concursos.DefinirPremiosFaixa(id, informados);
+                TempData["Mensagem"] = informados.Count == 0
+                    ? "Valores dos prêmios removidos."
+                    : $"Valores dos prêmios salvos para {informados.Count} faixa(s).";
+            }
+
+            return Redirect(Url.Action(nameof(Editar), new { id }) + "#premios-faixa");
         }
 
         // ------------------------------------------------------------------

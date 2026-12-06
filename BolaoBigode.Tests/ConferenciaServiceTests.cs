@@ -20,6 +20,33 @@ public class ConferenciaServiceTests
     private const string ResultadoLotoFacil = "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15";
 
     [Fact]
+    public void Valores_informados_por_faixa_tem_prioridade_sobre_fixos_e_premio_principal()
+    {
+        var jogos = string.Join("\n",
+            "1,2,3,4,5,6,7,8,9,10,11,16,17,18,19",   // 11 acertos
+            "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15");  // 15 acertos
+        var informados = new Dictionary<int, decimal> { [11] = 6.5m, [15] = 2_000_000m };
+
+        var resultado = CriarServico().Conferir(TipoConcurso.LotoFacil, ResultadoLotoFacil, jogos, 1_500_000m, informados);
+
+        Assert.Equal(6.5m, resultado.ResumoFaixas.Single(f => f.Acertos == 11).ValorUnitario);
+        Assert.Equal(2_000_000m, resultado.ResumoFaixas.Single(f => f.Acertos == 15).ValorUnitario);
+        Assert.Equal(6.5m + 2_000_000m, resultado.TotalPremio);
+    }
+
+    [Fact]
+    public void Quina_usa_os_valores_informados_de_2_a_5_acertos()
+    {
+        var jogos = string.Join("\n", "1,2,70,71,72", "1,2,3,70,71", "1,2,3,4,70");
+        var informados = new Dictionary<int, decimal> { [2] = 4m, [3] = 60m, [4] = 1_200m };
+
+        var resultado = CriarServico().Conferir(TipoConcurso.Quina, "1,2,3,4,5", jogos, 0, informados);
+
+        Assert.Equal(4m + 60m + 1_200m, resultado.TotalPremio);
+        Assert.False(resultado.PossuiValoresIndefinidos);
+    }
+
+    [Fact]
     public void Lotofacil_aplica_valores_fixos_por_faixa()
     {
         var jogos = string.Join("\n",

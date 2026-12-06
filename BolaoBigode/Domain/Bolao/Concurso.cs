@@ -75,6 +75,13 @@ namespace BolaoBigode.Domain.Bolao
 
         public List<Comprovante> Comprovantes { get; set; } = new();
 
+        /// <summary>
+        /// Valor do prêmio de cada faixa (acertos → valor por aposta premiada),
+        /// informado depois do sorteio. Tem prioridade sobre os valores fixos
+        /// e o prêmio estimado na conferência dos jogos.
+        /// </summary>
+        public Dictionary<int, decimal> PremiosFaixa { get; set; } = new();
+
         /// <summary>PIX importados do extrato bancário.</summary>
         public List<PixRecebido> Pix { get; set; } = new();
 

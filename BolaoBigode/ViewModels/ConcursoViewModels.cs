@@ -142,7 +142,21 @@ namespace BolaoBigode.ViewModels
         /// <summary>Dados exibidos junto ao formulário (participantes e comprovantes).</summary>
         public Concurso Atual { get; set; }
 
+        /// <summary>Conferência dos jogos salvos com o resultado salvo (para a área de prêmios por faixa).</summary>
+        public ConferenciaResultado Conferencia { get; set; }
+
         public bool Novo => string.IsNullOrEmpty(Id);
+
+        /// <summary>A área de prêmios por faixa aparece depois de salvos os jogos e o resultado.</summary>
+        public bool ExibePremiosFaixa => !Novo && AceitaPremiosFaixa(Atual);
+
+        /// <summary>Concurso com jogos e resultado salvos, de modalidade com faixas de premiação.</summary>
+        public static bool AceitaPremiosFaixa(Concurso concurso) =>
+            concurso != null
+            && concurso.Jogos.Count > 0
+            && !string.IsNullOrWhiteSpace(concurso.Resultado)
+            && CatalogoLoterias.Existe(concurso.Loteria)
+            && CatalogoLoterias.Obter(concurso.Loteria).PermiteConferencia;
 
         public static ConcursoFormViewModel De(Concurso c) => new()
         {
