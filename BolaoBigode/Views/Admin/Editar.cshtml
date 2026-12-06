@@ -481,7 +481,8 @@
                 Participantes
             </h2>
             <span class="text-body-secondary small">
-                Total = PIX + valor avulso (dinheiro ou acerto fora do PIX)
+                Total = PIX + valor avulso (dinheiro ou acerto fora do PIX) ·
+                Prêmio = parte de cada um no prêmio do concurso (@atual.Premio.ToString("C", cultura))
             </span>
         </div>
         <div class="bb-card__body p-0">
@@ -505,6 +506,7 @@
                                 <th scope="col" class="text-end">Avulso (R$)</th>
                                 <th scope="col" class="text-end">Result. ant. (R$)</th>
                                 <th scope="col" class="text-end">Total</th>
+                                <th scope="col" class="text-end" title="Parte do prêmio do concurso proporcional ao valor apostado">Prêmio</th>
                                 <th scope="col"><span class="visually-hidden">Ações</span></th>
                             </tr>
                         </thead>
@@ -525,6 +527,10 @@
                                                class="form-control form-control-sm text-end" inputmode="decimal" aria-label="Resultado anterior de @p.Nome" />
                                     </td>
                                     <td class="text-end fw-semibold">@p.Apostado.ToString("C", cultura)</td>
+                                    <td class="text-end text-nowrap">
+                                        @atual.PremioEstimado(p).ToString("C", cultura)
+                                        <span class="d-block small text-body-secondary">@((atual.PercentualRelativo(p) / 100m).ToString("P2", cultura))</span>
+                                    </td>
                                     <td class="text-end text-nowrap">
                                         <form id="@formId" asp-controller="Admin" asp-action="SalvarParticipante" asp-route-id="@Model.Id" method="post" class="d-inline">
                                             <input type="hidden" name="nome" value="@p.Nome" />
@@ -550,6 +556,7 @@
                                 <td class="text-end">@atual.Participantes.Sum(p => p.ValorAvulso).ToString("C", cultura)</td>
                                 <td class="text-end">@atual.Participantes.Sum(p => p.ResultadoAnterior).ToString("C", cultura)</td>
                                 <td class="text-end">@atual.TotalArrecadado.ToString("C", cultura)</td>
+                                <td class="text-end">@atual.Participantes.Sum(p => atual.PremioEstimado(p)).ToString("C", cultura)</td>
                                 <td></td>
                             </tr>
                         </tfoot>
