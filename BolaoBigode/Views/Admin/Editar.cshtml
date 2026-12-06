@@ -51,7 +51,8 @@
                         <select asp-for="Loteria" class="form-select">
                             @foreach (var loteria in CatalogoLoterias.Todas.Where(l => l.PermiteConferencia))
                             {
-                                <option value="@loteria.Tipo" selected="@(loteria.Tipo == Model.Loteria)">@loteria.Nome</option>
+                                <option value="@loteria.Tipo" selected="@(loteria.Tipo == Model.Loteria)"
+                                        data-bb-faixas="@string.Join(",", loteria.FaixasPremiadas)">@loteria.Nome</option>
                             }
                         </select>
                     </div>
@@ -179,7 +180,7 @@
                         {
                             <p class="small mb-2" data-bb-conferir-resumo hidden aria-live="polite"></p>
                             <ol class="list-unstyled bb-grade bb-rolagem mb-0" aria-label="Jogos lidos dos comprovantes"
-                                data-bb-conferir="#Resultado">
+                                data-bb-conferir="#Resultado" data-bb-conferir-loteria="#Loteria">
                                 @for (var i = 0; i < atual.Jogos.Count; i++)
                                 {
                                     <li class="bb-jogo" data-bb-ordem="@i">

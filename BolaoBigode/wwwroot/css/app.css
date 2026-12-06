@@ -516,6 +516,17 @@ code,
   background: var(--bb-success-soft);
 }
 
+/* Marcação discreta de jogo que atingiu uma faixa de prêmio. */
+.bb-jogo--faixa {
+  box-shadow: inset 3px 0 0 var(--bb-success);
+}
+
+.bb-jogo__premio {
+  color: var(--bb-success);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* 5.4 Estados vazios ------------------------------------------------------ */
 .bb-empty {
   padding: 3rem 1.5rem;

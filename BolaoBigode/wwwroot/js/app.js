@@ -257,11 +257,21 @@
 
       var resumo = lista.parentElement.querySelector('[data-bb-conferir-resumo]');
       var jogos = Array.prototype.slice.call(lista.querySelectorAll('li[data-bb-ordem]'));
+      var seletorLoteria = lista.getAttribute('data-bb-conferir-loteria');
+      var loteria = seletorLoteria ? document.querySelector(seletorLoteria) : null;
+
+      // Faixas de acertos que pagam prêmio na loteria escolhida (ex.: Quina 2,3,4,5).
+      function faixasPremiadas() {
+        var opcao = loteria && loteria.selectedOptions ? loteria.selectedOptions[0] : null;
+        return lerDezenas(opcao ? opcao.getAttribute('data-bb-faixas') : '');
+      }
 
       function conferir() {
         var sorteadas = lerDezenas(campo.value);
         var temResultado = Object.keys(sorteadas).length > 0;
+        var faixas = faixasPremiadas();
         var porAcertos = {};
+        var premiados = 0;
 
         jogos.forEach(function (jogo) {
           var acertos = 0;
@@ -273,13 +283,26 @@
             }
           });
 
+          var premiado = temResultado && faixas[acertos] === true;
+          if (premiado) {
+            premiados++;
+          }
+
           jogo.bbAcertos = acertos;
           var rotulo = jogo.querySelector('[data-bb-acertos]');
           if (rotulo) {
             rotulo.hidden = !temResultado;
             rotulo.textContent = acertos + (acertos === 1 ? ' acerto' : ' acertos');
             rotulo.classList.toggle('fw-semibold', acertos > 0);
+            if (premiado) {
+              var marca = document.createElement('span');
+              marca.className = 'bb-jogo__premio';
+              marca.innerHTML = '<i class="bi bi-trophy-fill" aria-hidden="true"></i> premiado';
+              rotulo.appendChild(document.createTextNode(' · '));
+              rotulo.appendChild(marca);
+            }
           }
+          jogo.classList.toggle('bb-jogo--faixa', premiado);
           if (acertos > 0) {
             porAcertos[acertos] = (porAcertos[acertos] || 0) + 1;
           }
@@ -295,20 +318,24 @@
         lista.scrollTop = 0;
 
         if (resumo) {
-          var faixas = Object.keys(porAcertos)
+          var textoFaixas = Object.keys(porAcertos)
             .map(Number)
             .sort(function (a, b) { return b - a; })
             .map(function (n) {
               return porAcertos[n] + (porAcertos[n] === 1 ? ' jogo' : ' jogos') + ' com ' + n;
             });
           resumo.hidden = !temResultado;
-          resumo.textContent = faixas.length
-            ? 'Conferência: ' + faixas.join(' · ') + ' acerto(s). Jogos ordenados pelos acertos.'
+          resumo.textContent = textoFaixas.length
+            ? 'Conferência: ' + textoFaixas.join(' · ') + ' acerto(s)' +
+              (premiados > 0 ? ', ' + premiados + ' premiado(s)' : '') + '. Jogos ordenados pelos acertos.'
             : 'Nenhum jogo contém dezenas do resultado.';
         }
       }
 
       campo.addEventListener('input', conferir);
+      if (loteria) {
+        loteria.addEventListener('change', conferir);
+      }
       conferir();
     });
   }

@@ -293,7 +293,14 @@ else if (!string.IsNullOrEmpty(Model.ErroConferencia))
                         }
                         @if (conferido != null)
                         {
-                            <span class="ms-auto small text-body-secondary">@conferido.Acertos.Count acerto(s)</span>
+                            <span class="ms-auto small text-body-secondary">
+                                @conferido.Acertos.Count acerto(s)
+                                @if (conferido.Premiado)
+                                {
+                                    <text>·</text>
+                                    <span class="bb-jogo__premio"><i class="bi bi-trophy-fill" aria-hidden="true"></i> premiado</span>
+                                }
+                            </span>
                         }
                     </li>
                 }
