@@ -1,5 +1,6 @@
 using BolaoBigode.Domain.Bolao;
 using BolaoBigode.Domain.Loterias;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -9,8 +10,10 @@ namespace BolaoBigode.Data
     /// <summary>
     /// Banco do bolão (PostgreSQL). Nomes de tabelas e colunas em snake_case
     /// (convenção do PostgreSQL), configurado em <c>UseSnakeCaseNamingConvention</c>.
+    /// Também guarda as chaves de proteção de dados (cookie de login e
+    /// antiforgery), para que continuem válidas depois de cada publicação.
     /// </summary>
-    public class BolaoDbContext : DbContext
+    public class BolaoDbContext : DbContext, IDataProtectionKeyContext
     {
         public BolaoDbContext(DbContextOptions<BolaoDbContext> options) : base(options)
         {
@@ -33,6 +36,9 @@ namespace BolaoBigode.Data
         public DbSet<PixRecebidoEntidade> PixRecebidos => Set<PixRecebidoEntidade>();
 
         public DbSet<PremioFaixaEntidade> PremiosFaixa => Set<PremioFaixaEntidade>();
+
+        /// <summary>Chaves do ASP.NET Core Data Protection (tabela data_protection_keys).</summary>
+        public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelo)
         {

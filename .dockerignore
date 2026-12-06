@@ -1,0 +1,13 @@
+# Só o projeto web entra na imagem; o resto fica de fora do contexto do build.
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/*.user
+**/*.log
+.git/
+.github/
+ArquivosDeExemplo/
+BolaoBigode.Tests/
+BolaoBigode/Recibos/
+docker-compose.yml

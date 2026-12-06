@@ -6,6 +6,8 @@ using BolaoBigode.Services.Comprovantes;
 using BolaoBigode.Services.Extrato;
 using BolaoBigode.Services.Geracao;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +20,28 @@ using System.Text.Unicode;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Hospedagem (Railway e similares): a porta vem na variável PORT.
+if (int.TryParse(Environment.GetEnvironmentVariable("PORT"), out var porta) && porta > 0)
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{porta}");
+}
+
+// Atrás do proxy da hospedagem, o IP do visitante e o "https" chegam nos
+// cabeçalhos X-Forwarded-*. Só o último valor (o que o proxy acrescentou) é
+// considerado: um visitante não consegue forjar o IP para driblar o limite
+// de tentativas de senha. Ligado por Proxy:Habilitado (no Dockerfile).
+var atrasDeProxy = builder.Configuration.GetValue("Proxy:Habilitado", false);
+if (atrasDeProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(opcoes =>
+    {
+        opcoes.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        opcoes.ForwardLimit = 1;
+        opcoes.KnownIPNetworks.Clear();
+        opcoes.KnownProxies.Clear();
+    });
+}
 
 builder.Services.AddControllersWithViews();
 
@@ -67,13 +91,19 @@ builder.Services.AddSingleton(sp =>
 });
 
 // Banco PostgreSQL. Desenvolvimento: appsettings.Development.json (docker compose);
-// produção: variável de ambiente ConnectionStrings__Bolao.
+// produção: variável de ambiente ConnectionStrings__Bolao ou, no Railway,
+// a DATABASE_URL (postgresql://...) do serviço de banco.
 var conexao = builder.Configuration.GetConnectionString("Bolao");
+if (string.IsNullOrWhiteSpace(conexao))
+{
+    conexao = ConexaoBanco.DeUrl(builder.Configuration["DATABASE_URL"]);
+}
+
 if (string.IsNullOrWhiteSpace(conexao))
 {
     throw new InvalidOperationException(
         "Connection string \"Bolao\" não configurada. Defina ConnectionStrings:Bolao " +
-        "(appsettings.Development.json, user-secrets ou a variável ConnectionStrings__Bolao).");
+        "(appsettings.Development.json, user-secrets ou a variável ConnectionStrings__Bolao) ou DATABASE_URL.");
 }
 
 builder.Services.AddDbContext<BolaoDbContext>(opcoes => opcoes
@@ -81,6 +111,12 @@ builder.Services.AddDbContext<BolaoDbContext>(opcoes => opcoes
     .UseSnakeCaseNamingConvention());
 builder.Services.AddScoped<IConcursoRepository, ConcursoRepository>();
 builder.Services.AddMemoryCache();
+
+// Chaves do cookie de login e do antiforgery no banco: sobrevivem a cada nova
+// publicação (no contêiner, o disco é apagado a cada deploy).
+builder.Services.AddDataProtection()
+    .SetApplicationName("BolaoBigode")
+    .PersistKeysToDbContext<BolaoDbContext>();
 builder.Services.AddScoped<HistoricoSorteiosRepository>();
 builder.Services.AddScoped<IHistoricoSorteiosRepository>(sp => sp.GetRequiredService<HistoricoSorteiosRepository>());
 builder.Services.AddScoped<IHistoricoSorteiosAdmin>(sp => sp.GetRequiredService<HistoricoSorteiosRepository>());
@@ -101,6 +137,11 @@ builder.Services.AddSingleton<ILeitorExtrato>(sp => new LeitorExtratoPdf(
 builder.Services.AddSingleton<ILeitorComprovante, LeitorComprovanteCaixa>();
 
 var app = builder.Build();
+
+if (atrasDeProxy)
+{
+    app.UseForwardedHeaders();
+}
 
 // Cria/atualiza as tabelas ao iniciar (desligue com Banco:AplicarMigracoes=false
 // se preferir aplicar as migrações manualmente com "dotnet ef database update").
@@ -136,6 +177,9 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Verificação de saúde usada pela hospedagem (não acessa o banco).
+app.MapGet("/saude", () => Results.Text("ok"));
 
 app.MapControllerRoute(
     name: "default",
