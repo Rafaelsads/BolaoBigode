@@ -64,8 +64,14 @@ namespace BolaoBigode.Domain.Bolao
 
         public List<ParticipanteConcurso> Participantes { get; set; } = new();
 
-        /// <summary>Jogos realizados, um por item ("1,5,12,23,44,51").</summary>
+        /// <summary>
+        /// Jogos realizados, um por item ("1,5,12,23,44,51"). Vêm dos
+        /// comprovantes da Caixa enviados em PDF (somente leitura nas telas).
+        /// </summary>
         public List<string> Jogos { get; set; } = new();
+
+        /// <summary>Jogos digitados antes da leitura dos comprovantes (sem PDF de origem).</summary>
+        public int JogosSemComprovante { get; set; }
 
         public List<Comprovante> Comprovantes { get; set; } = new();
 
@@ -217,5 +223,11 @@ namespace BolaoBigode.Domain.Bolao
         public long Tamanho { get; set; }
 
         public DateTime EnviadoEm { get; set; } = DateTime.UtcNow;
+
+        /// <summary>"Número da Compra" lido do PDF (evita enviar a mesma compra duas vezes).</summary>
+        public string NumeroCompra { get; set; }
+
+        /// <summary>Jogos lidos deste PDF.</summary>
+        public int QuantidadeJogos { get; set; }
     }
 }

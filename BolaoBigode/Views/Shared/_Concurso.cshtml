@@ -265,14 +265,27 @@ else if (!string.IsNullOrEmpty(Model.ErroConferencia))
             var acertosPorJogo = conferencia?.Jogos
                 .GroupBy(j => string.Join(",", j.Dezenas))
                 .ToDictionary(g => g.Key, g => g.First());
-            <ol class="list-unstyled bb-grade bb-grade--colunas mb-0">
-                @for (var i = 0; i < c.Jogos.Count; i++)
+            // Com resultado, os jogos com mais acertos vêm primeiro; empates mantêm a ordem original.
+            var jogosOrdenados = c.Jogos
+                .Select((jogo, indice) =>
                 {
                     JogoConferido conferido = null;
-                    acertosPorJogo?.TryGetValue(c.Jogos[i], out conferido);
+                    acertosPorJogo?.TryGetValue(jogo, out conferido);
+                    return (Jogo: jogo, Indice: indice, Conferido: conferido);
+                })
+                .OrderByDescending(j => j.Conferido?.Acertos.Count ?? 0)
+                .ThenBy(j => j.Indice)
+                .ToList();
+            if (conferencia != null)
+            {
+                <p class="bb-hint mt-0">Jogos ordenados pela quantidade de acertos.</p>
+            }
+            <ol class="list-unstyled bb-grade bb-grade--colunas mb-0">
+                @foreach (var (jogo, i, conferido) in jogosOrdenados)
+                {
                     <li class="bb-jogo @(conferido?.Premiado == true ? "bb-jogo--premiado" : null)">
                         <span class="bb-jogo__indice">@((i + 1).ToString("000"))</span>
-                        @foreach (var texto in c.Jogos[i].Split(','))
+                        @foreach (var texto in jogo.Split(','))
                         {
                             var numero = int.Parse(texto);
                             var classe = conferido == null ? null : conferido.Acertou(numero) ? "bb-bola--acerto" : null;

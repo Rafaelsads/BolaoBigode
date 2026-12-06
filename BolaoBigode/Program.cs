@@ -2,6 +2,7 @@ using BolaoBigode.Controllers;
 using BolaoBigode.Data;
 using BolaoBigode.Services.Bolao;
 using BolaoBigode.Services.Conferencia;
+using BolaoBigode.Services.Comprovantes;
 using BolaoBigode.Services.Extrato;
 using BolaoBigode.Services.Geracao;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -95,6 +96,9 @@ builder.Services.AddSingleton<ConcursoService>();
 builder.Services.AddSingleton<ILeitorExtrato>(sp => new LeitorExtratoPdf(
     Path.Combine(AppContext.BaseDirectory, "Ocr", "tessdata"),
     sp.GetRequiredService<ILogger<LeitorExtratoPdf>>()));
+
+// Leitura dos jogos nos comprovantes da Caixa (PDF com texto).
+builder.Services.AddSingleton<ILeitorComprovante, LeitorComprovanteCaixa>();
 
 var app = builder.Build();
 

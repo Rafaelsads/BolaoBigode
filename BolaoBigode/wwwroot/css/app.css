@@ -805,6 +805,13 @@ code,
   grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
 }
 
+/* Lista longa somente leitura (jogos lidos dos comprovantes) */
+.bb-rolagem {
+  max-height: 24rem;
+  overflow-y: auto;
+  padding-right: .25rem;
+}
+
 .bb-arquivo,
 .bb-concurso-item {
   display: flex;

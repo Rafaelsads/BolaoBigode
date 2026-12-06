@@ -122,9 +122,6 @@ namespace BolaoBigode.ViewModels
         [RegularExpression(ListaNumerosRegex, ErrorMessage = "Informe as dezenas separadas por vírgula. Ex.: 5,12,33")]
         public string Resultado { get; set; }
 
-        [Display(Name = "Jogos realizados")]
-        public string Jogos { get; set; }
-
         /// <summary>Concurso encerrado de onde vêm os saldos de prêmio ("Result Ant.").</summary>
         [Display(Name = "Concurso anterior (saldos de prêmio)")]
         public string ConcursoAnteriorId { get; set; }
@@ -161,12 +158,11 @@ namespace BolaoBigode.ViewModels
             PercentualAdministrador = c.PercentualAdministrador,
             PercentualReserva = c.PercentualReserva,
             Resultado = c.Resultado,
-            Jogos = string.Join(Environment.NewLine, c.Jogos),
             ConcursoAnteriorId = c.ConcursoAnteriorId,
             Atual = c
         };
 
-        public void AplicarEm(Concurso c, List<string> jogos)
+        public void AplicarEm(Concurso c)
         {
             c.Titulo = Titulo.Trim();
             c.Loteria = Loteria;
@@ -180,7 +176,6 @@ namespace BolaoBigode.ViewModels
             c.PercentualReserva = PercentualReserva;
             c.Resultado = string.IsNullOrWhiteSpace(Resultado) ? null : Resultado.Replace(" ", string.Empty);
             c.ConcursoAnteriorId = string.IsNullOrWhiteSpace(ConcursoAnteriorId) ? null : ConcursoAnteriorId;
-            c.Jogos = jogos;
         }
     }
 

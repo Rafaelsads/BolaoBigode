@@ -98,9 +98,12 @@ public class ConcursoRepositoryTests
         Premio = 230_000_000m,
         ValorPorJogo = 6m,
         ApostasEfetivadas = 2,
-        Resultado = "1,2,3,4,5,6",
-        Jogos = new List<string> { "1,2,3,4,5,6", "7,8,9,10,11,12" }
+        Resultado = "1,2,3,4,5,6"
     };
+
+    private static readonly string[] JogosDoPdf = { "1,2,3,4,5,6", "7,8,9,10,11,12" };
+
+    private static MemoryStream Pdf() => new("%PDF-1.4 conteudo de teste"u8.ToArray());
 
     /// <summary>Concurso com dois participantes sem PIX (valor avulso).</summary>
     private void CriarComParticipantes(string id, DateOnly? data = null)
@@ -108,6 +111,7 @@ public class ConcursoRepositoryTests
         Executar(r => r.Salvar(NovoConcurso(id, data)));
         Executar(r => r.SalvarParticipante(id, "Ana Exemplo", 30m, 0m));
         Executar(r => r.SalvarParticipante(id, "Bruno Teste", 50m, 1.5m));
+        Executar(r => r.AdicionarComprovante(id, "recibo.pdf", Pdf(), "123456", JogosDoPdf));
     }
 
     private static PixParaImportar Pix(string nome, decimal valor, int minuto, string? doc = null) =>
@@ -125,12 +129,15 @@ public class ConcursoRepositoryTests
         Assert.Equal(80m, lido.TotalRecebido);
         Assert.Equal(81.5m, lido.TotalArrecadado);   // inclui o resultado anterior reinvestido
         Assert.Equal(1.5m, lido.Participantes.Single(p => p.Nome == "Bruno Teste").ResultadoAnterior);
-        Assert.Equal(new[] { "1,2,3,4,5,6", "7,8,9,10,11,12" }, lido.Jogos);
+        Assert.Equal(JogosDoPdf, lido.Jogos);
+        Assert.Equal(0, lido.JogosSemComprovante);
+        Assert.Equal("123456", lido.Comprovantes.Single().NumeroCompra);
+        Assert.Equal(2, lido.Comprovantes.Single().QuantidadeJogos);
         Assert.Equal("1,2,3,4,5,6", lido.Resultado);
     }
 
     [Fact]
-    public void Salvar_o_concurso_mantem_participantes_e_substitui_jogos()
+    public void Salvar_o_concurso_mantem_participantes_e_jogos_dos_comprovantes()
     {
         CriarComParticipantes("mega");
 
@@ -144,7 +151,7 @@ public class ConcursoRepositoryTests
 
         var lido = Executar(r => r.Obter("mega"));
         Assert.Equal(2, lido.Participantes.Count);
-        Assert.Equal("20,21,22,23,24,25", lido.Jogos.Single());
+        Assert.Equal(JogosDoPdf, lido.Jogos);
         Assert.Null(lido.Resultado);
     }
 
@@ -319,6 +326,43 @@ public class ConcursoRepositoryTests
         Executar(r => r.ExcluirComprovante("mega", comprovante.Arquivo));
         Assert.Null(Executar(r => r.AbrirComprovante("mega", comprovante.Arquivo)));
         Assert.Empty(Executar(r => r.Obter("mega")).Comprovantes);
+    }
+
+    [Fact]
+    public void Jogos_seguem_a_ordem_dos_comprovantes_e_saem_com_eles()
+    {
+        Executar(r => r.Salvar(NovoConcurso("mega")));
+        var primeiro = Executar(r => r.AdicionarComprovante("mega", "a.pdf", Pdf(), "111", new[] { "1,2,3,4,5,6" }));
+        Executar(r => r.AdicionarComprovante("mega", "b.pdf", Pdf(), "222", new[] { "10,20,30,40,50,60", "5,6,7,8,9,10" }));
+
+        Assert.Equal(new[] { "1,2,3,4,5,6", "10,20,30,40,50,60", "5,6,7,8,9,10" }, Executar(r => r.Obter("mega")).Jogos);
+
+        Executar(r => r.ExcluirComprovante("mega", primeiro.Arquivo));
+
+        var lido = Executar(r => r.Obter("mega"));
+        Assert.Equal(new[] { "10,20,30,40,50,60", "5,6,7,8,9,10" }, lido.Jogos);
+        Assert.Equal("b.pdf", lido.Comprovantes.Single().NomeOriginal);
+    }
+
+    [Fact]
+    public void Remove_apenas_os_jogos_digitados_sem_comprovante()
+    {
+        Executar(r => r.Salvar(NovoConcurso("mega")));
+        Executar(r => r.AdicionarComprovante("mega", "a.pdf", Pdf(), "111", new[] { "1,2,3,4,5,6" }));
+
+        using (var db = _banco.CriarContexto())
+        {
+            var concursoId = db.Concursos.Single(c => c.Slug == "mega").Id;
+            db.Jogos.Add(new JogoEntidade { ConcursoId = concursoId, Ordem = 99, Dezenas = new[] { 7, 8, 9, 10, 11, 12 } });
+            db.SaveChanges();
+        }
+
+        Assert.Equal(1, Executar(r => r.Obter("mega")).JogosSemComprovante);
+        Assert.Equal(1, Executar(r => r.RemoverJogosSemComprovante("mega")));
+
+        var lido = Executar(r => r.Obter("mega"));
+        Assert.Equal(new[] { "1,2,3,4,5,6" }, lido.Jogos);
+        Assert.Equal(0, lido.JogosSemComprovante);
     }
 
     [Fact]

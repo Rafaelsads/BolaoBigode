@@ -2,6 +2,7 @@ using BolaoBigode.Data;
 using BolaoBigode.Domain.Bolao;
 using BolaoBigode.Domain.Loterias;
 using BolaoBigode.Services.Bolao;
+using BolaoBigode.Services.Comprovantes;
 using BolaoBigode.Services.Extrato;
 using BolaoBigode.Services.Resultados;
 using BolaoBigode.ViewModels;
@@ -35,6 +36,7 @@ namespace BolaoBigode.Controllers
         private readonly IConcursoRepository _concursos;
         private readonly IHistoricoSorteiosAdmin _historico;
         private readonly ILeitorExtrato _leitorExtrato;
+        private readonly ILeitorComprovante _leitorComprovante;
         private readonly IResultadosOficiais _resultadosOficiais;
         private readonly AdminOptions _admin;
         private readonly ILogger<AdminController> _logger;
@@ -43,6 +45,7 @@ namespace BolaoBigode.Controllers
             IConcursoRepository concursos,
             IHistoricoSorteiosAdmin historico,
             ILeitorExtrato leitorExtrato,
+            ILeitorComprovante leitorComprovante,
             IResultadosOficiais resultadosOficiais,
             IOptions<AdminOptions> admin,
             ILogger<AdminController> logger)
@@ -50,6 +53,7 @@ namespace BolaoBigode.Controllers
             _concursos = concursos;
             _historico = historico;
             _leitorExtrato = leitorExtrato;
+            _leitorComprovante = leitorComprovante;
             _resultadosOficiais = resultadosOficiais;
             _admin = admin.Value;
             _logger = logger;
@@ -164,18 +168,11 @@ namespace BolaoBigode.Controllers
                 ModelState.AddModelError(nameof(modelo.PercentualReserva), "A soma dos percentuais do administrador e da reserva não pode passar de 100%.");
             }
 
-            List<string> jogos = null;
-
-            if (ModelState.IsValid)
+            // Os jogos vêm dos comprovantes: a modalidade não pode mudar depois deles.
+            if (!modelo.Novo && modelo.Loteria != concurso.Loteria && concurso.Jogos.Count > 0)
             {
-                try
-                {
-                    jogos = ConcursoService.LerJogos(modelo.Loteria, modelo.Jogos);
-                }
-                catch (InvalidOperationException ex)
-                {
-                    ModelState.AddModelError(nameof(modelo.Jogos), ex.Message);
-                }
+                ModelState.AddModelError(nameof(modelo.Loteria),
+                    "O concurso já tem jogos lidos dos comprovantes. Remova os comprovantes para trocar a modalidade.");
             }
 
             var resultadoOficial = ModelState.IsValid && modelo.IncluirNoHistorico
@@ -195,7 +192,7 @@ namespace BolaoBigode.Controllers
             }
 
             var anteriorAntes = concurso.ConcursoAnteriorId;
-            modelo.AplicarEm(concurso, jogos);
+            modelo.AplicarEm(concurso);
             _concursos.Salvar(concurso);
 
             var mensagem = modelo.Novo
@@ -491,7 +488,9 @@ namespace BolaoBigode.Controllers
                 return RedirectToAction(nameof(Editar), new { id });
             }
 
-            using var conteudo = arquivo.OpenReadStream();
+            using var conteudo = new MemoryStream();
+            arquivo.CopyTo(conteudo);
+            conteudo.Position = 0;
 
             if (!EhPdf(conteudo))
             {
@@ -499,9 +498,75 @@ namespace BolaoBigode.Controllers
                 return RedirectToAction(nameof(Editar), new { id });
             }
 
-            _concursos.AdicionarComprovante(id, Path.GetFileName(arquivo.FileName), conteudo);
+            conteudo.Position = 0;
+            ComprovanteLido lido;
 
-            TempData["Mensagem"] = "Comprovante enviado.";
+            try
+            {
+                lido = _leitorComprovante.Ler(conteudo);
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Erro"] = ex.Message;
+                return RedirectToAction(nameof(Editar), new { id });
+            }
+
+            var loteria = CatalogoLoterias.Obter(concurso.Loteria);
+
+            if (lido.NumeroCompra != null && concurso.Comprovantes.Any(c => c.NumeroCompra == lido.NumeroCompra))
+            {
+                TempData["Erro"] = $"A compra nº {lido.NumeroCompra} já foi enviada neste concurso.";
+                return RedirectToAction(nameof(Editar), new { id });
+            }
+
+            var daLoteria = lido.Apostas.Where(a => a.Loteria == concurso.Loteria).ToList();
+            var efetivadas = daLoteria.Where(a => a.Efetivada).ToList();
+
+            if (efetivadas.Count == 0)
+            {
+                TempData["Erro"] = daLoteria.Count > 0
+                    ? $"Nenhuma aposta efetivada da {loteria.Nome} no PDF."
+                    : $"O PDF não tem apostas da {loteria.Nome}.";
+                return RedirectToAction(nameof(Editar), new { id });
+            }
+
+            List<string> jogos;
+            try
+            {
+                jogos = ConcursoService.LerJogos(concurso.Loteria, string.Join(Environment.NewLine, efetivadas.Select(a => a.Texto)));
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning("Comprovante com jogo inválido: {Mensagem}", ex.Message);
+                TempData["Erro"] = "O PDF foi lido, mas tem jogo fora das regras da modalidade: " + ex.Message;
+                return RedirectToAction(nameof(Editar), new { id });
+            }
+
+            conteudo.Position = 0;
+            _concursos.AdicionarComprovante(id, Path.GetFileName(arquivo.FileName), conteudo, lido.NumeroCompra, jogos);
+
+            var mensagem = new StringBuilder($"Comprovante enviado: {jogos.Count} jogo(s) da {loteria.Nome} lido(s)");
+            var concursosNoPdf = efetivadas.Where(a => a.Concurso.HasValue).Select(a => a.Concurso.Value).Distinct().ToList();
+            mensagem.Append(concursosNoPdf.Count == 1 ? $", concurso {concursosNoPdf[0]}." : ".");
+
+            if (concurso.NumeroConcurso.HasValue && concursosNoPdf.Count > 0 && !concursosNoPdf.Contains(concurso.NumeroConcurso.Value))
+            {
+                mensagem.Append($" Atenção: o PDF é do concurso {string.Join(", ", concursosNoPdf)}, e este bolão está com o nº {concurso.NumeroConcurso}.");
+            }
+
+            var naoEfetivadas = daLoteria.Count - efetivadas.Count;
+            if (naoEfetivadas > 0)
+            {
+                mensagem.Append($" {naoEfetivadas} aposta(s) não efetivada(s) ficaram de fora.");
+            }
+
+            var outras = lido.Apostas.Count - daLoteria.Count;
+            if (outras > 0)
+            {
+                mensagem.Append($" {outras} aposta(s) de outra modalidade ignorada(s).");
+            }
+
+            TempData["Mensagem"] = mensagem.ToString();
             return RedirectToAction(nameof(Editar), new { id });
         }
 
@@ -511,34 +576,18 @@ namespace BolaoBigode.Controllers
         {
             _concursos.ExcluirComprovante(id, arquivo);
 
-            TempData["Mensagem"] = "Comprovante removido.";
+            TempData["Mensagem"] = "Comprovante e jogos lidos dele removidos.";
             return RedirectToAction(nameof(Editar), new { id });
         }
 
-        /// <summary>Recebe os jogos da tela de geração (botão "Salvar no concurso").</summary>
+        /// <summary>Remove os jogos digitados antes de os jogos virem dos comprovantes.</summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult SalvarJogos(string id, string jogos, bool substituir)
+        public IActionResult RemoverJogosSemComprovante(string id)
         {
-            var concurso = _concursos.Obter(id);
+            var removidos = _concursos.RemoverJogosSemComprovante(id);
 
-            if (concurso == null)
-            {
-                return NotFound();
-            }
-
-            try
-            {
-                var novos = ConcursoService.LerJogos(concurso.Loteria, jogos);
-                concurso.Jogos = substituir ? novos : concurso.Jogos.Concat(novos).Distinct().ToList();
-                _concursos.Salvar(concurso);
-                TempData["Mensagem"] = $"{novos.Count} jogo(s) salvos no concurso. Total: {concurso.Jogos.Count}.";
-            }
-            catch (InvalidOperationException ex)
-            {
-                TempData["Erro"] = ex.Message;
-            }
-
+            TempData["Mensagem"] = $"{removidos} jogo(s) sem comprovante removido(s).";
             return RedirectToAction(nameof(Editar), new { id });
         }
 

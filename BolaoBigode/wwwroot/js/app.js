@@ -234,6 +234,86 @@
   }
 
   /* ------------------------------------------------------------------------
+     Conferência dos jogos com o resultado digitado (edição do concurso).
+     Destaca as dezenas sorteadas e ordena os jogos do que tem mais acertos
+     para o que tem menos; empates mantêm a ordem original.
+     ------------------------------------------------------------------------ */
+  function lerDezenas(texto) {
+    var dezenas = {};
+    (texto || '').split(/[^0-9]+/).forEach(function (parte) {
+      if (parte) {
+        dezenas[parseInt(parte, 10)] = true;
+      }
+    });
+    return dezenas;
+  }
+
+  function iniciarConferencia() {
+    document.querySelectorAll('[data-bb-conferir]').forEach(function (lista) {
+      var campo = document.querySelector(lista.getAttribute('data-bb-conferir'));
+      if (!campo) {
+        return;
+      }
+
+      var resumo = lista.parentElement.querySelector('[data-bb-conferir-resumo]');
+      var jogos = Array.prototype.slice.call(lista.querySelectorAll('li[data-bb-ordem]'));
+
+      function conferir() {
+        var sorteadas = lerDezenas(campo.value);
+        var temResultado = Object.keys(sorteadas).length > 0;
+        var porAcertos = {};
+
+        jogos.forEach(function (jogo) {
+          var acertos = 0;
+          jogo.querySelectorAll('[data-bb-dezena]').forEach(function (bola) {
+            var acertou = temResultado && sorteadas[bola.getAttribute('data-bb-dezena')] === true;
+            bola.classList.toggle('bb-bola--acerto', acertou);
+            if (acertou) {
+              acertos++;
+            }
+          });
+
+          jogo.bbAcertos = acertos;
+          var rotulo = jogo.querySelector('[data-bb-acertos]');
+          if (rotulo) {
+            rotulo.hidden = !temResultado;
+            rotulo.textContent = acertos + (acertos === 1 ? ' acerto' : ' acertos');
+            rotulo.classList.toggle('fw-semibold', acertos > 0);
+          }
+          if (acertos > 0) {
+            porAcertos[acertos] = (porAcertos[acertos] || 0) + 1;
+          }
+        });
+
+        var ordenados = jogos.slice().sort(function (a, b) {
+          var diferenca = temResultado ? b.bbAcertos - a.bbAcertos : 0;
+          return diferenca || a.getAttribute('data-bb-ordem') - b.getAttribute('data-bb-ordem');
+        });
+        ordenados.forEach(function (jogo) {
+          lista.appendChild(jogo);
+        });
+        lista.scrollTop = 0;
+
+        if (resumo) {
+          var faixas = Object.keys(porAcertos)
+            .map(Number)
+            .sort(function (a, b) { return b - a; })
+            .map(function (n) {
+              return porAcertos[n] + (porAcertos[n] === 1 ? ' jogo' : ' jogos') + ' com ' + n;
+            });
+          resumo.hidden = !temResultado;
+          resumo.textContent = faixas.length
+            ? 'Conferência: ' + faixas.join(' · ') + ' acerto(s). Jogos ordenados pelos acertos.'
+            : 'Nenhum jogo contém dezenas do resultado.';
+        }
+      }
+
+      campo.addEventListener('input', conferir);
+      conferir();
+    });
+  }
+
+  /* ------------------------------------------------------------------------
      Inicialização
      ------------------------------------------------------------------------ */
   document.addEventListener('DOMContentLoaded', function () {
@@ -244,6 +324,7 @@
     iniciarFiltros();
     iniciarConfirmacoes();
     iniciarMarcarTodos();
+    iniciarConferencia();
 
     // Tooltips declarados no HTML (no Bootstrap 5 são opt-in).
     if (window.bootstrap && window.bootstrap.Tooltip) {

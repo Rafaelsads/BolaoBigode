@@ -98,11 +98,14 @@ namespace BolaoBigode.Data
                 e.Property(j => j.Dezenas).IsRequired();
                 e.HasIndex(j => new { j.ConcursoId, j.Ordem }).IsUnique();
                 e.HasOne(j => j.Concurso).WithMany(c => c.Jogos).HasForeignKey(j => j.ConcursoId).OnDelete(DeleteBehavior.Cascade);
+                // Remover o comprovante remove os jogos lidos dele.
+                e.HasOne(j => j.Comprovante).WithMany(c => c.Jogos).HasForeignKey(j => j.ComprovanteId).OnDelete(DeleteBehavior.Cascade);
             });
 
             modelo.Entity<ComprovanteEntidade>(e =>
             {
                 e.Property(c => c.NomeOriginal).HasMaxLength(255).IsRequired();
+                e.Property(c => c.NumeroCompra).HasMaxLength(30);
                 e.HasOne(c => c.Concurso).WithMany(c => c.Comprovantes).HasForeignKey(c => c.ConcursoId).OnDelete(DeleteBehavior.Cascade);
                 e.HasOne(c => c.Conteudo).WithOne().HasForeignKey<ComprovanteConteudoEntidade>(c => c.ComprovanteId).OnDelete(DeleteBehavior.Cascade);
             });
@@ -254,6 +257,11 @@ namespace BolaoBigode.Data
         public int Ordem { get; set; }
 
         public int[] Dezenas { get; set; }
+
+        /// <summary>PDF de onde o jogo foi lido; <c>null</c> nos jogos digitados antes da leitura dos PDFs.</summary>
+        public Guid? ComprovanteId { get; set; }
+
+        public ComprovanteEntidade Comprovante { get; set; }
     }
 
     /// <summary>Metadados do PDF; o conteúdo fica em <see cref="ComprovanteConteudoEntidade"/>.</summary>
@@ -271,7 +279,12 @@ namespace BolaoBigode.Data
 
         public DateTime EnviadoEm { get; set; }
 
+        /// <summary>"Número da Compra" lido do comprovante.</summary>
+        public string NumeroCompra { get; set; }
+
         public ComprovanteConteudoEntidade Conteudo { get; set; }
+
+        public List<JogoEntidade> Jogos { get; set; } = new();
     }
 
     /// <summary>Resultado oficial de um sorteio (histórico usado nas estatísticas).</summary>

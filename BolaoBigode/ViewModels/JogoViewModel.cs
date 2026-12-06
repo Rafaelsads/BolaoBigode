@@ -16,9 +16,6 @@ namespace BolaoBigode.ViewModels
 
         public IReadOnlyList<AbaNav> Abas { get; set; }
 
-        /// <summary>Concursos abertos desta loteria, para salvar os jogos gerados.</summary>
-        public IReadOnlyList<Concurso> Concursos { get; init; } = new List<Concurso>();
-
         /// <summary>Indica que o formulário foi enviado (há resultado ou erro para mostrar).</summary>
         public bool Processado { get; set; }
 

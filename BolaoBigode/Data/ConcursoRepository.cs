@@ -26,8 +26,8 @@ namespace BolaoBigode.Data
         Concurso ObterAtual();
 
         /// <summary>
-        /// Cria ou atualiza os dados do concurso e os jogos. Participantes,
-        /// PIX e comprovantes têm operações próprias.
+        /// Cria ou atualiza os dados do concurso. Participantes, PIX e
+        /// comprovantes (com os jogos lidos deles) têm operações próprias.
         /// </summary>
         void Salvar(Concurso concurso);
 
@@ -63,13 +63,21 @@ namespace BolaoBigode.Data
 
         // Comprovantes -------------------------------------------------------
 
-        /// <summary>Grava o PDF e devolve os dados do comprovante criado.</summary>
-        Comprovante AdicionarComprovante(string id, string nomeOriginal, Stream conteudo);
+        /// <summary>
+        /// Grava o PDF e os jogos lidos dele (no fim da lista do concurso) e
+        /// devolve os dados do comprovante criado.
+        /// </summary>
+        Comprovante AdicionarComprovante(string id, string nomeOriginal, Stream conteudo,
+            string numeroCompra = null, IReadOnlyList<string> jogos = null);
 
         /// <summary>Abre o PDF para leitura; <c>null</c> quando não existe.</summary>
         Stream AbrirComprovante(string id, string arquivo);
 
+        /// <summary>Remove o PDF e os jogos lidos dele.</summary>
         void ExcluirComprovante(string id, string arquivo);
+
+        /// <summary>Remove os jogos digitados antes da leitura dos comprovantes.</summary>
+        int RemoverJogosSemComprovante(string id);
     }
 
     /// <summary>Implementação com Entity Framework Core e PostgreSQL.</summary>
@@ -129,7 +137,7 @@ namespace BolaoBigode.Data
             }
 
             var agora = DateTime.UtcNow;
-            var entidade = _db.Concursos.Include(c => c.Jogos).FirstOrDefault(c => c.Slug == concurso.Id);
+            var entidade = _db.Concursos.FirstOrDefault(c => c.Slug == concurso.Id);
 
             if (entidade == null)
             {
@@ -152,11 +160,6 @@ namespace BolaoBigode.Data
                 ? null
                 : _db.Concursos.Where(c => c.Slug == concurso.ConcursoAnteriorId).Select(c => (int?)c.Id).FirstOrDefault();
             entidade.AtualizadoEm = agora;
-
-            _db.Jogos.RemoveRange(entidade.Jogos);
-            entidade.Jogos = concurso.Jogos
-                .Select((jogo, indice) => new JogoEntidade { Ordem = indice + 1, Dezenas = LerDezenas(jogo) })
-                .ToList();
 
             _db.SaveChanges();
 
@@ -385,9 +388,11 @@ namespace BolaoBigode.Data
         // Comprovantes
         // ------------------------------------------------------------------
 
-        public Comprovante AdicionarComprovante(string id, string nomeOriginal, Stream conteudo)
+        public Comprovante AdicionarComprovante(string id, string nomeOriginal, Stream conteudo,
+            string numeroCompra = null, IReadOnlyList<string> jogos = null)
         {
             var concurso = ObterEntidade(id);
+            var ordem = _db.Jogos.Where(j => j.ConcursoId == concurso.Id).Max(j => (int?)j.Ordem) ?? 0;
 
             using var memoria = new MemoryStream();
             conteudo.CopyTo(memoria);
@@ -400,13 +405,17 @@ namespace BolaoBigode.Data
                 NomeOriginal = string.IsNullOrWhiteSpace(nomeOriginal) ? "comprovante.pdf" : Path.GetFileName(nomeOriginal),
                 Tamanho = dados.LongLength,
                 EnviadoEm = DateTime.UtcNow,
-                Conteudo = new ComprovanteConteudoEntidade { Dados = dados }
+                NumeroCompra = string.IsNullOrWhiteSpace(numeroCompra) ? null : numeroCompra.Trim(),
+                Conteudo = new ComprovanteConteudoEntidade { Dados = dados },
+                Jogos = (jogos ?? Array.Empty<string>())
+                    .Select(jogo => new JogoEntidade { ConcursoId = concurso.Id, Ordem = ++ordem, Dezenas = LerDezenas(jogo) })
+                    .ToList()
             };
 
             _db.Comprovantes.Add(entidade);
             _db.SaveChanges();
 
-            return ParaDominio(entidade);
+            return ParaDominio(entidade, entidade.Jogos.Count);
         }
 
         public Stream AbrirComprovante(string id, string arquivo)
@@ -432,9 +441,15 @@ namespace BolaoBigode.Data
 
             if (IdEhValido(id) && comprovanteId != null)
             {
+                // A chave estrangeira remove em cascata o conteúdo e os jogos lidos do PDF.
                 _db.Comprovantes.Where(c => c.Id == comprovanteId && c.Concurso.Slug == id).ExecuteDelete();
             }
         }
+
+        public int RemoverJogosSemComprovante(string id) =>
+            IdEhValido(id)
+                ? _db.Jogos.Where(j => j.ComprovanteId == null && j.Concurso.Slug == id).ExecuteDelete()
+                : 0;
 
         // ------------------------------------------------------------------
 
@@ -490,15 +505,21 @@ namespace BolaoBigode.Data
                 })
                 .ToList(),
             Jogos = e.Jogos.OrderBy(j => j.Ordem).Select(j => string.Join(",", j.Dezenas)).ToList(),
-            Comprovantes = e.Comprovantes.OrderBy(c => c.EnviadoEm).Select(ParaDominio).ToList()
+            JogosSemComprovante = e.Jogos.Count(j => j.ComprovanteId == null),
+            Comprovantes = e.Comprovantes
+                .OrderBy(c => c.EnviadoEm)
+                .Select(c => ParaDominio(c, e.Jogos.Count(j => j.ComprovanteId == c.Id)))
+                .ToList()
         };
 
-        private static Comprovante ParaDominio(ComprovanteEntidade c) => new()
+        private static Comprovante ParaDominio(ComprovanteEntidade c, int quantidadeJogos = 0) => new()
         {
             Arquivo = c.Id.ToString("N") + ".pdf",
             NomeOriginal = c.NomeOriginal,
             Tamanho = c.Tamanho,
-            EnviadoEm = c.EnviadoEm
+            EnviadoEm = c.EnviadoEm,
+            NumeroCompra = c.NumeroCompra,
+            QuantidadeJogos = quantidadeJogos
         };
 
         private static Guid? LerArquivo(string arquivo)

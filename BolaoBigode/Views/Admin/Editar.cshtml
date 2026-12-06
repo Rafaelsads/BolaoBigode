@@ -160,14 +160,41 @@
                     </div>
 
                     <div class="col-12">
-                        <label asp-for="Jogos" class="form-label"></label>
-                        <textarea asp-for="Jogos" class="bb-script" rows="8" spellcheck="false"
-                                  placeholder="Um jogo por linha. Ex.: 4,15,23,38,41,57"></textarea>
-                        <p class="bb-hint">
-                            Um jogo por linha. Também dá para enviar direto da tela <em>Gerar jogos</em>
-                            com o botão "Salvar no concurso".
-                        </p>
-                        <span asp-validation-for="Jogos" class="text-danger small"></span>
+                        <span class="form-label d-flex align-items-center gap-2">
+                            Jogos realizados
+                            @if (atual?.Jogos.Count > 0)
+                            {
+                                <span class="badge text-bg-secondary rounded-pill">@atual.Jogos.Count</span>
+                            }
+                        </span>
+                        @if (atual == null || atual.Jogos.Count == 0)
+                        {
+                            <p class="bb-hint mt-0">
+                                <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+                                Nenhum jogo ainda. Os jogos são lidos dos comprovantes da Caixa enviados em
+                                <strong>Comprovantes (PDF)</strong>@(Model.Novo ? ", depois de criar o concurso" : null).
+                            </p>
+                        }
+                        else
+                        {
+                            <p class="small mb-2" data-bb-conferir-resumo hidden aria-live="polite"></p>
+                            <ol class="list-unstyled bb-grade bb-rolagem mb-0" aria-label="Jogos lidos dos comprovantes"
+                                data-bb-conferir="#Resultado">
+                                @for (var i = 0; i < atual.Jogos.Count; i++)
+                                {
+                                    <li class="bb-jogo" data-bb-ordem="@i">
+                                        <span class="bb-jogo__indice">@((i + 1).ToString("000"))</span>
+                                        @foreach (var dezena in atual.Jogos[i].Split(','))
+                                        {
+                                            var numero = int.Parse(dezena);
+                                            <span class="bb-bola" data-bb-dezena="@numero">@numero.ToString("00")</span>
+                                        }
+                                        <span class="ms-auto small text-body-secondary" data-bb-acertos hidden></span>
+                                    </li>
+                                }
+                            </ol>
+                            <p class="bb-hint">Lidos dos comprovantes em PDF. Para corrigir, remova o comprovante e envie o PDF certo.</p>
+                        }
                     </div>
                 </div>
 
@@ -272,7 +299,11 @@
                           method="post" enctype="multipart/form-data" data-bb-processar>
                         <label for="arquivoPdf" class="form-label">Arquivo PDF</label>
                         <input type="file" id="arquivoPdf" name="arquivo" class="form-control" accept="application/pdf,.pdf" required />
-                        <p class="bb-hint">Comprovante dos jogos registrados na Caixa (até 20 MB). Pode enviar mais de um.</p>
+                        <p class="bb-hint">
+                            PDF da tela "Detalhamento da compra" das Loterias Online da Caixa (até 20 MB), salvo pelo
+                            navegador. Os jogos efetivados são lidos e entram em <em>Jogos realizados</em>.
+                            Pode enviar mais de um.
+                        </p>
                         <button type="submit" class="btn btn-outline-primary">
                             <i class="bi bi-upload" aria-hidden="true"></i>
                             Enviar PDF
@@ -288,11 +319,16 @@
                                     <a class="bb-arquivo flex-grow-1" asp-controller="Concursos" asp-action="Comprovante"
                                        asp-route-id="@Model.Id" asp-route-arquivo="@comprovante.Arquivo" target="_blank" rel="noopener">
                                         <i class="bi bi-file-earmark-pdf text-danger" aria-hidden="true"></i>
-                                        <span>@comprovante.NomeOriginal</span>
+                                        <span class="d-flex flex-column">
+                                            <span>@comprovante.NomeOriginal</span>
+                                            <span class="small text-body-secondary">
+                                                @comprovante.QuantidadeJogos jogo(s)@(comprovante.NumeroCompra != null ? $" · compra nº {comprovante.NumeroCompra}" : null)
+                                            </span>
+                                        </span>
                                     </a>
                                     <form asp-controller="Admin" asp-action="ExcluirComprovante" asp-route-id="@Model.Id"
                                           asp-route-arquivo="@comprovante.Arquivo" method="post"
-                                          data-bb-confirmar="Remover o comprovante @comprovante.NomeOriginal?">
+                                          data-bb-confirmar="Remover o comprovante @comprovante.NomeOriginal e os @comprovante.QuantidadeJogos jogo(s) lidos dele?">
                                         <button type="submit" class="btn btn-sm btn-outline-danger" title="Remover">
                                             <i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Remover</span>
                                         </button>
@@ -300,6 +336,24 @@
                                 </li>
                             }
                         </ul>
+                    }
+
+                    @if (atual.JogosSemComprovante > 0)
+                    {
+                        <div class="alert alert-warning small mt-3 mb-0">
+                            <p class="mb-2">
+                                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                                @atual.JogosSemComprovante jogo(s) foram digitados antes da leitura dos comprovantes e não
+                                vêm de nenhum PDF. Depois de enviar os comprovantes, remova-os para não contar em dobro.
+                            </p>
+                            <form asp-controller="Admin" asp-action="RemoverJogosSemComprovante" asp-route-id="@Model.Id" method="post"
+                                  data-bb-confirmar="Remover os @atual.JogosSemComprovante jogo(s) sem comprovante?">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-trash" aria-hidden="true"></i>
+                                    Remover jogos sem comprovante
+                                </button>
+                            </form>
+                        </div>
                     }
                 </div>
             </section>

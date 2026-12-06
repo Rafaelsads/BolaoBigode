@@ -19,41 +19,6 @@
 
         <div class="@Painel("gerados")" id="gerados" role="tabpanel"
              aria-labelledby="aba-gerados" tabindex="0">
-            @if (Model.Jogo.JogosDaSorte.Count > 0)
-            {
-                <form asp-controller="Admin" asp-action="SalvarJogos" method="post" class="bb-card mb-4">
-                    <div class="bb-card__body d-flex flex-wrap align-items-end gap-3">
-                        <textarea name="jogos" hidden>@string.Join(Environment.NewLine, Model.Jogo.JogosDaSorte)</textarea>
-                        @if (Model.Concursos.Count == 0)
-                        {
-                            <p class="mb-0 text-body-secondary">
-                                <i class="bi bi-info-circle" aria-hidden="true"></i>
-                                Para salvar estes jogos, <a asp-controller="Admin" asp-action="Novo">crie um concurso</a> de @Model.Loteria.Nome que não esteja encerrado.
-                            </p>
-                        }
-                        else
-                        {
-                            <div class="flex-grow-1">
-                                <label for="concursoDestino" class="form-label">Salvar estes @Model.Jogo.JogosDaSorte.Count jogos no concurso</label>
-                                <select id="concursoDestino" name="id" class="form-select">
-                                    @foreach (var concurso in Model.Concursos)
-                                    {
-                                        <option value="@concurso.Id">@concurso.Titulo (@concurso.Jogos.Count jogos salvos)</option>
-                                    }
-                                </select>
-                            </div>
-                            <div class="form-check mb-2">
-                                <input class="form-check-input" type="checkbox" name="substituir" value="true" id="substituirJogos" />
-                                <label class="form-check-label" for="substituirJogos">Substituir os jogos já salvos</label>
-                            </div>
-                            <button type="submit" class="btn btn-success">
-                                <i class="bi bi-save" aria-hidden="true"></i>
-                                Salvar no concurso
-                            </button>
-                        }
-                    </div>
-                </form>
-            }
             <partial name="_GradeNumeros" model="Model.Jogo" />
         </div>
 

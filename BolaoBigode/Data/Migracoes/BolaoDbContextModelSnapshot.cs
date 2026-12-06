@@ -110,6 +110,11 @@ namespace BolaoBigode.Data.Migracoes
                         .HasColumnType("character varying(255)")
                         .HasColumnName("nome_original");
 
+                    b.Property<string>("NumeroCompra")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("numero_compra");
+
                     b.Property<long>("Tamanho")
                         .HasColumnType("bigint")
                         .HasColumnName("tamanho");
@@ -234,6 +239,10 @@ namespace BolaoBigode.Data.Migracoes
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<Guid?>("ComprovanteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("comprovante_id");
+
                     b.Property<int>("ConcursoId")
                         .HasColumnType("integer")
                         .HasColumnName("concurso_id");
@@ -249,6 +258,9 @@ namespace BolaoBigode.Data.Migracoes
 
                     b.HasKey("Id")
                         .HasName("pk_jogos");
+
+                    b.HasIndex("ComprovanteId")
+                        .HasDatabaseName("ix_jogos_comprovante_id");
 
                     b.HasIndex("ConcursoId", "Ordem")
                         .IsUnique()
@@ -472,12 +484,20 @@ namespace BolaoBigode.Data.Migracoes
 
             modelBuilder.Entity("BolaoBigode.Data.JogoEntidade", b =>
                 {
+                    b.HasOne("BolaoBigode.Data.ComprovanteEntidade", "Comprovante")
+                        .WithMany("Jogos")
+                        .HasForeignKey("ComprovanteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_jogos_comprovantes_comprovante_id");
+
                     b.HasOne("BolaoBigode.Data.ConcursoEntidade", "Concurso")
                         .WithMany("Jogos")
                         .HasForeignKey("ConcursoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_jogos_concursos_concurso_id");
+
+                    b.Navigation("Comprovante");
 
                     b.Navigation("Concurso");
                 });
@@ -506,6 +526,8 @@ namespace BolaoBigode.Data.Migracoes
             modelBuilder.Entity("BolaoBigode.Data.ComprovanteEntidade", b =>
                 {
                     b.Navigation("Conteudo");
+
+                    b.Navigation("Jogos");
                 });
 
             modelBuilder.Entity("BolaoBigode.Data.ConcursoEntidade", b =>

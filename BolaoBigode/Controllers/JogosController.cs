@@ -20,18 +20,15 @@ namespace BolaoBigode.Controllers
 
         private readonly GeradorJogos _gerador;
         private readonly GeradorJogoDosAnimais _geradorAnimais;
-        private readonly IConcursoRepository _concursos;
         private readonly ILogger<JogosController> _logger;
 
         public JogosController(
             GeradorJogos gerador,
             GeradorJogoDosAnimais geradorAnimais,
-            IConcursoRepository concursos,
             ILogger<JogosController> logger)
         {
             _gerador = gerador;
             _geradorAnimais = geradorAnimais;
-            _concursos = concursos;
             _logger = logger;
         }
 
@@ -57,10 +54,7 @@ namespace BolaoBigode.Controllers
             {
                 Loteria = CatalogoLoterias.Obter(parametros.TipoConcurso),
                 Parametros = parametros,
-                Processado = parametros.Processar,
-                Concursos = _concursos.Listar()
-                    .Where(c => c.Loteria == parametros.TipoConcurso && c.Situacao != Domain.Bolao.SituacaoConcurso.Encerrado)
-                    .ToList()
+                Processado = parametros.Processar
             };
 
             if (ModelState.IsValid)
