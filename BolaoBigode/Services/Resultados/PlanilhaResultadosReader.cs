@@ -11,7 +11,14 @@ namespace BolaoBigode.Services.Resultados
 {
     /// <summary>Resultado oficial de um concurso, na ordem do sorteio.</summary>
     /// <param name="Extracoes">Uma lista de dezenas por sorteio (a Dupla Sena tem dois).</param>
-    public record ResultadoOficial(int Concurso, DateOnly? Data, IReadOnlyList<int[]> Extracoes);
+    public record ResultadoOficial(int Concurso, DateOnly? Data, IReadOnlyList<int[]> Extracoes)
+    {
+        /// <summary>
+        /// Rateio por faixa, quando a fonte o publica (API da Caixa). Vazio na
+        /// planilha: a importação mantém o rateio já gravado.
+        /// </summary>
+        public IReadOnlyList<RateioOficial> Rateio { get; init; } = Array.Empty<RateioOficial>();
+    }
 
     /// <summary>
     /// Lê a planilha de resultados do site asloterias.com.br ("Todos os resultados

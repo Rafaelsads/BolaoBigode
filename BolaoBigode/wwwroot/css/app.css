@@ -1666,6 +1666,74 @@ code,
   text-decoration: underline;
 }
 
+/* 5.y Próximo concurso (jogo em aberto na Caixa) -------------------------- */
+.bb-proximo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  padding: .625rem 1rem;
+  border-top: 1px solid var(--bb-border);
+  background: var(--bb-lot-suave);
+  font-size: .8125rem;
+}
+
+.bb-proximo__rotulo {
+  color: var(--bb-text-muted);
+}
+
+.bb-proximo__rotulo strong {
+  color: var(--bb-text);
+}
+
+.bb-proximo__valor {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.bb-proximo__estimado {
+  font-family: var(--bb-font-display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--bb-lot-texto);
+  white-space: nowrap;
+}
+
+.bb-proximo__acumulado {
+  padding: .125rem .5rem;
+  border-radius: 999px;
+  background: var(--bb-lot-bola);
+  color: var(--bb-lot-bola-texto);
+  font-size: .6875rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+/* Fora de um cartão (página de resultados): faixa com borda própria. */
+.bb-proximo-solto .bb-proximo {
+  border: 1px solid var(--bb-border);
+  border-left: 4px solid var(--bb-lot);
+  border-radius: var(--bb-radius);
+  padding: .75rem 1rem;
+  font-size: .875rem;
+}
+
+.bb-proximo-solto .bb-proximo__estimado {
+  font-size: 1.25rem;
+}
+
+/* Lançamento manual dobrado nas modalidades com API (histórico do admin) */
+.bb-manual > summary {
+  margin-bottom: 1rem;
+  color: var(--bb-text-muted);
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* Impressão: só a planilha, em preto e branco, sem menu nem botões. */
 @media print {
   @page {

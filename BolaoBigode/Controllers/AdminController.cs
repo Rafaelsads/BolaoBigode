@@ -16,6 +16,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Claims;
@@ -122,7 +123,17 @@ namespace BolaoBigode.Controllers
         [HttpGet]
         public IActionResult Novo()
         {
-            return View("Editar", new ConcursoFormViewModel { ConcursosEncerrados = ConcursosEncerrados(null) });
+            var modelo = new ConcursoFormViewModel { ConcursosEncerrados = ConcursosEncerrados(null), Proximos = ProximosEmAberto() };
+
+            // Já vem com o próximo concurso da Caixa (a modalidade inicial é a Mega-Sena).
+            if (modelo.Proximos.TryGetValue(modelo.Loteria, out var proximo))
+            {
+                modelo.NumeroConcurso = proximo.Numero;
+                modelo.DataSorteio = proximo.Data;
+                modelo.Premio = proximo.ValorEstimado;
+            }
+
+            return View("Editar", modelo);
         }
 
         [HttpGet]
@@ -136,21 +147,19 @@ namespace BolaoBigode.Controllers
             }
 
             var modelo = ConcursoFormViewModel.De(concurso);
+            var oficial = OficialDe(concurso);
 
             // Sem resultado digitado: sugere o oficial da Caixa pelo nº do concurso.
-            if (string.IsNullOrWhiteSpace(modelo.Resultado) && concurso.NumeroConcurso.HasValue)
+            if (string.IsNullOrWhiteSpace(modelo.Resultado) && oficial != null)
             {
-                var oficial = _resultadosOficiais.ObterConcurso(concurso.Loteria, concurso.NumeroConcurso.Value);
-                if (oficial != null)
-                {
-                    modelo.Resultado = oficial.ResultadoOrdenado;
-                    modelo.ResultadoOficialSugerido = true;
-                }
+                modelo.Resultado = oficial.ResultadoOrdenado;
+                modelo.ResultadoOficialSugerido = true;
             }
 
             modelo.ResultadoNoHistorico = ResultadoJaNoHistorico(concurso);
             modelo.ConcursosEncerrados = ConcursosEncerrados(concurso.Id);
-            modelo.Conferencia = _servico.Conferir(concurso).Conferencia;
+            modelo.Conferencia = _servico.Conferir(concurso, oficial).Conferencia;
+            modelo.RateioOficial = oficial?.Rateio.Count > 0;
             return View(modelo);
         }
 
@@ -187,6 +196,7 @@ namespace BolaoBigode.Controllers
             {
                 modelo.ResultadoNoHistorico = !modelo.Novo && ResultadoJaNoHistorico(concurso);
                 modelo.ConcursosEncerrados = ConcursosEncerrados(modelo.Id);
+                modelo.Proximos = modelo.Novo ? ProximosEmAberto() : modelo.Proximos;
                 return View("Editar", modelo);
             }
 
@@ -277,16 +287,18 @@ namespace BolaoBigode.Controllers
                 var informados = (valores ?? new())
                     .Where(v => v.Value.HasValue)
                     .ToDictionary(v => v.Key, v => v.Value.Value);
+                var oficial = OficialDe(concurso);
+                var comRateio = oficial?.Rateio.Count > 0;
 
                 _concursos.DefinirPremiosFaixa(id, informados);
                 var mensagem = informados.Count == 0
-                    ? "Valores dos prêmios removidos."
+                    ? comRateio ? "Valores do rateio oficial da Caixa em uso." : "Valores dos prêmios removidos."
                     : $"Valores dos prêmios salvos para {informados.Count} faixa(s).";
 
-                if (atualizarPremio && informados.Count > 0)
+                if (atualizarPremio && (informados.Count > 0 || comRateio))
                 {
                     concurso.PremiosFaixa = informados;
-                    var conferencia = _servico.Conferir(concurso).Conferencia;
+                    var conferencia = _servico.Conferir(concurso, oficial).Conferencia;
 
                     if (conferencia != null)
                     {
@@ -671,19 +683,60 @@ namespace BolaoBigode.Controllers
         // ------------------------------------------------------------------
 
         [HttpGet]
-        public IActionResult Historico(TipoConcurso loteria = TipoConcurso.MegaSena)
+        public IActionResult Historico([FromServices] SituacaoSincronizacao sincronizacao, TipoConcurso loteria = TipoConcurso.MegaSena)
         {
             if (!CatalogoLoterias.Existe(loteria))
             {
                 return NotFound();
             }
 
+            var modalidade = CatalogoLoterias.Obter(loteria);
+            var ultima = sincronizacao.Ultima;
+
             return View(new HistoricoAdminViewModel
             {
-                Loteria = CatalogoLoterias.Obter(loteria),
+                Loteria = modalidade,
                 TotalConcursos = _historico.Contar(loteria),
-                Recentes = _historico.ListarRecentes(loteria, 15)
+                Recentes = _historico.ListarRecentes(loteria, 15),
+                Situacao = modalidade.TemApi ? _historico.Situacao(loteria) : null,
+                Proximo = modalidade.TemApi ? _resultadosOficiais.ListarProximos().FirstOrDefault(p => p.Loteria == loteria) : null,
+                UltimaAtualizacao = ultima?.Quando,
+                ResultadoAtualizacao = ultima?.Resultados.FirstOrDefault(r => r.Loteria.Tipo == loteria)
             });
+        }
+
+        /// <summary>Busca agora os resultados de todas as modalidades nas APIs (a mesma atualização automática).</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AtualizarResultados([FromServices] SincronizadorResultados sincronizador, TipoConcurso loteria = TipoConcurso.MegaSena)
+        {
+            var resultados = await sincronizador.SincronizarAsync(HttpContext.RequestAborted);
+
+            if (resultados == null)
+            {
+                TempData["Erro"] = "Uma atualização já está em andamento. Aguarde um instante e recarregue a página.";
+                return RedirectToAction(nameof(Historico), new { loteria });
+            }
+
+            var cultura = CultureInfo.GetCultureInfo("pt-BR");
+            var novidades = resultados
+                .Where(r => r.Sucesso && (r.Novos > 0 || r.CargaCompleta))
+                .Select(r => r.CargaCompleta
+                    ? $"{r.Loteria.Nome}: histórico oficial carregado ({r.Ultimo.ToString("N0", cultura)} concursos)"
+                    : $"{r.Loteria.Nome}: {r.Novos} concurso(s) novo(s), até o {r.Ultimo}")
+                .ToList();
+
+            TempData["Mensagem"] = novidades.Count > 0
+                ? "Resultados atualizados. " + string.Join("; ", novidades) + "."
+                : "Resultados conferidos: nenhum concurso novo.";
+
+            var falhas = resultados.Where(r => !r.Sucesso).Select(r => $"{r.Loteria.Nome}: {r.Erro}").ToList();
+            if (falhas.Count > 0)
+            {
+                TempData["Erro"] = "Não foi possível atualizar " + string.Join("; ", falhas) + ".";
+            }
+
+            return RedirectToAction(nameof(Historico), new { loteria });
         }
 
         [HttpPost]
@@ -803,6 +856,19 @@ namespace BolaoBigode.Controllers
                 return null;
             }
         }
+
+        /// <summary>Próximos concursos divulgados pela Caixa cujo sorteio ainda não passou.</summary>
+        private IReadOnlyDictionary<TipoConcurso, ProximoConcurso> ProximosEmAberto()
+        {
+            var hoje = ProximoConcursoViewModel.HojeNoBrasil();
+            return _resultadosOficiais.ListarProximos()
+                .Where(p => ProximoConcursoViewModel.Criar(p, p.UltimoConcurso, hoje) != null)
+                .ToDictionary(p => p.Loteria);
+        }
+
+        /// <summary>Resultado oficial (com o rateio) pelo nº do concurso; <c>null</c> sem número ou fora do histórico.</summary>
+        private ConcursoOficial OficialDe(Concurso concurso) =>
+            concurso.NumeroConcurso.HasValue ? _resultadosOficiais.ObterConcurso(concurso.Loteria, concurso.NumeroConcurso.Value) : null;
 
         private bool ResultadoJaNoHistorico(Concurso concurso)
         {

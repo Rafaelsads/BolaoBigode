@@ -176,7 +176,12 @@ namespace BolaoBigode.Services.Bolao
         /// Confere os jogos do concurso quando o resultado já foi informado.
         /// Retorna <c>null</c> se ainda não há resultado ou jogos.
         /// </summary>
-        public (ConferenciaResultado Conferencia, string Erro) Conferir(Concurso concurso)
+        /// <param name="oficial">
+        /// Resultado oficial do concurso, com o rateio da Caixa. Os valores do
+        /// rateio valem quando o resultado conferido é o mesmo; os informados
+        /// pelo administrador têm prioridade.
+        /// </param>
+        public (ConferenciaResultado Conferencia, string Erro) Conferir(Concurso concurso, ConcursoOficial oficial = null)
         {
             if (concurso == null || string.IsNullOrWhiteSpace(concurso.Resultado) || concurso.Jogos.Count == 0
                 || !CatalogoLoterias.Existe(concurso.Loteria) || !CatalogoLoterias.Obter(concurso.Loteria).PermiteConferencia)
@@ -186,16 +191,52 @@ namespace BolaoBigode.Services.Bolao
 
             try
             {
-                // Com valores por faixa informados, o "Prêmio" do concurso pode ser o total
-                // ganho pelo bolão; não serve mais de valor da faixa principal.
-                var premioPrincipal = concurso.PremiosFaixa.Count > 0 ? 0 : concurso.Premio;
+                var valores = new Dictionary<int, decimal>();
+
+                if (RateioValePara(concurso, oficial))
+                {
+                    foreach (var (acertos, valor) in oficial.PremiosPorAcertos())
+                    {
+                        valores[acertos] = valor;
+                    }
+                }
+
+                foreach (var (acertos, valor) in concurso.PremiosFaixa)
+                {
+                    valores[acertos] = valor;
+                }
+
+                // Com valores por faixa (do rateio ou informados), o "Prêmio" do concurso
+                // pode ser o total ganho pelo bolão; não serve mais de valor da faixa principal.
+                var premioPrincipal = valores.Count > 0 ? 0 : concurso.Premio;
                 var resultado = _conferencia.Conferir(concurso.Loteria, concurso.Resultado, string.Join("|", concurso.Jogos),
-                    premioPrincipal, concurso.PremiosFaixa);
+                    premioPrincipal, valores);
                 return (resultado, null);
             }
             catch (Exception ex) when (ex is InvalidOperationException or FormatException)
             {
                 return (null, ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// O rateio oficial vale para a conferência: há rateio e as dezenas
+        /// conferidas são as do 1º sorteio oficial (em qualquer ordem).
+        /// </summary>
+        public static bool RateioValePara(Concurso concurso, ConcursoOficial oficial)
+        {
+            if (oficial == null || oficial.Rateio.Count == 0 || string.IsNullOrWhiteSpace(concurso?.Resultado))
+            {
+                return false;
+            }
+
+            try
+            {
+                return ListaNumeros.Ler(concurso.Resultado).OrderBy(d => d).SequenceEqual(oficial.Extracoes[0].OrderBy(d => d));
+            }
+            catch (FormatException)
+            {
+                return false;
             }
         }
     }

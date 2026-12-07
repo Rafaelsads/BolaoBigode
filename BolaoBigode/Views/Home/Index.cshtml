@@ -78,6 +78,10 @@
                             </div>
                         }
                     </div>
+                    @if (item.Proximo != null)
+                    {
+                        <partial name="_ProximoConcurso" model="item.Proximo" />
+                    }
                     <div class="bb-resultado__rodape">
                         <a asp-controller="Resultados" asp-action="Index" asp-route-loteria="@item.Loteria.Tipo">
                             Mais resultados <i class="bi bi-arrow-right" aria-hidden="true"></i>

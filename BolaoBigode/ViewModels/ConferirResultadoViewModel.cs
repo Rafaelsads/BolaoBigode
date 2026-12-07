@@ -22,7 +22,7 @@ namespace BolaoBigode.ViewModels
 
         /// <summary>
         /// Confere os concursos que têm jogos e resultado (o digitado ou, sem ele,
-        /// o oficial pelo nº do concurso) e seleciona o pedido em
+        /// o oficial pelo nº do concurso), com os valores do rateio oficial, e seleciona o pedido em
         /// <paramref name="id"/> ou, sem ele, o mais recente.
         /// </summary>
         /// <param name="concursos">Do sorteio mais recente para o mais antigo.</param>
@@ -37,7 +37,7 @@ namespace BolaoBigode.ViewModels
 
             // Uma consulta por loteria, e não uma por concurso.
             var oficiais = candidatos
-                .Where(c => string.IsNullOrWhiteSpace(c.Resultado) && c.NumeroConcurso.HasValue)
+                .Where(c => c.NumeroConcurso.HasValue)
                 .GroupBy(c => c.Loteria)
                 .ToDictionary(g => g.Key, g => resultados.ObterConcursos(g.Key, g.Select(c => c.NumeroConcurso.Value).ToList()));
 

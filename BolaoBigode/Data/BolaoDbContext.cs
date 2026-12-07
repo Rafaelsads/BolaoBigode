@@ -37,6 +37,12 @@ namespace BolaoBigode.Data
 
         public DbSet<PremioFaixaEntidade> PremiosFaixa => Set<PremioFaixaEntidade>();
 
+        /// <summary>Rateio oficial (prêmio por faixa) dos concursos da Caixa.</summary>
+        public DbSet<RateioEntidade> Rateios => Set<RateioEntidade>();
+
+        /// <summary>Próximo concurso de cada modalidade, segundo a Caixa.</summary>
+        public DbSet<ProximoConcursoEntidade> ProximosConcursos => Set<ProximoConcursoEntidade>();
+
         /// <summary>Chaves do ASP.NET Core Data Protection (tabela data_protection_keys).</summary>
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
@@ -147,6 +153,29 @@ namespace BolaoBigode.Data
                     t.HasCheckConstraint("ck_sorteios_extracao", "extracao IN (1, 2)");
                     t.HasCheckConstraint("ck_sorteios_dezenas", "cardinality(dezenas) > 0");
                 });
+            });
+
+            modelo.Entity<RateioEntidade>(e =>
+            {
+                e.HasKey(r => new { r.Loteria, r.NumeroConcurso, r.Faixa });
+                e.Property(r => r.Loteria).HasConversion<string>().HasMaxLength(30);
+                e.Property(r => r.Descricao).HasMaxLength(60).IsRequired();
+                e.Property(r => r.ValorPremio).HasPrecision(16, 2);
+                e.ToTable(t =>
+                {
+                    t.HasCheckConstraint("ck_rateios_faixa", "faixa > 0");
+                    t.HasCheckConstraint("ck_rateios_sorteio", "sorteio IN (1, 2)");
+                    t.HasCheckConstraint("ck_rateios_ganhadores", "ganhadores >= 0");
+                    t.HasCheckConstraint("ck_rateios_valor", "valor_premio >= 0");
+                });
+            });
+
+            modelo.Entity<ProximoConcursoEntidade>(e =>
+            {
+                e.HasKey(p => p.Loteria);
+                e.Property(p => p.Loteria).HasConversion<string>().HasMaxLength(30);
+                e.Property(p => p.ValorEstimado).HasPrecision(16, 2);
+                e.ToTable(t => t.HasCheckConstraint("ck_proximos_concursos_numero", "numero > 0"));
             });
         }
     }
@@ -345,6 +374,51 @@ namespace BolaoBigode.Data
         public DateOnly? Data { get; set; }
 
         public DateTime CriadoEm { get; set; }
+    }
+
+    /// <summary>Uma faixa do rateio oficial de um concurso, como a Caixa publica.</summary>
+    public class RateioEntidade
+    {
+        public TipoConcurso Loteria { get; set; }
+
+        public int NumeroConcurso { get; set; }
+
+        /// <summary>Posição da faixa na publicação (1 = principal).</summary>
+        public int Faixa { get; set; }
+
+        /// <summary>Texto da Caixa (ex.: "5 acertos", "Time do Coração").</summary>
+        public string Descricao { get; set; }
+
+        /// <summary><c>null</c> nas faixas especiais, que não dependem de acertos.</summary>
+        public int? Acertos { get; set; }
+
+        /// <summary>1, ou 2 para o segundo sorteio da Dupla Sena.</summary>
+        public short Sorteio { get; set; } = 1;
+
+        public int Ganhadores { get; set; }
+
+        /// <summary>Valor pago a cada aposta ganhadora da faixa.</summary>
+        public decimal ValorPremio { get; set; }
+    }
+
+    /// <summary>Próximo concurso da modalidade (o "jogo em aberto" na Caixa).</summary>
+    public class ProximoConcursoEntidade
+    {
+        public TipoConcurso Loteria { get; set; }
+
+        public int Numero { get; set; }
+
+        public DateOnly? Data { get; set; }
+
+        public decimal ValorEstimado { get; set; }
+
+        /// <summary>O prêmio principal do último concurso acumulou.</summary>
+        public bool Acumulado { get; set; }
+
+        /// <summary>Último concurso sorteado quando a informação foi obtida.</summary>
+        public int UltimoConcurso { get; set; }
+
+        public DateTime AtualizadoEm { get; set; }
     }
 
     /// <summary>Bytes do PDF, em tabela própria para não pesar nas consultas.</summary>

@@ -19,7 +19,8 @@ namespace BolaoBigode.Domain.Loterias
             int dezenasSorteadas,
             int dezenasPorAposta,
             IReadOnlyList<int> faixasPremiadas,
-            IReadOnlyList<string> arquivosHistorico)
+            IReadOnlyList<string> arquivosHistorico,
+            string codigoApi = null)
         {
             Tipo = tipo;
             Nome = nome;
@@ -31,6 +32,7 @@ namespace BolaoBigode.Domain.Loterias
             DezenasPorAposta = dezenasPorAposta;
             FaixasPremiadas = faixasPremiadas;
             ArquivosHistorico = arquivosHistorico;
+            CodigoApi = codigoApi;
         }
 
         public TipoConcurso Tipo { get; }
@@ -68,9 +70,23 @@ namespace BolaoBigode.Domain.Loterias
 
         /// <summary>
         /// Arquivos com o histórico de sorteios (mais recente primeiro). A
-        /// Dupla Sena tem dois sorteios por concurso, logo dois arquivos.
+        /// Dupla Sena tem dois sorteios por concurso, logo dois arquivos. Só
+        /// as modalidades sem API são carregadas deles; os das demais servem
+        /// de amostra nos testes.
         /// </summary>
         public IReadOnlyList<string> ArquivosHistorico { get; }
+
+        /// <summary>
+        /// Nome da modalidade nas APIs de resultados da Caixa (ex.: "megasena");
+        /// <c>null</c> quando a Caixa não publica a modalidade.
+        /// </summary>
+        public string CodigoApi { get; }
+
+        /// <summary>Os resultados vêm da API da Caixa (e não de arquivo ou digitação).</summary>
+        public bool TemApi => CodigoApi != null;
+
+        /// <summary>Quantidade de sorteios por concurso (a Dupla Sena tem dois).</summary>
+        public int SorteiosPorConcurso => ArquivosHistorico.Count;
 
         /// <summary>Indica se a modalidade aparece na conferência de resultados.</summary>
         public bool PermiteConferencia => FaixasPremiadas.Count > 0;

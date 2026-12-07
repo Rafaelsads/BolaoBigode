@@ -24,17 +24,26 @@ namespace BolaoBigode.ViewModels
         /// <summary>O resultado exibido veio dos resultados oficiais da Caixa (não foi digitado).</summary>
         public bool ResultadoOficial { get; init; }
 
-        /// <param name="resultados">Quando informado e o concurso não tiver resultado digitado, usa o oficial pelo nº do concurso.</param>
+        /// <summary>Os valores das faixas vêm do rateio oficial da Caixa.</summary>
+        public bool RateioOficial { get; init; }
+
+        /// <param name="resultados">
+        /// Quando informado, busca o resultado oficial pelo nº do concurso: vale
+        /// se não houver resultado digitado, e o rateio dá o valor das faixas.
+        /// </param>
         public static ConcursoViewModel Criar(Concurso concurso, ConcursoService servico, Data.IResultadosOficiais resultados = null)
         {
-            var encontrado = string.IsNullOrWhiteSpace(concurso.Resultado) && concurso.NumeroConcurso.HasValue && resultados != null
+            var encontrado = concurso.NumeroConcurso.HasValue && resultados != null
                 ? resultados.ObterConcurso(concurso.Loteria, concurso.NumeroConcurso.Value)
                 : null;
 
             return CriarComOficial(concurso, servico, encontrado);
         }
 
-        /// <param name="encontrado">Resultado oficial do concurso, já buscado; vale só quando não há resultado digitado.</param>
+        /// <param name="encontrado">
+        /// Resultado oficial do concurso, já buscado. As dezenas valem só quando
+        /// não há resultado digitado; o rateio, quando o resultado é o mesmo.
+        /// </param>
         public static ConcursoViewModel CriarComOficial(Concurso concurso, ConcursoService servico, ConcursoOficial encontrado)
         {
             var oficial = false;
@@ -44,7 +53,7 @@ namespace BolaoBigode.ViewModels
                 oficial = true;
             }
 
-            var (conferencia, erro) = servico.Conferir(concurso);
+            var (conferencia, erro) = servico.Conferir(concurso, encontrado);
 
             return new ConcursoViewModel
             {
@@ -52,6 +61,7 @@ namespace BolaoBigode.ViewModels
                 Conferencia = conferencia,
                 ErroConferencia = erro,
                 ResultadoOficial = oficial,
+                RateioOficial = ConcursoService.RateioValePara(concurso, encontrado),
                 Participantes = concurso.Participantes
                     .OrderBy(p => p.Nome, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true))
                     .Select(p => new LinhaParticipante(
@@ -82,7 +92,8 @@ namespace BolaoBigode.ViewModels
     }
 
     /// <summary>Resultado mais recente de uma modalidade, para os cartões da tela inicial.</summary>
-    public record UltimoResultado(Loteria Loteria, ConcursoOficial Concurso);
+    /// <param name="Proximo">Próximo concurso em aberto na Caixa (<c>null</c> se não divulgado).</param>
+    public record UltimoResultado(Loteria Loteria, ConcursoOficial Concurso, ProximoConcursoViewModel Proximo = null);
 
     /// <summary>Formulário de cadastro/edição de concurso (administração).</summary>
     public class ConcursoFormViewModel
@@ -141,6 +152,9 @@ namespace BolaoBigode.ViewModels
         /// <summary>Concursos encerrados que podem ser escolhidos como anterior.</summary>
         public IReadOnlyList<Concurso> ConcursosEncerrados { get; set; } = new List<Concurso>();
 
+        /// <summary>Próximo concurso em aberto de cada modalidade: preenche número, data e prêmio de um concurso novo.</summary>
+        public IReadOnlyDictionary<TipoConcurso, ProximoConcurso> Proximos { get; set; } = new Dictionary<TipoConcurso, ProximoConcurso>();
+
         /// <summary>Marcado no formulário: grava o resultado também no histórico de sorteios.</summary>
         [Display(Name = "Incluir este resultado no histórico de sorteios")]
         public bool IncluirNoHistorico { get; set; }
@@ -150,6 +164,9 @@ namespace BolaoBigode.ViewModels
 
         /// <summary>O resultado salvo já consta no histórico (a opção deixa de ser exibida).</summary>
         public bool ResultadoNoHistorico { get; set; }
+
+        /// <summary>O histórico tem o rateio da Caixa deste concurso: os valores das faixas já vêm dele.</summary>
+        public bool RateioOficial { get; set; }
 
         /// <summary>Dados exibidos junto ao formulário (participantes e comprovantes).</summary>
         public Concurso Atual { get; set; }
@@ -241,7 +258,19 @@ namespace BolaoBigode.ViewModels
         [Display(Name = "Data do sorteio")]
         public DateOnly? Data { get; set; }
 
-        public bool DuasExtracoes => Loteria?.ArquivosHistorico.Count > 1;
+        public bool DuasExtracoes => Loteria?.SorteiosPorConcurso > 1;
+
+        /// <summary>Situação do histórico (só nas modalidades com API).</summary>
+        public Data.SituacaoHistorico Situacao { get; init; }
+
+        /// <summary>Próximo concurso gravado pela última atualização (só nas modalidades com API).</summary>
+        public ProximoConcurso Proximo { get; init; }
+
+        /// <summary>Quando foi a última atualização pela API (UTC); <c>null</c> se ainda não houve desde que o site iniciou.</summary>
+        public DateTime? UltimaAtualizacao { get; init; }
+
+        /// <summary>O que a última atualização fez nesta modalidade.</summary>
+        public Services.Resultados.ResultadoSincronizacao ResultadoAtualizacao { get; init; }
     }
 
     /// <summary>Revisão dos PIX lidos do extrato antes da importação.</summary>
@@ -330,5 +359,8 @@ namespace BolaoBigode.ViewModels
 
         /// <summary>Número de concurso pesquisado; <c>null</c> na listagem.</summary>
         public int? Busca { get; init; }
+
+        /// <summary>Próximo concurso em aberto na Caixa (<c>null</c> se não divulgado).</summary>
+        public ProximoConcursoViewModel Proximo { get; set; }
     }
 }

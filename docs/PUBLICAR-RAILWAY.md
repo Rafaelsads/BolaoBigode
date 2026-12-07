@@ -23,7 +23,8 @@ pela primeira vez.
    depois do item anterior.
 
 > Começar sem dados? Pule os itens 3 e 4 e o passo 2: na primeira execução
-> o site cria as tabelas e carrega o histórico de sorteios sozinho.
+> o site cria as tabelas e busca nas APIs o histórico de sorteios (leva cerca
+> de um minuto depois que o site sobe).
 
 ## 2. Levar os dados atuais para o Railway
 
@@ -77,7 +78,10 @@ railway tcp-proxy delete ID_DO_PROXY --service Postgres --yes
 
 ## 4. Conferir
 
-- A página inicial mostra o concurso atual e os últimos resultados.
+- A página inicial mostra o concurso atual e os últimos resultados, cada um
+  com o próximo concurso e o prêmio estimado.
+- **Admin** → **Histórico de sorteios**: o quadro "Atualização automática"
+  mostra o histórico oficial, o próximo concurso e a última atualização.
 - **Admin** → entre com a senha do passo 3 e envie um extrato: os PIX devem
   aparecer para revisão.
 - Depois de cada push no `master`, o login do administrador continua valendo
@@ -91,6 +95,7 @@ railway tcp-proxy delete ID_DO_PROXY --service Postgres --yes
 | `could not translate host name "....proxy.rlwy.net"` no passo 2 | O acesso público acabou de ser criado e o endereço ainda não propagou. Espere um ou dois minutos e repita. |
 | Tela do admin diz "A senha de administrador não está configurada" | Falta `Admin__Senha`. |
 | Site abre sem dados | O passo 2 não foi feito ou foi feito em outro banco. |
+| Resultados não atualizam | **Admin → Histórico de sorteios** mostra o erro da última atualização; os detalhes ficam em **Deployments → View logs**. Se as duas APIs estiverem fora do ar, use o "Lançamento manual" da mesma tela. |
 
 ## Bom saber
 
@@ -100,6 +105,14 @@ railway tcp-proxy delete ID_DO_PROXY --service Postgres --yes
 - **O que fica público**: tudo o que a parte pública já mostra (participantes,
   valores, jogos, comprovantes, chave PIX e WhatsApp do `appsettings.json`).
   A administração exige a senha, e o login tem limite de 5 tentativas por minuto.
+- **Resultados das loterias**: vêm sozinhos da API do Portal de Loterias da
+  Caixa (`servicebus2.caixa.gov.br`), ao iniciar e a cada 30 minutos, com o
+  rateio dos prêmios e o próximo concurso. A reserva é a
+  [loterias-api](https://github.com/guto-alves/loterias-api), que também
+  entrega todos os concursos de uma vez na primeira carga. O Jogo dos Animais
+  não é publicado pela Caixa e continua sendo incluído à mão. Para mudar o
+  intervalo, crie a variável `ResultadosApi__IntervaloMinutos` (mínimo 5);
+  `ResultadosApi__Habilitada=false` desliga a atualização.
 - **Trocar a senha do administrador**: altere `Admin__Senha` na aba
   **Variables** do serviço `BolaoBigode`; o site é publicado de novo sozinho.
 - **Backup**: o Railway faz backups do volume do banco conforme o plano. Para

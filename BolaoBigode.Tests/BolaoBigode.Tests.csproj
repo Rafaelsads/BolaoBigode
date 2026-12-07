@@ -23,6 +23,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Amostras do histórico (o site busca esses resultados nas APIs); o Jogo dos Animais continua no site. -->
+    <None Update="JogosAnteriores\*.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\BolaoBigode\JogosAnteriores\*.txt" Link="JogosAnteriores\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

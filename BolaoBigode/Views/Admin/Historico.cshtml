@@ -1,7 +1,8 @@
 @model BolaoBigode.ViewModels.HistoricoAdminViewModel
+@inject Microsoft.Extensions.Options.IOptions<BolaoBigode.Services.Resultados.ResultadosApiOptions> OpcoesApi
 @{
     ViewData["Title"] = "Histórico de sorteios";
-    ViewData["Subtitulo"] = "Resultados oficiais usados nas estatísticas da geração de jogos.";
+    ViewData["Subtitulo"] = "Resultados oficiais usados nas estatísticas da geração de jogos e na conferência.";
     var cultura = CultureInfo.GetCultureInfo("pt-BR");
     var loteria = Model.Loteria;
     var animais = loteria.Tipo == TipoConcurso.JogoDosAnimais;
@@ -22,6 +23,96 @@
 
 <div class="row g-4">
     <div class="col-xl-5">
+        @if (loteria.TemApi)
+        {
+            var situacao = Model.Situacao;
+            var proximo = Model.Proximo;
+            var atualizacao = Model.ResultadoAtualizacao;
+            <section class="bb-card mb-4" aria-labelledby="atualizacaoTitulo">
+                <div class="bb-card__header">
+                    <h2 class="bb-card__titulo" id="atualizacaoTitulo">
+                        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                        Atualização automática
+                    </h2>
+                    @if (situacao.Oficial)
+                    {
+                        <span class="badge text-bg-success rounded-pill">Histórico oficial</span>
+                    }
+                    else
+                    {
+                        <span class="badge text-bg-warning rounded-pill">Aguardando a carga oficial</span>
+                    }
+                </div>
+                <div class="bb-card__body">
+                    <p>
+                        Os resultados da @loteria.Nome chegam sozinhos da <strong>API da Caixa</strong>, a cada @Math.Max(5, OpcoesApi.Value.IntervaloMinutos) minutos,
+                        com o rateio dos prêmios e o próximo concurso. Se a Caixa estiver fora do ar, a reserva é a loterias-api.
+                    </p>
+                    <dl class="row small mb-3">
+                        <dt class="col-sm-4">Histórico</dt>
+                        <dd class="col-sm-8">
+                            @if (situacao.Oficial)
+                            {
+                                <text>Concursos 1 a @situacao.Ultimo.ToString("N0", cultura), iguais aos da Caixa.</text>
+                            }
+                            else
+                            {
+                                <text>@situacao.Concursos.ToString("N0", cultura) concursos vindos de arquivo ou digitação. A próxima atualização troca pelo histórico oficial completo.</text>
+                            }
+                        </dd>
+                        <dt class="col-sm-4">Próximo concurso</dt>
+                        <dd class="col-sm-8">
+                            @if (proximo == null)
+                            {
+                                <text>Ainda não divulgado.</text>
+                            }
+                            else
+                            {
+                                <text>@proximo.Numero@(proximo.Data.HasValue ? " · " + proximo.Data.Value.ToString("ddd dd/MM/yyyy", cultura) : null)</text>
+                                @if (proximo.ValorEstimado > 0)
+                                {
+                                    <br /><text>Estimativa de @proximo.ValorEstimado.ToString("C0", cultura)@(proximo.Acumulado ? " (acumulado)" : null)</text>
+                                }
+                            }
+                        </dd>
+                        <dt class="col-sm-4">Última atualização</dt>
+                        <dd class="col-sm-8">
+                            @if (Model.UltimaAtualizacao is DateTime quando)
+                            {
+                                <text>@quando.AddHours(-3).ToString("dd/MM/yyyy HH:mm", cultura)</text>
+                                @if (atualizacao != null && !atualizacao.Sucesso)
+                                {
+                                    <span class="d-block text-danger">Falhou: @atualizacao.Erro</span>
+                                }
+                            }
+                            else
+                            {
+                                <text>Em andamento ou ainda não feita desde que o site iniciou.</text>
+                            }
+                        </dd>
+                    </dl>
+                    <form asp-controller="Admin" asp-action="AtualizarResultados" asp-route-loteria="@loteria.Tipo" method="post" data-bb-processar>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                            Atualizar agora
+                        </button>
+                        <a class="btn btn-link" asp-controller="Resultados" asp-action="Index" asp-route-loteria="@loteria.Tipo">Ver resultados</a>
+                    </form>
+                    <p class="bb-hint mt-2 mb-0">Atualiza todas as modalidades. A carga do histórico completo leva até um minuto.</p>
+                </div>
+            </section>
+
+            @:<details class="bb-manual mb-4">
+            @:<summary>Lançamento manual (só se as APIs estiverem fora do ar)</summary>
+        }
+        else
+        {
+            <div class="alert alert-info" role="note">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                A Caixa não publica o @loteria.Nome em API: inclua os resultados aqui.
+            </div>
+        }
+
         <form asp-controller="Admin" asp-action="ImportarResultados" asp-route-loteria="@loteria.Tipo" method="post"
               enctype="multipart/form-data" class="bb-card mb-4" data-bb-processar>
             <div class="bb-card__header">
@@ -97,6 +188,11 @@
                 <p class="bb-hint mt-2 mb-0">Com o nº do concurso, entra na posição dele; sem número, como o mais recente.</p>
             </div>
         </form>
+
+        @if (loteria.TemApi)
+        {
+            @:</details>
+        }
     </div>
 
     <div class="col-xl-7">
@@ -136,6 +232,9 @@
                         }
                     </ol>
 
+                    @* Nas modalidades com API, a atualização recolocaria o concurso removido. *@
+                    if (!loteria.TemApi)
+                    {
                     <form asp-controller="Admin" asp-action="RemoverUltimoSorteio" asp-route-loteria="@loteria.Tipo" method="post"
                           class="mt-3" data-bb-confirmar="Remover o sorteio mais recente (#@Model.Recentes[0].Sequencia) do histórico da @loteria.Nome?">
                         <button type="submit" class="btn btn-sm btn-outline-danger">
@@ -143,6 +242,7 @@
                             Desfazer o último lançamento
                         </button>
                     </form>
+                    }
                 }
             </div>
         </section>

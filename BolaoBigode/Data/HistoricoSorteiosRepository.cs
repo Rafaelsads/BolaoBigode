@@ -37,9 +37,27 @@ namespace BolaoBigode.Data
         /// Importa resultados oficiais. Arquivo completo (do concurso 1 ao último,
         /// sem lacunas) substitui o histórico da loteria; parcial atualiza e acrescenta.
         /// </summary>
+        /// <param name="substituirDivergentes">
+        /// Concurso já no histórico com outras dezenas: <c>true</c> fica o resultado
+        /// importado (a API é a fonte oficial); <c>false</c> recusa a importação.
+        /// </param>
         /// <exception cref="InvalidOperationException">Concurso existente com dezenas diferentes (arquivo parcial).</exception>
-        ResumoImportacaoResultados Importar(TipoConcurso tipo, IReadOnlyList<ResultadoOficial> resultados);
+        ResumoImportacaoResultados Importar(TipoConcurso tipo, IReadOnlyList<ResultadoOficial> resultados, bool substituirDivergentes = false);
+
+        /// <summary>Quantos concursos há no histórico e se ele é o oficial completo.</summary>
+        SituacaoHistorico Situacao(TipoConcurso tipo);
+
+        /// <summary>Quantos concursos têm o rateio da Caixa gravado.</summary>
+        int ContarComRateio(TipoConcurso tipo);
+
+        /// <summary>Grava (ou substitui) o próximo concurso da modalidade.</summary>
+        void GravarProximo(ProximoConcurso proximo);
     }
+
+    /// <param name="Concursos">Concursos distintos no histórico.</param>
+    /// <param name="Ultimo">Maior posição (= nº do último concurso quando o histórico é oficial).</param>
+    /// <param name="Oficial">Todos os concursos de 1 a <paramref name="Ultimo"/>, cada um com o número oficial.</param>
+    public record SituacaoHistorico(int Concursos, int Ultimo, bool Oficial);
 
     /// <summary>Consulta pública dos resultados oficiais.</summary>
     public interface IResultadosOficiais
@@ -54,6 +72,9 @@ namespace BolaoBigode.Data
         /// não estão no histórico ficam fora do dicionário.
         /// </summary>
         IReadOnlyDictionary<int, ConcursoOficial> ObterConcursos(TipoConcurso tipo, IReadOnlyCollection<int> numeros);
+
+        /// <summary>Próximo concurso de cada modalidade que a Caixa publica (os "jogos em aberto").</summary>
+        IReadOnlyList<ProximoConcurso> ListarProximos();
     }
 
     /// <summary>
@@ -197,7 +218,7 @@ namespace BolaoBigode.Data
                 .Any(d => d.SequenceEqual(dezenas));
         }
 
-        public ResumoImportacaoResultados Importar(TipoConcurso tipo, IReadOnlyList<ResultadoOficial> resultados)
+        public ResumoImportacaoResultados Importar(TipoConcurso tipo, IReadOnlyList<ResultadoOficial> resultados, bool substituirDivergentes = false)
         {
             ArgumentNullException.ThrowIfNull(resultados);
 
@@ -240,7 +261,7 @@ namespace BolaoBigode.Data
                             continue;
                         }
 
-                        if (!atual.Dezenas.OrderBy(d => d).SequenceEqual(r.Extracoes[e].OrderBy(d => d)))
+                        if (!substituirDivergentes && !atual.Dezenas.OrderBy(d => d).SequenceEqual(r.Extracoes[e].OrderBy(d => d)))
                         {
                             divergentes.Add(r.Concurso);
                             continue;
@@ -255,16 +276,68 @@ namespace BolaoBigode.Data
 
                 if (divergentes.Count > 0)
                 {
+                    // Nada desta importação pode ficar pendente no contexto.
+                    _db.ChangeTracker.Clear();
                     throw new InvalidOperationException(
                         $"{divergentes.Count} concurso(s) já estão no histórico com dezenas diferentes (ex.: {string.Join(", ", divergentes.Take(5))}). " +
                         "Importe o arquivo completo (do concurso 1 em diante) para substituir o histórico.");
                 }
             }
 
-            _db.SaveChanges();
+            GravarRateios(tipo, porConcurso.Values.Where(r => r.Rateio.Count > 0).ToList());
+
+            try
+            {
+                _db.SaveChanges();
+            }
+            finally
+            {
+                // Milhares de linhas: não ficam no contexto (nem pendentes, se a gravação falhar).
+                _db.ChangeTracker.Clear();
+            }
+
             LimparCache(tipo);
 
             return new ResumoImportacaoResultados(inseridos, atualizados, removidos, ultimo, completo);
+        }
+
+        /// <summary>
+        /// Substitui o rateio dos concursos informados (os demais ficam como
+        /// estão). Atualiza no lugar em vez de remover e incluir a mesma chave.
+        /// Gravado junto com os sorteios, no SaveChanges de quem chama.
+        /// </summary>
+        private void GravarRateios(TipoConcurso tipo, IReadOnlyList<ResultadoOficial> resultados)
+        {
+            if (resultados.Count == 0)
+            {
+                return;
+            }
+
+            var numeros = resultados.Select(r => r.Concurso).ToList();
+            var existentes = _db.Rateios
+                .Where(r => r.Loteria == tipo && numeros.Contains(r.NumeroConcurso))
+                .ToDictionary(r => (r.NumeroConcurso, r.Faixa));
+
+            foreach (var resultado in resultados)
+            {
+                foreach (var faixa in resultado.Rateio.GroupBy(f => f.Faixa).Select(g => g.First()))
+                {
+                    if (!existentes.Remove((resultado.Concurso, faixa.Faixa), out var entidade))
+                    {
+                        entidade = new RateioEntidade { Loteria = tipo, NumeroConcurso = resultado.Concurso, Faixa = faixa.Faixa };
+                        _db.Rateios.Add(entidade);
+                    }
+
+                    entidade.Descricao = faixa.Descricao.Length > 60 ? faixa.Descricao[..60] : faixa.Descricao;
+                    entidade.Acertos = faixa.Acertos;
+                    entidade.Sorteio = (short)faixa.Sorteio;
+                    entidade.Ganhadores = faixa.Ganhadores;
+                    entidade.ValorPremio = faixa.ValorPremio;
+                }
+            }
+
+            // Faixas que a fonte deixou de publicar para esses concursos.
+            _db.Rateios.RemoveRange(existentes.Values);
         }
 
         private static SorteioEntidade Novo(TipoConcurso tipo, ResultadoOficial r, int extracao, DateTime agora) => new()
@@ -317,12 +390,61 @@ namespace BolaoBigode.Data
                         || (s.NumeroConcurso == null && procurados.Contains(s.Sequencia))))
                 .ToList();
 
+            var rateios = _db.Rateios.AsNoTracking()
+                .Where(r => r.Loteria == tipo && procurados.Contains(r.NumeroConcurso))
+                .OrderBy(r => r.Faixa)
+                .ToList()
+                .ToLookup(r => r.NumeroConcurso);
+
             // Se o mesmo número aparecer das duas formas, vale o sorteio numerado.
             return Agrupar(linhas.Where(s => s.NumeroConcurso != null))
                 .Concat(Agrupar(linhas.Where(s => s.NumeroConcurso == null)))
                 .GroupBy(c => c.Numero)
-                .ToDictionary(g => g.Key, g => g.First());
+                .ToDictionary(g => g.Key, g => g.First() with { Rateio = rateios[g.Key].Select(ParaDominio).ToList() });
         }
+
+        public IReadOnlyList<ProximoConcurso> ListarProximos() =>
+            _db.ProximosConcursos.AsNoTracking()
+                .ToList()
+                .Select(p => new ProximoConcurso(p.Loteria, p.Numero, p.Data, p.ValorEstimado, p.Acumulado, p.UltimoConcurso, p.AtualizadoEm))
+                .ToList();
+
+        public void GravarProximo(ProximoConcurso proximo)
+        {
+            ArgumentNullException.ThrowIfNull(proximo);
+
+            var entidade = _db.ProximosConcursos.Find(proximo.Loteria);
+            if (entidade == null)
+            {
+                entidade = new ProximoConcursoEntidade { Loteria = proximo.Loteria };
+                _db.ProximosConcursos.Add(entidade);
+            }
+
+            entidade.Numero = proximo.Numero;
+            entidade.Data = proximo.Data;
+            entidade.ValorEstimado = proximo.ValorEstimado;
+            entidade.Acumulado = proximo.Acumulado;
+            entidade.UltimoConcurso = proximo.UltimoConcurso;
+            entidade.AtualizadoEm = proximo.AtualizadoEm;
+            _db.SaveChanges();
+        }
+
+        public SituacaoHistorico Situacao(TipoConcurso tipo)
+        {
+            var sorteios = _db.Sorteios.AsNoTracking().Where(s => s.Loteria == tipo);
+            var ultimo = sorteios.Max(s => (int?)s.Sequencia) ?? 0;
+            var concursos = sorteios.Select(s => s.Sequencia).Distinct().Count();
+            var semNumeroOficial = sorteios.Any(s => s.NumeroConcurso == null || s.NumeroConcurso != s.Sequencia);
+
+            // Posições são únicas e positivas: "ultimo" posições distintas = 1..ultimo.
+            return new SituacaoHistorico(concursos, ultimo, ultimo > 0 && concursos == ultimo && !semNumeroOficial);
+        }
+
+        public int ContarComRateio(TipoConcurso tipo) =>
+            _db.Rateios.Where(r => r.Loteria == tipo).Select(r => r.NumeroConcurso).Distinct().Count();
+
+        private static RateioOficial ParaDominio(RateioEntidade r) =>
+            new(r.Faixa, r.Descricao, r.Acertos, r.Sorteio, r.Ganhadores, r.ValorPremio);
 
         private static List<ConcursoOficial> Agrupar(IEnumerable<SorteioEntidade> linhas) =>
             linhas.GroupBy(s => s.Sequencia)

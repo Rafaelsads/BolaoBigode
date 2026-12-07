@@ -29,6 +29,14 @@ public class ConferirResultadoTests
             return this;
         }
 
+        public ResultadosFalsos ComRateio(TipoConcurso tipo, int numero, params RateioOficial[] rateio)
+        {
+            _concursos[(tipo, numero)] = _concursos[(tipo, numero)] with { Rateio = rateio };
+            return this;
+        }
+
+        public IReadOnlyList<ProximoConcurso> ListarProximos() => Array.Empty<ProximoConcurso>();
+
         public PaginaResultados Listar(TipoConcurso tipo, int pagina, int tamanhoPagina) => throw new NotSupportedException();
 
         public ConcursoOficial ObterConcurso(TipoConcurso tipo, int numero) =>
@@ -100,5 +108,48 @@ public class ConferirResultadoTests
 
         Assert.Empty(modelo.Conferidos);
         Assert.Null(modelo.Selecionado);
+    }
+
+    /// <summary>Rateio da Quina 100: 4 acertos pagou R$ 800,00; 3 acertos R$ 60,00; 5 acertos sem ganhador.</summary>
+    private static ResultadosFalsos ComRateioDaQuina() => new ResultadosFalsos()
+        .Com(TipoConcurso.Quina, 100, 1, 2, 3, 4, 5)
+        .ComRateio(TipoConcurso.Quina, 100,
+            new RateioOficial(1, "5 acertos", 5, 1, 0, 0m),
+            new RateioOficial(2, "4 acertos", 4, 1, 40, 800m),
+            new RateioOficial(3, "3 acertos", 3, 1, 3000, 60m),
+            new RateioOficial(4, "2 acertos", 2, 1, 90000, 4m));
+
+    [Fact]
+    public void Premio_das_faixas_vem_do_rateio_oficial()
+    {
+        var concurso = Quina("oficial", 100, null, "1,2,3,4,20", "1,2,3,30,40");
+
+        var modelo = ConferirResultadoViewModel.Criar(new[] { concurso }, null, Servico, ComRateioDaQuina());
+        var conferencia = modelo.Selecionado.Conferencia;
+
+        Assert.False(conferencia.PossuiValoresIndefinidos);
+        Assert.Equal(800m + 60m, conferencia.TotalPremio);
+    }
+
+    [Fact]
+    public void Valor_informado_pelo_administrador_prevalece_sobre_o_rateio()
+    {
+        var concurso = Quina("oficial", 100, "5,4,3,2,1", "1,2,3,4,20");
+        concurso.PremiosFaixa = new Dictionary<int, decimal> { [4] = 1000m };
+
+        var conferencia = ConferirResultadoViewModel.Criar(new[] { concurso }, null, Servico, ComRateioDaQuina()).Selecionado.Conferencia;
+
+        Assert.Equal(1000m, conferencia.TotalPremio);
+    }
+
+    [Fact]
+    public void Rateio_nao_vale_para_resultado_digitado_diferente_do_oficial()
+    {
+        // Nº do concurso trocado: o resultado digitado não é o do concurso 100.
+        var concurso = Quina("digitado", 100, "1,2,3,4,6", "1,2,3,4,20");
+
+        var conferencia = ConferirResultadoViewModel.Criar(new[] { concurso }, null, Servico, ComRateioDaQuina()).Selecionado.Conferencia;
+
+        Assert.True(conferencia.PossuiValoresIndefinidos);
     }
 }

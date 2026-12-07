@@ -1,10 +1,12 @@
 using BolaoBigode.Controllers;
 using BolaoBigode.Data;
+using BolaoBigode.Domain.Loterias;
 using BolaoBigode.Services.Bolao;
 using BolaoBigode.Services.Conferencia;
 using BolaoBigode.Services.Comprovantes;
 using BolaoBigode.Services.Extrato;
 using BolaoBigode.Services.Geracao;
+using BolaoBigode.Services.Resultados;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -15,6 +17,7 @@ using Microsoft.Extensions.Options;
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
 using System.Threading.RateLimiting;
@@ -82,7 +85,8 @@ builder.Services.AddRateLimiter(opcoes =>
 });
 
 // Dados
-// Arquivos de histórico: só para a carga inicial da tabela "sorteios".
+// Arquivos de histórico: só para a carga inicial da tabela "sorteios" das
+// modalidades que a Caixa não publica (as demais vêm das APIs de resultados).
 builder.Services.AddSingleton(sp =>
 {
     var opcoes = sp.GetRequiredService<IOptions<HistoricoOptions>>().Value;
@@ -122,6 +126,30 @@ builder.Services.AddScoped<IHistoricoSorteiosRepository>(sp => sp.GetRequiredSer
 builder.Services.AddScoped<IHistoricoSorteiosAdmin>(sp => sp.GetRequiredService<HistoricoSorteiosRepository>());
 builder.Services.AddScoped<IResultadosOficiais>(sp => sp.GetRequiredService<HistoricoSorteiosRepository>());
 
+// Resultados das APIs (Caixa e loterias-api): carga do histórico oficial,
+// concursos novos e o próximo concurso de cada modalidade.
+builder.Services.Configure<ResultadosApiOptions>(builder.Configuration.GetSection(ResultadosApiOptions.Secao));
+var opcoesApi = builder.Configuration.GetSection(ResultadosApiOptions.Secao).Get<ResultadosApiOptions>() ?? new ResultadosApiOptions();
+builder.Services.AddHttpClient<CaixaResultadosClient>(http =>
+{
+    http.BaseAddress = new Uri(opcoesApi.UrlCaixa);
+    http.Timeout = TimeSpan.FromSeconds(20);
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("BolaoBigode/1.0");
+    http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+});
+builder.Services.AddHttpClient<LoteriasApiClient>(http =>
+{
+    // A lista completa da Quina tem ~6 MB.
+    http.BaseAddress = new Uri(opcoesApi.UrlLoteriasApi);
+    http.Timeout = TimeSpan.FromSeconds(90);
+    http.DefaultRequestHeaders.UserAgent.ParseAdd("BolaoBigode/1.0");
+    http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+});
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<SituacaoSincronizacao>();
+builder.Services.AddScoped<SincronizadorResultados>();
+builder.Services.AddHostedService<SincronizacaoResultadosService>();
+
 // Regras de negócio (os geradores guardam estado durante a execução: Transient)
 builder.Services.AddTransient<GeradorJogos>();
 builder.Services.AddTransient<GeradorJogoDosAnimais>();
@@ -151,11 +179,13 @@ if (app.Configuration.GetValue("Banco:AplicarMigracoes", true))
     var db = escopo.ServiceProvider.GetRequiredService<BolaoDbContext>();
     db.Database.Migrate();
 
-    // Primeira execução: copia o histórico dos arquivos .txt para o banco.
+    // Primeira execução: copia para o banco o histórico das modalidades sem API
+    // (arquivos .txt). As outras são carregadas pela atualização automática.
     HistoricoCargaInicial.Executar(
         db,
         escopo.ServiceProvider.GetRequiredService<HistoricoArquivoRepository>(),
-        escopo.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("HistoricoCargaInicial"));
+        escopo.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("HistoricoCargaInicial"),
+        CatalogoLoterias.Todas.Where(l => !l.TemApi));
 }
 
 if (!app.Environment.IsDevelopment())

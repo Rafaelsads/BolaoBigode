@@ -20,6 +20,13 @@
     }
 </nav>
 
+@if (Model.Proximo != null)
+{
+    <div class="@loteria.ClasseCss bb-proximo-solto mb-3">
+        <partial name="_ProximoConcurso" model="Model.Proximo" />
+    </div>
+}
+
 <section class="bb-card bb-card--lot">
     <div class="bb-card__header">
         <h2 class="bb-card__titulo">
@@ -48,7 +55,9 @@
                 {
                     Icone = "bi-search",
                     Titulo = Model.Busca.HasValue ? $"Concurso {Model.Busca} não encontrado" : "Nenhum resultado cadastrado",
-                    Descricao = Model.Busca.HasValue ? "Confira o número ou veja a lista completa." : "Os resultados aparecem aqui depois de importados pelo administrador."
+                    Descricao = Model.Busca.HasValue ? "Confira o número ou veja a lista completa."
+                        : loteria.TemApi ? "Os resultados chegam automaticamente da Caixa; volte em alguns minutos."
+                        : "Os resultados aparecem aqui depois de incluídos pelo administrador."
                 })" />
         }
         else
@@ -96,6 +105,35 @@
                     </tbody>
                 </table>
             </div>
+
+            @if (Model.Busca.HasValue && pagina.Itens[0].Rateio.Count > 0)
+            {
+                var rateio = pagina.Itens[0].Rateio;
+                <div class="table-responsive border-top">
+                    <table class="table table-sm bb-tabela align-middle mb-0">
+                        <caption class="px-3">Premiação do concurso @pagina.Itens[0].Numero (rateio da Caixa)</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Faixa</th>
+                                <th scope="col" class="text-end">Ganhadores</th>
+                                <th scope="col" class="text-end">Prêmio por aposta</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var faixa in rateio)
+                            {
+                                <tr>
+                                    <th scope="row">
+                                        @faixa.Descricao@(rateio.Any(r => r.Sorteio == 2) ? $" ({faixa.Sorteio}º sorteio)" : null)
+                                    </th>
+                                    <td class="text-end">@(faixa.Ganhadores == 0 ? "Não houve" : faixa.Ganhadores.ToString("N0", cultura))</td>
+                                    <td class="text-end">@(faixa.Ganhadores == 0 ? "—" : faixa.ValorPremio.ToString("C", cultura))</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
         }
     </div>
     @if (!Model.Busca.HasValue && pagina.TotalPaginas > 1)

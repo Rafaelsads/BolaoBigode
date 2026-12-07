@@ -397,6 +397,100 @@ namespace BolaoBigode.Data.Migracoes
                         });
                 });
 
+            modelBuilder.Entity("BolaoBigode.Data.ProximoConcursoEntidade", b =>
+                {
+                    b.Property<string>("Loteria")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("loteria");
+
+                    b.Property<bool>("Acumulado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("acumulado");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateOnly?>("Data")
+                        .HasColumnType("date")
+                        .HasColumnName("data");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.Property<int>("UltimoConcurso")
+                        .HasColumnType("integer")
+                        .HasColumnName("ultimo_concurso");
+
+                    b.Property<decimal>("ValorEstimado")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("valor_estimado");
+
+                    b.HasKey("Loteria")
+                        .HasName("pk_proximos_concursos");
+
+                    b.ToTable("proximos_concursos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_proximos_concursos_numero", "numero > 0");
+                        });
+                });
+
+            modelBuilder.Entity("BolaoBigode.Data.RateioEntidade", b =>
+                {
+                    b.Property<string>("Loteria")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("loteria");
+
+                    b.Property<int>("NumeroConcurso")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero_concurso");
+
+                    b.Property<int>("Faixa")
+                        .HasColumnType("integer")
+                        .HasColumnName("faixa");
+
+                    b.Property<int?>("Acertos")
+                        .HasColumnType("integer")
+                        .HasColumnName("acertos");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("descricao");
+
+                    b.Property<int>("Ganhadores")
+                        .HasColumnType("integer")
+                        .HasColumnName("ganhadores");
+
+                    b.Property<short>("Sorteio")
+                        .HasColumnType("smallint")
+                        .HasColumnName("sorteio");
+
+                    b.Property<decimal>("ValorPremio")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("valor_premio");
+
+                    b.HasKey("Loteria", "NumeroConcurso", "Faixa")
+                        .HasName("pk_rateios");
+
+                    b.ToTable("rateios", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_rateios_faixa", "faixa > 0");
+
+                            t.HasCheckConstraint("ck_rateios_ganhadores", "ganhadores >= 0");
+
+                            t.HasCheckConstraint("ck_rateios_sorteio", "sorteio IN (1, 2)");
+
+                            t.HasCheckConstraint("ck_rateios_valor", "valor_premio >= 0");
+                        });
+                });
+
             modelBuilder.Entity("BolaoBigode.Data.SorteioEntidade", b =>
                 {
                     b.Property<long>("Id")

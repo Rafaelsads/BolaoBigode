@@ -52,13 +52,19 @@
 
                     <div class="col-sm-6">
                         <label asp-for="Loteria" class="form-label"></label>
-                        <select asp-for="Loteria" class="form-select">
+                        <select asp-for="Loteria" class="form-select" data-bb-proximo="@(Model.Novo ? "#NumeroConcurso,#DataSorteio,#Premio" : null)">
                             @foreach (var loteria in CatalogoLoterias.Todas.Where(l => l.PermiteConferencia))
                             {
+                                var proximo = Model.Proximos.GetValueOrDefault(loteria.Tipo);
                                 <option value="@loteria.Tipo" selected="@(loteria.Tipo == Model.Loteria)"
-                                        data-bb-faixas="@string.Join(",", loteria.FaixasPremiadas)">@loteria.Nome</option>
+                                        data-bb-faixas="@string.Join(",", loteria.FaixasPremiadas)"
+                                        data-bb-proximo-valores="@(proximo == null ? null : string.Join("|", proximo.Numero, proximo.Data?.ToString("yyyy-MM-dd"), proximo.ValorEstimado.ToString("0.##", cultura)))">@loteria.Nome</option>
                             }
                         </select>
+                        @if (Model.Novo && Model.Proximos.Count > 0)
+                        {
+                            <p class="bb-hint mb-0">Número, data e prêmio estimado vêm do próximo concurso divulgado pela Caixa.</p>
+                        }
                     </div>
 
                     <div class="col-sm-6">
@@ -454,7 +460,14 @@
                     </table>
                 </div>
                 <p class="bb-hint">
-                    Informe os valores do rateio divulgados pela Caixa; deixe em branco a faixa ainda sem valor.
+                    @if (Model.RateioOficial)
+                    {
+                        <text>Os valores em cinza são do rateio oficial da Caixa e já entram na conferência. Informe um valor só para corrigir uma faixa.</text>
+                    }
+                    else
+                    {
+                        <text>Informe os valores do rateio divulgados pela Caixa; deixe em branco a faixa ainda sem valor.</text>
+                    }
                     Os valores são usados na conferência dos jogos na página do concurso.
                 </p>
                 <div class="form-check mb-3">

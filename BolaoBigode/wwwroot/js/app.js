@@ -248,6 +248,47 @@
     return dezenas;
   }
 
+  /* ------------------------------------------------------------------------
+     Concurso novo: ao trocar a modalidade, preenche número, data e prêmio
+     com o próximo concurso da Caixa (só nos campos que o usuário não mudou)
+     ------------------------------------------------------------------------ */
+  function iniciarProximoConcurso() {
+    document.querySelectorAll('select[data-bb-proximo]').forEach(function (seletor) {
+      var campos = seletor.getAttribute('data-bb-proximo').split(',').map(function (alvo) {
+        return document.querySelector(alvo);
+      });
+
+      function valores() {
+        var opcao = seletor.selectedOptions ? seletor.selectedOptions[0] : null;
+        var texto = opcao ? opcao.getAttribute('data-bb-proximo-valores') : null;
+        return texto ? texto.split('|') : [];
+      }
+
+      // O que foi preenchido automaticamente: se o usuário mudou o campo, ele fica.
+      valores().forEach(function (valor, i) {
+        if (campos[i]) {
+          campos[i].setAttribute('data-bb-preenchido', campos[i].value);
+        }
+      });
+
+      seletor.addEventListener('change', function () {
+        var novos = valores();
+        campos.forEach(function (campo, i) {
+          if (!campo) {
+            return;
+          }
+
+          var anterior = campo.getAttribute('data-bb-preenchido');
+          var intocado = campo.value === '' || campo.value === '0' || (anterior !== null && campo.value === anterior);
+          if (intocado) {
+            campo.value = novos[i] || '';
+            campo.setAttribute('data-bb-preenchido', campo.value);
+          }
+        });
+      });
+    });
+  }
+
   function iniciarConferencia() {
     document.querySelectorAll('[data-bb-conferir]').forEach(function (lista) {
       var campo = document.querySelector(lista.getAttribute('data-bb-conferir'));
@@ -352,6 +393,7 @@
     iniciarConfirmacoes();
     iniciarMarcarTodos();
     iniciarConferencia();
+    iniciarProximoConcurso();
 
     // Tooltips declarados no HTML (no Bootstrap 5 são opt-in).
     if (window.bootstrap && window.bootstrap.Tooltip) {

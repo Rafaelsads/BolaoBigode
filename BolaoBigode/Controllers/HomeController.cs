@@ -29,6 +29,8 @@ namespace BolaoBigode.Controllers
         {
             var lista = _concursos.Listar();
             var atual = lista.Count > 0 ? lista[0] : null;
+            var proximos = _resultados.ListarProximos().ToDictionary(p => p.Loteria);
+            var hoje = ProximoConcursoViewModel.HojeNoBrasil();
 
             return View(new InicioViewModel
             {
@@ -38,7 +40,8 @@ namespace BolaoBigode.Controllers
                 UltimosResultados = CatalogoLoterias.Todas
                     .Select(l => (Loteria: l, Pagina: _resultados.Listar(l.Tipo, 1, 1)))
                     .Where(r => r.Pagina.Itens.Count > 0)
-                    .Select(r => new UltimoResultado(r.Loteria, r.Pagina.Itens[0]))
+                    .Select(r => new UltimoResultado(r.Loteria, r.Pagina.Itens[0],
+                        ProximoConcursoViewModel.Criar(proximos.GetValueOrDefault(r.Loteria.Tipo), r.Pagina.Itens[0].Numero, hoje)))
                     .ToList()
             });
         }

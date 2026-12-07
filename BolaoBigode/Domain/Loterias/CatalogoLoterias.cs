@@ -13,34 +13,41 @@ namespace BolaoBigode.Domain.Loterias
                 new Loteria(TipoConcurso.MegaSena, "Mega-Sena", "mega-sena", "bi-dice-5",
                     dezenaMinima: 1, dezenaMaxima: 60, dezenasSorteadas: 6, dezenasPorAposta: 6,
                     faixasPremiadas: new[] { 4, 5, 6 },
-                    arquivosHistorico: new[] { "MegaSena.txt" }),
+                    arquivosHistorico: new[] { "MegaSena.txt" },
+                    codigoApi: "megasena"),
 
                 new Loteria(TipoConcurso.LotoFacil, "Lotofácil", "lotofacil", "bi-grid-3x3",
                     dezenaMinima: 1, dezenaMaxima: 25, dezenasSorteadas: 15, dezenasPorAposta: 15,
                     faixasPremiadas: new[] { 11, 12, 13, 14, 15 },
-                    arquivosHistorico: new[] { "LotoFacil.txt" }),
+                    arquivosHistorico: new[] { "LotoFacil.txt" },
+                    codigoApi: "lotofacil"),
 
                 new Loteria(TipoConcurso.Quina, "Quina", "quina", "bi-dice-3",
                     dezenaMinima: 1, dezenaMaxima: 80, dezenasSorteadas: 5, dezenasPorAposta: 5,
                     faixasPremiadas: new[] { 2, 3, 4, 5 },
-                    arquivosHistorico: new[] { "Quina.txt" }),
+                    arquivosHistorico: new[] { "Quina.txt" },
+                    codigoApi: "quina"),
 
                 new Loteria(TipoConcurso.DuplaSena, "Dupla Sena", "dupla-sena", "bi-dice-2",
                     dezenaMinima: 1, dezenaMaxima: 50, dezenasSorteadas: 6, dezenasPorAposta: 6,
                     faixasPremiadas: new[] { 3, 4, 5, 6 },
-                    arquivosHistorico: new[] { "DuplaSenaSorteio1.txt", "DuplaSenaSorteio2.txt" }),
+                    arquivosHistorico: new[] { "DuplaSenaSorteio1.txt", "DuplaSenaSorteio2.txt" },
+                    codigoApi: "duplasena"),
 
                 new Loteria(TipoConcurso.DiaDeSorte, "Dia de Sorte", "dia-de-sorte", "bi-calendar-heart",
                     dezenaMinima: 1, dezenaMaxima: 31, dezenasSorteadas: 7, dezenasPorAposta: 7,
                     faixasPremiadas: new[] { 4, 5, 6, 7 },
-                    arquivosHistorico: new[] { "DiaDeSorte.txt" }),
+                    arquivosHistorico: new[] { "DiaDeSorte.txt" },
+                    codigoApi: "diadesorte"),
 
                 new Loteria(TipoConcurso.TimeMania, "Timemania", "timemania", "bi-people",
                     dezenaMinima: 1, dezenaMaxima: 80, dezenasSorteadas: 7, dezenasPorAposta: 10,
                     faixasPremiadas: new[] { 3, 4, 5, 6, 7 },
-                    arquivosHistorico: new[] { "TimeMania.txt" }),
+                    arquivosHistorico: new[] { "TimeMania.txt" },
+                    codigoApi: "timemania"),
 
-                // Jogo dos Animais: dígitos de 0 a 9; não participa da conferência.
+                // Jogo dos Animais: dígitos de 0 a 9; não participa da conferência e
+                // não é publicado pela Caixa (histórico por arquivo e digitação).
                 new Loteria(TipoConcurso.JogoDosAnimais, "Jogo dos Animais", "jogo-dos-animais", "bi-piggy-bank",
                     dezenaMinima: 0, dezenaMaxima: 9, dezenasSorteadas: 4, dezenasPorAposta: 4,
                     faixasPremiadas: Array.Empty<int>(),

@@ -14,9 +14,10 @@ namespace BolaoBigode.Data
     /// </summary>
     public static class HistoricoCargaInicial
     {
-        public static void Executar(BolaoDbContext db, HistoricoArquivoRepository arquivos, ILogger logger)
+        /// <param name="loterias">Modalidades a carregar (padrão: todas).</param>
+        public static void Executar(BolaoDbContext db, HistoricoArquivoRepository arquivos, ILogger logger, IEnumerable<Loteria> loterias = null)
         {
-            foreach (var loteria in CatalogoLoterias.Todas)
+            foreach (var loteria in loterias ?? CatalogoLoterias.Todas)
             {
                 if (db.Sorteios.Any(s => s.Loteria == loteria.Tipo))
                 {
