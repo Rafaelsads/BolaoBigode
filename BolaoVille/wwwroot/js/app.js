@@ -289,6 +289,26 @@
     });
   }
 
+  /* ------------------------------------------------------------------------
+     Textos que só valem para uma modalidade: aparecem ou somem conforme
+     o seletor de loteria do formulário
+     ------------------------------------------------------------------------ */
+  function iniciarTextosPorLoteria() {
+    document.querySelectorAll('[data-bb-so-loteria]').forEach(function (elemento) {
+      var seletor = document.querySelector(elemento.getAttribute('data-bb-so-loteria-campo'));
+      if (!seletor) {
+        return;
+      }
+
+      function atualizar() {
+        elemento.hidden = seletor.value !== elemento.getAttribute('data-bb-so-loteria');
+      }
+
+      seletor.addEventListener('change', atualizar);
+      atualizar();
+    });
+  }
+
   function iniciarConferencia() {
     document.querySelectorAll('[data-bb-conferir]').forEach(function (lista) {
       var campo = document.querySelector(lista.getAttribute('data-bb-conferir'));
@@ -394,6 +414,7 @@
     iniciarMarcarTodos();
     iniciarConferencia();
     iniciarProximoConcurso();
+    iniciarTextosPorLoteria();
 
     // Tooltips declarados no HTML (no Bootstrap 5 são opt-in).
     if (window.bootstrap && window.bootstrap.Tooltip) {

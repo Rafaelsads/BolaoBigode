@@ -163,8 +163,11 @@
                                 <label asp-for="IncluirNoHistorico" class="form-check-label"></label>
                             </div>
                             <p class="bb-hint mb-0">
-                                Usa o número do concurso e a data acima. Na Dupla Sena, inclua os dois sorteios na tela
-                                <a asp-action="Historico" asp-route-loteria="@TipoConcurso.DuplaSena">Histórico de sorteios</a>.
+                                Usa o número do concurso e a data acima.
+                                <span data-bb-so-loteria="@TipoConcurso.DuplaSena" data-bb-so-loteria-campo="#Loteria" hidden="@(Model.Loteria != TipoConcurso.DuplaSena)">
+                                    Na Dupla Sena, inclua os dois sorteios na tela
+                                    <a asp-action="Historico" asp-route-loteria="@TipoConcurso.DuplaSena">Histórico de sorteios</a>.
+                                </span>
                             </p>
                             <span asp-validation-for="IncluirNoHistorico" class="text-danger small"></span>
                         }
