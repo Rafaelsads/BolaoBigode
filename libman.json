@@ -4,7 +4,7 @@
   "libraries": [
     {
       "library": "bootstrap@5.3.8",
-      "destination": "BolaoBigode/wwwroot/lib/bootstrap/",
+      "destination": "BolaoVille/wwwroot/lib/bootstrap/",
       "files": [
         "dist/css/bootstrap.min.css",
         "dist/css/bootstrap.min.css.map",
@@ -14,7 +14,7 @@
     },
     {
       "library": "bootstrap-icons@1.13.1",
-      "destination": "BolaoBigode/wwwroot/lib/bootstrap-icons/",
+      "destination": "BolaoVille/wwwroot/lib/bootstrap-icons/",
       "files": [
         "font/bootstrap-icons.min.css",
         "font/fonts/bootstrap-icons.woff",
@@ -23,28 +23,28 @@
     },
     {
       "library": "jquery@3.7.1",
-      "destination": "BolaoBigode/wwwroot/lib/jquery/",
+      "destination": "BolaoVille/wwwroot/lib/jquery/",
       "files": [
         "dist/jquery.min.js"
       ]
     },
     {
       "library": "jquery-validation@1.21.0",
-      "destination": "BolaoBigode/wwwroot/lib/jquery-validation/",
+      "destination": "BolaoVille/wwwroot/lib/jquery-validation/",
       "files": [
         "dist/jquery.validate.min.js"
       ]
     },
     {
       "library": "jquery-validation-unobtrusive@4.0.0",
-      "destination": "BolaoBigode/wwwroot/lib/jquery-validation-unobtrusive/",
+      "destination": "BolaoVille/wwwroot/lib/jquery-validation-unobtrusive/",
       "files": [
         "dist/jquery.validate.unobtrusive.min.js"
       ]
     },
     {
       "library": "@fontsource/jost@5.3.1",
-      "destination": "BolaoBigode/wwwroot/lib/jost/",
+      "destination": "BolaoVille/wwwroot/lib/jost/",
       "files": [
         "files/jost-latin-500-normal.woff2",
         "files/jost-latin-600-normal.woff2",

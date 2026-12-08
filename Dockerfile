@@ -1,6 +1,6 @@
-# Imagem de produção do Bolão no Bigode (usada pelo Railway).
-#   Construir: docker build -t bolaobigode .
-#   Rodar:     docker run -p 8080:8080 -e DATABASE_URL=postgresql://... -e Admin__Senha=... bolaobigode
+# Imagem de produção do BolãoVille (usada pelo Railway).
+#   Construir: docker build -t bolaoville .
+#   Rodar:     docker run -p 8080:8080 -e DATABASE_URL=postgresql://... -e Admin__Senha=... bolaoville
 
 # --- Build -----------------------------------------------------------------
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -8,11 +8,11 @@ WORKDIR /src
 
 # Restaura primeiro só com o .csproj: a camada fica em cache enquanto os
 # pacotes não mudarem.
-COPY BolaoBigode/BolaoBigode.csproj BolaoBigode/
-RUN dotnet restore BolaoBigode/BolaoBigode.csproj
+COPY BolaoVille/BolaoVille.csproj BolaoVille/
+RUN dotnet restore BolaoVille/BolaoVille.csproj
 
-COPY BolaoBigode/ BolaoBigode/
-RUN dotnet publish BolaoBigode/BolaoBigode.csproj -c Release -o /app --no-restore /p:UseAppHost=false
+COPY BolaoVille/ BolaoVille/
+RUN dotnet publish BolaoVille/BolaoVille.csproj -c Release -o /app --no-restore /p:UseAppHost=false
 
 # --- Execução --------------------------------------------------------------
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
@@ -39,4 +39,4 @@ ENV TZ=America/Sao_Paulo \
 
 EXPOSE 8080
 USER $APP_UID
-ENTRYPOINT ["dotnet", "BolaoBigode.dll"]
+ENTRYPOINT ["dotnet", "BolaoVille.dll"]

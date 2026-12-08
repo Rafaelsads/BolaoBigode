@@ -1,5 +1,5 @@
 {
-  "dotnet.defaultSolution": "BolaoBigode.sln",
+  "dotnet.defaultSolution": "BolaoVille.sln",
   "files.exclude": {
     "**/bin": true,
     "**/obj": true

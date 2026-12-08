@@ -1,0 +1,126 @@
+@model BolaoVille.ViewModels.SaldosAnterioresViewModel
+@{
+    ViewData["Title"] = "Saldos do concurso anterior";
+    ViewData["Subtitulo"] = $"O prêmio de cada participante no concurso anterior vira o \"Result Ant.\" de {Model.Atual.Titulo} e é reinvestido.";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var participantesAtuais = Model.Atual.Participantes.ToDictionary(p => p.Nome ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+}
+
+@section PageActions {
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Editar" asp-route-id="@Model.Atual.Id">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Voltar sem importar
+    </a>
+}
+
+<form asp-action="SaldosAnteriores" asp-route-id="@Model.Atual.Id" method="get" class="bb-card mb-4">
+    <div class="bb-card__body row g-2 align-items-end">
+        <div class="col-md-8">
+            <label for="anterior" class="form-label">Concurso anterior</label>
+            <select id="anterior" name="anterior" class="form-select" onchange="this.form.submit()">
+                <option value="">Selecione um concurso encerrado</option>
+                @foreach (var c in Model.ConcursosEncerrados)
+                {
+                    <option value="@c.Id" selected="@(c.Id == Model.Anterior?.Id)">@c.Titulo · prêmio @c.Premio.ToString("C", cultura)</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-outline-primary w-100">
+                <i class="bi bi-calculator" aria-hidden="true"></i>
+                Calcular saldos
+            </button>
+        </div>
+    </div>
+</form>
+
+@if (!string.IsNullOrEmpty(Model.Erro))
+{
+    <div class="alert alert-warning" role="alert">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @Model.Erro
+        @if (Model.Anterior != null)
+        {
+            <a asp-action="Editar" asp-route-id="@Model.Anterior.Id" class="alert-link ms-1">Abrir @Model.Anterior.Titulo</a>
+        }
+    </div>
+}
+else if (Model.Anterior != null)
+{
+    <section class="bb-card">
+        <div class="bb-card__header">
+            <h2 class="bb-card__titulo">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                @Model.Saldos.Count saldo(s) de @Model.Anterior.Titulo
+            </h2>
+            <span class="small text-body-secondary">
+                Prêmio de @Model.Anterior.Premio.ToString("C", cultura) ·
+                @((Model.Anterior.PercentualParticipantes / 100m).ToString("P0", cultura)) para participantes
+            </span>
+        </div>
+        <div class="bb-card__body p-0">
+            @if (Model.Saldos.Count == 0)
+            {
+                <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                    {
+                        Icone = "bi-inbox",
+                        Titulo = "Nenhum saldo para levar",
+                        Descricao = "O concurso anterior não tem participantes com prêmio."
+                    })" />
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover bb-tabela mb-0">
+                        <thead>
+                            <tr>
+                                <th scope="col">Participante</th>
+                                <th scope="col" class="text-end">Saldo (Result Ant.)</th>
+                                <th scope="col">Neste concurso</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var saldo in Model.Saldos)
+                            {
+                                participantesAtuais.TryGetValue(saldo.Nome, out var atual);
+                                <tr>
+                                    <th scope="row" class="fw-semibold">@saldo.Nome</th>
+                                    <td class="text-end">@saldo.Valor.ToString("C", cultura)</td>
+                                    <td class="small text-body-secondary">
+                                        @if (atual == null)
+                                        {
+                                            <text>Entra só com o saldo</text>
+                                        }
+                                        else
+                                        {
+                                            <text>Já apostou @atual.Apostado.ToString("C", cultura)</text>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr class="fw-semibold">
+                                <th scope="row">Total</th>
+                                <td class="text-end">@Model.Total.ToString("C", cultura)</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            }
+        </div>
+        <div class="bb-card__body border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <p class="bb-hint mb-0">
+                Os valores são o prêmio estimado de cada um, truncados no centavo. Importar de novo substitui os saldos anteriores
+                (PIX e valores avulsos não mudam).
+            </p>
+            <form asp-action="ImportarSaldosAnteriores" asp-route-id="@Model.Atual.Id" method="post">
+                <input type="hidden" name="anterior" value="@Model.Anterior.Id" />
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-download" aria-hidden="true"></i>
+                    Importar saldos
+                </button>
+            </form>
+        </div>
+    </section>
+}

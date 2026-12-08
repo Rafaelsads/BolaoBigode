@@ -1,0 +1,161 @@
+@model BolaoVille.ViewModels.ResultadosViewModel
+@{
+    ViewData["Title"] = "Resultados da Caixa";
+    ViewData["Subtitulo"] = "Todos os concursos sorteados, com as dezenas na ordem do sorteio.";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var loteria = Model.Loteria;
+    var pagina = Model.Pagina;
+    var animais = loteria.Tipo == TipoConcurso.JogoDosAnimais;
+    ViewData["Loteria"] = loteria;
+}
+
+<nav class="bb-lot-nav mb-3" aria-label="Loterias">
+    @foreach (var item in CatalogoLoterias.Todas)
+    {
+        var ativa = item.Tipo == loteria.Tipo;
+        <a class="bb-lot-chip @item.ClasseCss"
+           asp-action="Index" asp-route-loteria="@item.Tipo" aria-current="@(ativa ? "page" : null)">
+            <i class="bi @item.Icone" aria-hidden="true"></i> @item.Nome
+        </a>
+    }
+</nav>
+
+@if (Model.Proximo != null)
+{
+    <div class="@loteria.ClasseCss bb-proximo-solto mb-3">
+        <partial name="_ProximoConcurso" model="Model.Proximo" />
+    </div>
+}
+
+<section class="bb-card bb-card--lot">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi @loteria.Icone" aria-hidden="true"></i>
+            @loteria.Nome
+            <span class="badge text-bg-secondary rounded-pill">@pagina.Total.ToString("N0", cultura) concursos</span>
+        </h2>
+        <form asp-action="Index" method="get" class="d-flex gap-2" role="search">
+            <input type="hidden" name="loteria" value="@loteria.Tipo" />
+            <label for="buscaConcurso" class="visually-hidden">Número do concurso</label>
+            <input id="buscaConcurso" name="concurso" type="number" min="1" class="form-control form-control-sm"
+                   placeholder="Nº do concurso" value="@Model.Busca" style="max-width: 10rem" />
+            <button type="submit" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Buscar</span>
+            </button>
+            @if (Model.Busca.HasValue)
+            {
+                <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-route-loteria="@loteria.Tipo">Ver todos</a>
+            }
+        </form>
+    </div>
+    <div class="bb-card__body p-0">
+        @if (pagina.Itens.Count == 0)
+        {
+            <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                {
+                    Icone = "bi-search",
+                    Titulo = Model.Busca.HasValue ? $"Concurso {Model.Busca} não encontrado" : "Nenhum resultado cadastrado",
+                    Descricao = Model.Busca.HasValue ? "Confira o número ou veja a lista completa."
+                        : loteria.TemApi ? "Os resultados chegam automaticamente da Caixa; volte em alguns minutos."
+                        : "Os resultados aparecem aqui depois de incluídos pelo administrador."
+                })" />
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm table-hover bb-tabela align-middle mb-0">
+                    <caption class="visually-hidden">Resultados oficiais da @loteria.Nome</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Concurso</th>
+                            <th scope="col">Data</th>
+                            <th scope="col">Dezenas sorteadas</th>
+                            <th scope="col" class="d-none d-lg-table-cell">Ordem do sorteio</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var concurso in pagina.Itens)
+                        {
+                            <tr>
+                                <th scope="row">@concurso.Numero</th>
+                                <td class="text-nowrap">@(concurso.Data?.ToString("dd/MM/yyyy", cultura) ?? "—")</td>
+                                <td>
+                                    @for (var e = 0; e < concurso.Extracoes.Count; e++)
+                                    {
+                                        <div class="d-flex flex-wrap align-items-center gap-1 @(e > 0 ? "mt-1" : null)">
+                                            @if (concurso.Extracoes.Count > 1)
+                                            {
+                                                <span class="small text-body-secondary me-1">@(e + 1)º</span>
+                                            }
+                                            @foreach (var d in animais ? concurso.Extracoes[e].AsEnumerable() : concurso.Extracoes[e].OrderBy(x => x))
+                                            {
+                                                <span class="bb-bola bb-bola--sorteada">@(animais ? d.ToString() : d.ToString("00"))</span>
+                                            }
+                                        </div>
+                                    }
+                                </td>
+                                <td class="d-none d-lg-table-cell small text-body-secondary font-monospace">
+                                    @foreach (var extracao in concurso.Extracoes)
+                                    {
+                                        <div>@string.Join(" - ", extracao.Select(d => animais ? d.ToString() : d.ToString("00")))</div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            @if (Model.Busca.HasValue && pagina.Itens[0].Rateio.Count > 0)
+            {
+                var rateio = pagina.Itens[0].Rateio;
+                <div class="table-responsive border-top">
+                    <table class="table table-sm bb-tabela align-middle mb-0">
+                        <caption class="px-3">Premiação do concurso @pagina.Itens[0].Numero (rateio da Caixa)</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">Faixa</th>
+                                <th scope="col" class="text-end">Ganhadores</th>
+                                <th scope="col" class="text-end">Prêmio por aposta</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var faixa in rateio)
+                            {
+                                <tr>
+                                    <th scope="row">
+                                        @faixa.Descricao@(rateio.Any(r => r.Sorteio == 2) ? $" ({faixa.Sorteio}º sorteio)" : null)
+                                    </th>
+                                    <td class="text-end">@(faixa.Ganhadores == 0 ? "Não houve" : faixa.Ganhadores.ToString("N0", cultura))</td>
+                                    <td class="text-end">@(faixa.Ganhadores == 0 ? "—" : faixa.ValorPremio.ToString("C", cultura))</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </div>
+    @if (!Model.Busca.HasValue && pagina.TotalPaginas > 1)
+    {
+        <div class="bb-card__body border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span class="small text-body-secondary">Página @pagina.Pagina de @pagina.TotalPaginas</span>
+            <nav aria-label="Páginas de resultados">
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(pagina.Pagina == 1 ? "disabled" : null)">
+                        <a class="page-link" asp-action="Index" asp-route-loteria="@loteria.Tipo" asp-route-pagina="1">« Mais recentes</a>
+                    </li>
+                    <li class="page-item @(pagina.Pagina == 1 ? "disabled" : null)">
+                        <a class="page-link" asp-action="Index" asp-route-loteria="@loteria.Tipo" asp-route-pagina="@(pagina.Pagina - 1)">‹</a>
+                    </li>
+                    <li class="page-item @(pagina.Pagina == pagina.TotalPaginas ? "disabled" : null)">
+                        <a class="page-link" asp-action="Index" asp-route-loteria="@loteria.Tipo" asp-route-pagina="@(pagina.Pagina + 1)">›</a>
+                    </li>
+                    <li class="page-item @(pagina.Pagina == pagina.TotalPaginas ? "disabled" : null)">
+                        <a class="page-link" asp-action="Index" asp-route-loteria="@loteria.Tipo" asp-route-pagina="@pagina.TotalPaginas">Mais antigos »</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</section>

@@ -9,7 +9,7 @@
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: bolaobigode-postgres
+    container_name: bolaoville-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: bolao

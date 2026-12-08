@@ -1,4 +1,4 @@
-# Publicar o Bolão no Bigode no Railway
+# Publicar o BolãoVille no Railway
 
 O repositório já está pronto para o Railway: o `Dockerfile` da raiz (com o
 Tesseract para ler os extratos no Linux) é encontrado e usado sozinho no
@@ -33,8 +33,8 @@ No PowerShell, na pasta do repositório, com o banco local rodando
 
 ```powershell
 # Cópia do banco local (sem as chaves de login de desenvolvimento)
-docker exec bolaobigode-postgres pg_dump -U bolao -d bolao -Fc --exclude-table-data=data_protection_keys -f /tmp/bolao.dump
-docker cp bolaobigode-postgres:/tmp/bolao.dump .\bolao.dump
+docker exec bolaoville-postgres pg_dump -U bolao -d bolao -Fc --exclude-table-data=data_protection_keys -f /tmp/bolao.dump
+docker cp bolaoville-postgres:/tmp/bolao.dump .\bolao.dump
 
 # Restaura no Railway numa única transação: entra tudo ou nada
 # (cole a DATABASE_PUBLIC_URL entre as aspas)

@@ -1,0 +1,29 @@
+@model IEnumerable<BolaoVille.ViewModels.AbaNav>
+@*
+    Navegação em abas (Bootstrap 5).
+    A tela declara apenas os rótulos; o markup acessível fica centralizado aqui.
+*@
+<ul class="nav nav-tabs bb-tabs" role="tablist">
+    @foreach (var aba in Model)
+    {
+        <li class="nav-item" role="presentation">
+            <a class="nav-link@(aba.Ativa ? " active" : null)"
+               id="aba-@aba.Id"
+               href="#@aba.Id"
+               data-bs-toggle="tab"
+               role="tab"
+               aria-controls="@aba.Id"
+               aria-selected="@(aba.Ativa ? "true" : "false")">
+                @if (!string.IsNullOrWhiteSpace(aba.Icone))
+                {
+                    <i class="bi @aba.Icone" aria-hidden="true"></i>
+                }
+                <span>@aba.Titulo</span>
+                @if (!string.IsNullOrWhiteSpace(aba.Contador))
+                {
+                    <span class="badge text-bg-secondary rounded-pill ms-1">@aba.Contador</span>
+                }
+            </a>
+        </li>
+    }
+</ul>

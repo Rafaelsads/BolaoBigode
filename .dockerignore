@@ -8,6 +8,6 @@
 .git/
 .github/
 ArquivosDeExemplo/
-BolaoBigode.Tests/
-BolaoBigode/Recibos/
+BolaoVille.Tests/
+BolaoVille/Recibos/
 docker-compose.yml
