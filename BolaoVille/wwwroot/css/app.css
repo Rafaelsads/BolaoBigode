@@ -5,112 +5,140 @@
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   0) Fontes
-   Jost (SIL Open Font License, via LibMan): geométrica, usada só nos
-   destaques (títulos, valores, prêmios e dezenas). O texto corrido segue
-   com a fonte do sistema, mais legível em tamanhos pequenos.
+   0) Fontes (SIL Open Font License, via LibMan; um arquivo cobre os pesos)
+   Bricolage Grotesque: títulos, valores e dezenas. Manrope: todo o resto.
    -------------------------------------------------------------------------- */
 @font-face {
-  font-family: "Jost";
+  font-family: "Bricolage Grotesque";
   font-style: normal;
-  font-weight: 500;
+  font-weight: 200 800;
   font-display: swap;
-  src: url("../lib/jost/files/jost-latin-500-normal.woff2") format("woff2");
+  src: url("../lib/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Jost";
+  font-family: "Manrope";
   font-style: normal;
-  font-weight: 600;
+  font-weight: 200 800;
   font-display: swap;
-  src: url("../lib/jost/files/jost-latin-600-normal.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Jost";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("../lib/jost/files/jost-latin-700-normal.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Jost";
-  font-style: normal;
-  font-weight: 800;
-  font-display: swap;
-  src: url("../lib/jost/files/jost-latin-800-normal.woff2") format("woff2");
+  src: url("../lib/manrope/files/manrope-latin-wght-normal.woff2") format("woff2");
 }
 
 /* --------------------------------------------------------------------------
    1) Design tokens
+   Fundo areia, painéis quase brancos sem borda, rosa como única cor de marca
+   e preto quente nos blocos escuros. As cores das modalidades ficam em 1.1.
    -------------------------------------------------------------------------- */
 :root,
 [data-bs-theme="light"] {
-  /* Marca */
-  --bb-primary: #4338ca;
-  --bb-primary-strong: #3730a3;
-  --bb-primary-soft: rgba(67, 56, 202, .10);
-  --bb-accent: #b45309;
-  --bb-accent-soft: rgba(180, 83, 9, .12);
-  --bb-success: #047857;
-  --bb-success-soft: rgba(4, 120, 87, .12);
+  /* Marca. --bb-rosa é decorativo (pontos, marca); texto e botões usam tons
+     mais fechados, que passam no contraste AA. */
+  --bb-rosa: #e63b6e;
+  --bb-primary: #ce1f53;
+  --bb-primary-rgb: 206, 31, 83;
+  --bb-primary-soft: #fdeaf0;
+  --bb-solido: #ce1f53;
+  --bb-solido-hover: #151318;
+  --bb-accent: #a04a06;
+  --bb-accent-soft: #fbeedd;
+  --bb-success: #1d6b40;
+  --bb-success-soft: #e6f4ec;
   --bb-danger: #b91c1c;
-  --bb-danger-soft: rgba(185, 28, 28, .10);
+  --bb-danger-soft: #fbe9e7;
 
   /* Superfícies e texto */
-  --bb-bg: #f3f4fa;
-  --bb-surface: #ffffff;
-  --bb-surface-muted: #eef0f8;
-  --bb-border: #dde1ee;
-  --bb-text: #1b1f33;
-  --bb-text-muted: #656d85;
+  --bb-bg: #f3f1ed;
+  --bb-surface: #fffefd;
+  --bb-surface-muted: #f4f1ee;
+  --bb-border: #e9e4df;
+  --bb-border-campo: #cfc8c1;
+  --bb-text: #151318;
+  --bb-text-rgb: 21, 19, 24;
+  --bb-text-muted: #6b635c;
+
+  /* Pílula preta (menu, ações) */
+  --bb-escuro: #151318;
+  --bb-escuro-texto: #fffefd;
 
   /* Formas */
-  --bb-radius-sm: .5rem;
+  --bb-radius-sm: .6875rem;
   --bb-radius: .875rem;
-  --bb-radius-lg: 1.25rem;
-  --bb-shadow-sm: 0 1px 2px rgba(16, 24, 40, .06);
-  --bb-shadow: 0 6px 20px rgba(16, 24, 40, .07);
-  --bb-shadow-lg: 0 18px 40px rgba(16, 24, 40, .12);
+  --bb-radius-lg: 1rem;
+  --bb-radius-pill: 999px;
+  --bb-shadow: 0 6px 24px rgba(21, 19, 24, .07);
+  --bb-shadow-lg: 0 12px 34px rgba(21, 19, 24, .16);
 
-  /* Tipografia de destaque */
-  --bb-font-display: "Jost", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Tipografia */
+  --bb-font-display: "Bricolage Grotesque", Helvetica, Arial, sans-serif;
+  --bb-font-texto: "Manrope", Helvetica, Arial, sans-serif;
 
   /* Prêmios */
-  --bb-ouro: #a16207;
-  --bb-ouro-soft: rgba(202, 138, 4, .14);
+  --bb-ouro: #8a5a05;
 
   /* Layout e movimento */
-  --bb-appbar-height: 3.75rem;
-  --bb-sidebar-width: 16.5rem;
-  --bb-transition: 160ms ease;
+  --bb-largura: 80rem;
+  --bb-margem: 1rem;
+  --bb-gap: .875rem;
+  --bb-pad-painel: 1.125rem;
+  --bb-transition: 150ms ease;
+}
+
+@media (min-width: 992px) {
+  :root {
+    --bb-margem: 1.75rem;
+    --bb-gap: 1.25rem;
+    --bb-pad-painel: 1.75rem;
+  }
 }
 
 [data-bs-theme="dark"] {
-  --bb-primary: #9aa4ff;
-  --bb-primary-strong: #b9c0ff;
-  --bb-primary-soft: rgba(154, 164, 255, .16);
-  --bb-accent: #fbbf24;
-  --bb-accent-soft: rgba(251, 191, 36, .16);
-  --bb-success: #34d399;
-  --bb-success-soft: rgba(52, 211, 153, .16);
-  --bb-danger: #f87171;
-  --bb-danger-soft: rgba(248, 113, 113, .16);
+  --bb-primary: #f191ad;
+  --bb-primary-rgb: 241, 145, 173;
+  --bb-primary-soft: rgba(231, 116, 150, .16);
+  --bb-solido-hover: #a81743;
+  --bb-accent: #f5b566;
+  --bb-accent-soft: rgba(245, 181, 102, .16);
+  --bb-success: #6fce9b;
+  --bb-success-soft: rgba(111, 206, 155, .15);
+  --bb-danger: #f58a82;
+  --bb-danger-soft: rgba(245, 138, 130, .16);
 
-  --bb-bg: #0d1020;
-  --bb-surface: #171b2e;
-  --bb-surface-muted: #1e2338;
-  --bb-border: #2b3149;
-  --bb-text: #e7e9f5;
-  --bb-text-muted: #a0a7c0;
+  --bb-bg: #151318;
+  --bb-surface: #201c22;
+  --bb-surface-muted: #2b262c;
+  --bb-border: #37313a;
+  --bb-border-campo: #574f5a;
+  --bb-text: #f6f3f0;
+  --bb-text-rgb: 246, 243, 240;
+  --bb-text-muted: #b3aab0;
 
-  --bb-shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
-  --bb-shadow: 0 6px 20px rgba(0, 0, 0, .45);
-  --bb-shadow-lg: 0 18px 40px rgba(0, 0, 0, .55);
+  --bb-escuro: #f6f3f0;
+  --bb-escuro-texto: #151318;
 
-  --bb-ouro: #facc15;
-  --bb-ouro-soft: rgba(250, 204, 21, .16);
+  --bb-shadow: 0 6px 24px rgba(0, 0, 0, .35);
+  --bb-shadow-lg: 0 12px 34px rgba(0, 0, 0, .55);
+
+  --bb-ouro: #f3c766;
+}
+
+/* Variáveis globais do Bootstrap. Valem também em blocos com tema próprio
+   (PIX e rodapé, sempre escuros), por isso o seletor [data-bs-theme]. */
+:root,
+[data-bs-theme] {
+  --bs-body-font-family: var(--bb-font-texto);
+  --bs-body-bg: var(--bb-surface);
+  --bs-body-color: var(--bb-text);
+  --bs-emphasis-color: var(--bb-text);
+  --bs-secondary-color: var(--bb-text-muted);
+  --bs-tertiary-bg: var(--bb-surface-muted);
+  --bs-border-color: var(--bb-border);
+  --bs-border-radius: var(--bb-radius-sm);
+  --bs-border-radius-sm: .5625rem;
+  --bs-link-color: var(--bb-primary);
+  --bs-link-color-rgb: var(--bb-primary-rgb);
+  --bs-link-hover-color: var(--bb-text);
+  --bs-link-hover-color-rgb: var(--bb-text-rgb);
+  --bs-focus-ring-color: rgba(230, 59, 110, .22);
 }
 
 /* --------------------------------------------------------------------------
@@ -132,11 +160,11 @@
 .bb-lot {
   --bb-lot: var(--bb-primary);
   --bb-lot-texto: var(--bb-primary);
-  --bb-lot-bola: #4338ca;
+  --bb-lot-bola: #ce1f53;
   --bb-lot-bola-texto: #fff;
   --bb-lot-bola-borda: var(--bb-lot-bola);
-  --bb-lot-hero: #4338ca;
-  --bb-lot-hero-fim: #1e1b4b;
+  --bb-lot-hero: #ce1f53;
+  --bb-lot-hero-fim: #5f0f2a;
   --bb-lot-hero-texto: #fff;
   --bb-lot-hero-bola: #fff;
   --bb-lot-hero-bola-texto: var(--bb-lot-hero);
@@ -223,17 +251,21 @@
   --bb-lot-suave: color-mix(in srgb, var(--bb-lot) 24%, transparent);
 }
 
-/* Sem modalidade no tema escuro: a cor da marca clara não serve de fundo. */
-[data-bs-theme="dark"] {
-  --bb-lot-bola: #6366f1;
-  --bb-lot-hero: #4338ca;
-}
-
 /* --------------------------------------------------------------------------
    2) Base
    -------------------------------------------------------------------------- */
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+}
+
+/* hidden vence as classes de display do Bootstrap (.d-block usa !important). */
+[hidden] {
+  display: none !important;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  text-wrap: pretty;
 }
 
 body.bb-app {
@@ -243,13 +275,8 @@ body.bb-app {
   background-color: var(--bb-bg);
   color: var(--bb-text);
   font-size: .9375rem;
-  line-height: 1.55;
-}
-
-@media (min-width: 992px) {
-  body.bb-app {
-    font-size: 1rem;
-  }
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
 }
 
 .bb-app :focus-visible {
@@ -266,7 +293,7 @@ body.bb-app {
   z-index: 1100;
   padding: .5rem .875rem;
   border-radius: var(--bb-radius-sm);
-  background: var(--bb-primary);
+  background: var(--bb-solido);
   color: #fff;
   text-decoration: none;
   transition: top var(--bb-transition);
@@ -294,46 +321,157 @@ body.bb-app {
 /* --------------------------------------------------------------------------
    3) Ajustes do Bootstrap 5.3 (via variáveis de componente)
    -------------------------------------------------------------------------- */
+.btn {
+  --bs-btn-font-weight: 700;
+  --bs-btn-font-size: .875rem;
+  --bs-btn-padding-x: 1.125rem;
+  --bs-btn-padding-y: .5rem;
+  --bs-btn-border-radius: var(--bb-radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4375rem;
+}
+
+.btn > .bi {
+  display: flex;
+  align-items: center;
+  min-height: 1.5em;
+}
+
+.btn-sm {
+  --bs-btn-font-size: .78125rem;
+  --bs-btn-padding-x: .875rem;
+  --bs-btn-padding-y: .375rem;
+}
+
 .btn-primary {
-  --bs-btn-bg: var(--bb-primary);
-  --bs-btn-border-color: var(--bb-primary);
-  --bs-btn-hover-bg: var(--bb-primary-strong);
-  --bs-btn-hover-border-color: var(--bb-primary-strong);
-  --bs-btn-active-bg: var(--bb-primary-strong);
-  --bs-btn-active-border-color: var(--bb-primary-strong);
-  --bs-btn-disabled-bg: var(--bb-primary);
-  --bs-btn-disabled-border-color: var(--bb-primary);
+  --bs-btn-bg: var(--bb-solido);
+  --bs-btn-border-color: var(--bb-solido);
+  --bs-btn-hover-bg: var(--bb-solido-hover);
+  --bs-btn-hover-border-color: var(--bb-solido-hover);
+  --bs-btn-active-bg: var(--bb-solido-hover);
+  --bs-btn-active-border-color: var(--bb-solido-hover);
+  --bs-btn-disabled-bg: var(--bb-solido);
+  --bs-btn-disabled-border-color: var(--bb-solido);
+  --bs-btn-focus-shadow-rgb: 230, 59, 110;
 }
 
-.btn-outline-primary {
-  --bs-btn-color: var(--bb-primary);
-  --bs-btn-border-color: var(--bb-primary);
-  --bs-btn-hover-bg: var(--bb-primary);
-  --bs-btn-hover-border-color: var(--bb-primary);
-  --bs-btn-active-bg: var(--bb-primary-strong);
-  --bs-btn-active-border-color: var(--bb-primary-strong);
+/* Ações secundárias: pílula neutra, sem contorno; fica preta ao passar o mouse. */
+.btn-outline-primary,
+.btn-outline-secondary {
+  --bs-btn-color: var(--bb-text);
+  --bs-btn-bg: color-mix(in srgb, var(--bb-text) 6%, transparent);
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--bb-escuro-texto);
+  --bs-btn-hover-bg: var(--bb-escuro);
+  --bs-btn-hover-border-color: var(--bb-escuro);
+  --bs-btn-active-color: var(--bb-escuro-texto);
+  --bs-btn-active-bg: var(--bb-escuro);
+  --bs-btn-active-border-color: var(--bb-escuro);
+  --bs-btn-disabled-color: var(--bb-text-muted);
+  --bs-btn-disabled-border-color: transparent;
+  --bs-btn-focus-shadow-rgb: 230, 59, 110;
 }
 
-.nav-tabs {
-  --bs-nav-tabs-border-color: var(--bb-border);
-  --bs-nav-tabs-link-active-color: var(--bb-primary);
-  --bs-nav-tabs-link-active-border-color: var(--bb-border) var(--bb-border) var(--bb-surface);
+.btn-outline-danger {
+  --bs-btn-color: var(--bb-danger);
+  --bs-btn-bg: var(--bb-danger-soft);
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-bg: #b91c1c;
+  --bs-btn-hover-border-color: #b91c1c;
 }
 
-.card,
-.offcanvas,
-.modal-content {
-  --bs-card-border-color: var(--bb-border);
-  --bs-border-color: var(--bb-border);
+.bb-btn-escuro {
+  --bs-btn-color: var(--bb-escuro-texto);
+  --bs-btn-bg: var(--bb-escuro);
+  --bs-btn-border-color: var(--bb-escuro);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--bb-solido);
+  --bs-btn-hover-border-color: var(--bb-solido);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--bb-solido);
+  --bs-btn-active-border-color: var(--bb-solido);
 }
 
 .table {
+  --bs-table-bg: transparent;
   --bs-table-border-color: var(--bb-border);
+  --bs-table-striped-bg: color-mix(in srgb, var(--bb-text) 3%, transparent);
+  --bs-table-hover-bg: color-mix(in srgb, var(--bb-text) 5%, transparent);
 }
 
 .form-control,
-.form-select {
-  --bs-border-color: var(--bb-border);
+.form-select,
+.form-check-input {
+  --bs-border-color: var(--bb-border-campo);
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--bb-rosa);
+  box-shadow: 0 0 0 .25rem var(--bs-focus-ring-color);
+}
+
+/* Já têm indicação de foco própria (campos) ou recebem foco por script (menu). */
+.bb-app :is(.form-control, .form-select, .form-check-input, .offcanvas):focus-visible {
+  outline: 0;
+}
+
+.form-check-input:checked {
+  background-color: var(--bb-solido);
+  border-color: var(--bb-solido);
+}
+
+.form-label {
+  font-weight: 600;
+}
+
+.badge {
+  font-weight: 700;
+  border-radius: var(--bb-radius-pill);
+}
+
+:is(.bb-card__titulo, .bb-section__titulo) .badge {
+  font-family: var(--bb-font-texto);
+  font-size: .75rem;
+  letter-spacing: 0;
+}
+
+.badge.text-bg-secondary {
+  background-color: color-mix(in srgb, var(--bb-text) 9%, transparent) !important;
+  color: var(--bb-text) !important;
+}
+
+.badge.text-bg-warning {
+  background-color: var(--bb-accent-soft) !important;
+  color: var(--bb-accent) !important;
+}
+
+.badge.text-bg-success {
+  background-color: var(--bb-success-soft) !important;
+  color: var(--bb-success) !important;
+}
+
+.alert {
+  border: 0;
+  border-radius: var(--bb-radius);
+}
+
+.alert-success {
+  --bs-alert-bg: var(--bb-success-soft);
+  --bs-alert-color: var(--bb-success);
+}
+
+.alert-danger {
+  --bs-alert-bg: var(--bb-danger-soft);
+  --bs-alert-color: var(--bb-danger);
+}
+
+.alert-warning {
+  --bs-alert-bg: var(--bb-accent-soft);
+  --bs-alert-color: var(--bb-accent);
 }
 
 code,
@@ -342,25 +480,39 @@ code,
 }
 
 /* --------------------------------------------------------------------------
-   4) Layout: appbar, menu lateral, conteúdo e rodapé
+   4) Layout: topo, menu em pílula, menu lateral (celular), conteúdo e rodapé
    -------------------------------------------------------------------------- */
+.bb-appbar,
+.bb-nav,
+.bb-shell,
+.bb-footer {
+  width: calc(100% - 2 * var(--bb-margem));
+  max-width: calc(var(--bb-largura) - 2 * var(--bb-margem));
+  margin-inline: auto;
+}
+
 .bb-appbar {
-  position: sticky;
-  top: 0;
-  z-index: 1030;
-  background: var(--bb-surface);
-  border-bottom: 1px solid var(--bb-border);
-  box-shadow: var(--bb-shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding-block: 1rem .75rem;
 }
 
 .bb-appbar__brand {
   display: inline-flex;
   align-items: center;
   gap: .625rem;
-  font-weight: 700;
-  letter-spacing: -.01em;
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.045em;
   color: var(--bb-text);
   text-decoration: none;
+}
+
+.bb-appbar__brand:hover {
+  color: var(--bb-primary);
 }
 
 .bb-appbar__marca {
@@ -369,60 +521,159 @@ code,
   width: 2.25rem;
   height: 2.25rem;
   border-radius: var(--bb-radius-sm);
-  background: var(--bb-primary);
+  background: var(--bb-rosa);
   color: #fff;
   font-size: 1.125rem;
 }
 
-.bb-appbar__marca-texto {
-  display: block;
-  font-size: .6875rem;
-  font-weight: 500;
+.bb-appbar__lema {
+  display: none;
   color: var(--bb-text-muted);
-  letter-spacing: .02em;
+  font-size: .6875rem;
+  font-weight: 700;
+  letter-spacing: .09em;
   text-transform: uppercase;
 }
 
-.bb-shell {
-  flex: 1 1 auto;
+.bb-appbar__acoes {
   display: flex;
-  align-items: stretch;
-  width: 100%;
-  max-width: 96rem;
-  margin-inline: auto;
-  padding-inline: .75rem;
-  gap: 1.25rem;
+  align-items: center;
+  gap: .5rem;
 }
 
-.bb-sidebar {
-  flex: 0 0 auto;
-  width: var(--bb-sidebar-width);
-  padding-block: 1.25rem;
+.bb-btn-tema {
+  --bs-btn-padding-x: .625rem;
+}
+
+.bb-btn-menu {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: var(--bb-radius-pill);
+  background: var(--bb-escuro);
+  color: var(--bb-escuro-texto);
+  font-size: 1.25rem;
 }
 
 @media (min-width: 992px) {
-  .bb-sidebar {
-    position: sticky;
-    top: var(--bb-appbar-height);
-    align-self: flex-start;
-    max-height: calc(100dvh - var(--bb-appbar-height));
-    overflow-y: auto;
+  .bb-appbar {
+    padding-block: 1.625rem 1.125rem;
+  }
+
+  .bb-appbar__brand {
+    gap: .875rem;
+    font-size: 2.375rem;
+  }
+
+  .bb-appbar__marca {
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--bb-radius);
+    font-size: 1.5rem;
+  }
+
+  .bb-appbar__lema {
+    display: block;
   }
 }
 
-.bb-menu {
-  background: var(--bb-surface);
-  border: 1px solid var(--bb-border);
-  border-radius: var(--bb-radius);
-  box-shadow: var(--bb-shadow-sm);
-  padding: .625rem;
+/* Menu em pílula: acompanha a rolagem. */
+.bb-nav {
+  position: sticky;
+  top: .75rem;
+  z-index: 1020;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .625rem .75rem;
+  border-radius: 1.75rem;
+  background: color-mix(in srgb, var(--bb-surface) 90%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--bb-shadow);
+}
+
+.bb-nav__lista {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bb-nav__link {
+  display: inline-flex;
+  align-items: center;
+  padding: .5625rem .875rem;
+  border: 0;
+  border-radius: var(--bb-radius-pill);
+  background: transparent;
+  color: var(--bb-text);
+  font-size: .84375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--bb-transition), color var(--bb-transition);
+}
+
+.bb-nav__link:hover,
+.bb-nav__link.show {
+  background: color-mix(in srgb, var(--bb-text) 7%, transparent);
+  color: var(--bb-text);
+}
+
+.bb-nav__link[aria-current="page"],
+.bb-nav__link--ativo,
+.bb-nav__link--ativo:hover,
+.bb-nav__link--ativo.show {
+  background: var(--bb-solido);
+  color: #fff;
+  font-weight: 700;
+}
+
+.bb-app :is(.bb-nav__link, .btn, .bb-btn-menu, .bb-lot-chip, .bb-tabs .nav-link):focus-visible {
+  border-radius: var(--bb-radius-pill);
+}
+
+.bb-nav .dropdown-menu {
+  --bs-dropdown-min-width: 14rem;
+  --bs-dropdown-bg: var(--bb-surface);
+  --bs-dropdown-border-width: 0;
+  --bs-dropdown-border-radius: var(--bb-radius);
+  --bs-dropdown-padding-x: .5rem;
+  box-shadow: var(--bb-shadow-lg);
+}
+
+/* Menu lateral (celular). */
+.bb-sidebar {
+  --bs-offcanvas-width: 19rem;
+  --bs-offcanvas-bg: var(--bb-surface);
+  --bs-offcanvas-border-width: 0;
+  border-radius: 0 var(--bb-radius-lg) var(--bb-radius-lg) 0;
+}
+
+.bb-sidebar .offcanvas-title {
+  font-family: var(--bb-font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -.04em;
+}
+
+.bb-sidebar .offcanvas-body {
+  padding-top: 0;
 }
 
 .bb-menu__titulo {
-  padding: .75rem .625rem .375rem;
+  margin: 0;
+  padding: .75rem .75rem .375rem;
   font-size: .6875rem;
-  font-weight: 700;
-  letter-spacing: .06em;
+  font-weight: 800;
+  letter-spacing: .08em;
   text-transform: uppercase;
   color: var(--bb-text-muted);
 }
@@ -431,11 +682,12 @@ code,
   display: flex;
   align-items: center;
   gap: .625rem;
-  padding: .5rem .625rem;
+  padding: .625rem .75rem;
   border-radius: var(--bb-radius-sm);
   color: var(--bb-text);
   text-decoration: none;
-  font-weight: 500;
+  font-size: .875rem;
+  font-weight: 600;
   transition: background-color var(--bb-transition), color var(--bb-transition);
 }
 
@@ -447,7 +699,7 @@ code,
 .bb-menu__link[aria-current="page"] {
   background: var(--bb-primary-soft);
   color: var(--bb-primary);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .bb-menu__link i {
@@ -457,10 +709,13 @@ code,
   flex: 0 0 auto;
 }
 
+.bb-shell {
+  flex: 1 0 auto;
+}
+
 .bb-main {
-  flex: 1 1 auto;
   min-width: 0;
-  padding-block: 1.5rem 2.5rem;
+  padding-block: 1.25rem 2.5rem;
 }
 
 .bb-page-header {
@@ -470,28 +725,113 @@ code,
   justify-content: space-between;
   gap: 1rem;
   margin-bottom: 1.5rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--bb-border);
 }
 
 .bb-page-title {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
   margin: 0;
-  font-size: 1.5rem;
+  font-size: clamp(1.8125rem, 1.3rem + 2vw, 2.6875rem);
   font-weight: 700;
-  letter-spacing: -.02em;
+  line-height: 1.04;
+  letter-spacing: -.04em;
 }
 
 .bb-page-subtitle {
-  margin: .25rem 0 0;
+  margin: .5rem 0 0;
   color: var(--bb-text-muted);
-  font-size: .875rem;
+  font-size: .9375rem;
 }
 
+@media (min-width: 992px) {
+  .bb-main {
+    padding-block: 2.5rem 3.5rem;
+  }
+
+  .bb-page-header {
+    margin-bottom: 1.75rem;
+  }
+}
+
+/* Rodapé: bloco preto nos dois temas (data-bs-theme="dark" na marcação). */
 .bb-footer {
-  border-top: 1px solid var(--bb-border);
-  background: var(--bb-surface);
+  margin-bottom: var(--bb-gap);
+  padding: 2.125rem 1.25rem 1.375rem;
+  border-radius: var(--bb-radius-lg);
+  background: #151318;
   color: var(--bb-text-muted);
   font-size: .8125rem;
+}
+
+html[data-bs-theme="dark"] .bb-footer {
+  background: #0c0b0e;
+}
+
+.bb-footer__grade {
+  display: grid;
+  gap: 2rem;
+}
+
+.bb-footer__marca {
+  margin: 0 0 .75rem;
+  font-family: var(--bb-font-display);
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.045em;
+  color: var(--bb-text);
+}
+
+.bb-footer__sobre {
+  max-width: 24rem;
+  margin: 0;
+}
+
+.bb-footer__titulo {
+  margin: 0 0 1rem;
+  font-size: .6875rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--bb-text);
+}
+
+.bb-footer__lista {
+  display: grid;
+  gap: .625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bb-footer a {
+  color: #cfc8c4;
+  text-decoration: none;
+}
+
+.bb-footer a:hover {
+  color: var(--bb-primary);
+}
+
+.bb-footer__base {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--bb-border);
+  font-size: .75rem;
+}
+
+@media (min-width: 992px) {
+  .bb-footer {
+    padding: 3.25rem 2.5rem 1.75rem;
+  }
+
+  .bb-footer__grade {
+    grid-template-columns: 2fr 1fr;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -501,9 +841,7 @@ code,
 /* 5.1 Cartões e seções ---------------------------------------------------- */
 .bb-card {
   background: var(--bb-surface);
-  border: 1px solid var(--bb-border);
-  border-radius: var(--bb-radius);
-  box-shadow: var(--bb-shadow-sm);
+  border-radius: var(--bb-radius-lg);
 }
 
 .bb-card__header {
@@ -512,63 +850,94 @@ code,
   align-items: center;
   justify-content: space-between;
   gap: .75rem;
-  padding: 1rem 1.25rem;
-  border-bottom: 1px solid var(--bb-border);
+  padding: var(--bb-pad-painel) var(--bb-pad-painel) 1.125rem;
+}
+
+.bb-card__body {
+  padding: var(--bb-pad-painel);
+}
+
+.bb-card__header + .bb-card__body {
+  padding-top: 0;
+}
+
+/* Observação sob uma tabela de ponta a ponta, alinhada com o título. */
+.bb-card__nota {
+  margin: 0;
+  padding: .75rem var(--bb-pad-painel) 1.25rem;
+}
+
+/* Títulos de seção: grandes, justos e com o ponto rosa no lugar do ícone. */
+.bb-card__titulo,
+.bb-section__titulo {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
 .bb-card__titulo {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: .5rem;
+  font-size: 1.375rem;
+  letter-spacing: -.035em;
 }
 
-.bb-card__body {
-  padding: 1.25rem;
+.bb-section__titulo {
+  margin: 0 0 1rem;
+  font-size: clamp(1.5rem, 1.25rem + 1vw, 2.125rem);
+  letter-spacing: -.04em;
+}
+
+.bb-card__titulo > .bi:first-child,
+.bb-section__titulo > .bi:first-child {
+  display: flex;
+  flex: none;
+}
+
+.bb-card__titulo > .bi:first-child::before,
+.bb-section__titulo > .bi:first-child::before {
+  content: "";
+  width: .5625rem;
+  height: .5625rem;
+  border-radius: 50%;
+  background: var(--bb-rosa);
+}
+
+.bb-main.bb-lot .bb-card__titulo > .bi:first-child::before,
+.bb-main.bb-lot .bb-section__titulo > .bi:first-child::before {
+  background: var(--bb-lot-texto);
 }
 
 .bb-section + .bb-section {
   margin-top: 1.5rem;
 }
 
-.bb-section__titulo {
-  margin: 0 0 .75rem;
-  font-size: 1rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-}
-
 /* 5.2 Indicadores (KPI) --------------------------------------------------- */
 .bb-kpi {
   height: 100%;
-  padding: 1rem 1.125rem;
-  border-radius: var(--bb-radius);
-  border: 1px solid var(--bb-border);
-  border-left: 4px solid var(--bb-border);
+  padding: 1.375rem var(--bb-pad-painel);
+  border-radius: var(--bb-radius-lg);
   background: var(--bb-surface);
-  box-shadow: var(--bb-shadow-sm);
 }
 
 .bb-kpi__topo {
   display: flex;
   align-items: center;
   gap: .5rem;
-  color: var(--bb-text-muted);
-  font-size: .75rem;
+  color: var(--bb-primary);
+  font-size: .6875rem;
   font-weight: 700;
-  letter-spacing: .04em;
+  letter-spacing: .09em;
   text-transform: uppercase;
 }
 
 .bb-kpi__valor {
-  margin: .5rem 0 .125rem;
-  font-size: 1.5rem;
+  margin: .5rem 0 .25rem;
+  font-size: clamp(1.625rem, 1.3rem + 1.1vw, 2.125rem);
   font-weight: 700;
-  letter-spacing: -.02em;
+  line-height: 1.1;
+  letter-spacing: -.04em;
   color: var(--bb-text);
   overflow-wrap: anywhere;
 }
@@ -579,34 +948,17 @@ code,
   color: var(--bb-text-muted);
 }
 
-.bb-kpi--positivo {
-  border-left-color: var(--bb-success);
-}
-
 .bb-kpi--positivo .bb-kpi__topo {
   color: var(--bb-success);
-}
-
-.bb-kpi--atencao {
-  border-left-color: var(--bb-accent);
 }
 
 .bb-kpi--atencao .bb-kpi__topo {
   color: var(--bb-accent);
 }
 
-.bb-kpi--destaque {
-  border-left-color: var(--bb-primary);
-}
-
-.bb-kpi--destaque .bb-kpi__topo {
-  color: var(--bb-primary);
-}
-
 /* 5.3 Dezenas ("bolas") ---------------------------------------------------
    Neutra: dezena apostada. Cheia, na cor da modalidade: dezena sorteada
-   (--sorteada / --destaque), acertada (--acerto) ou gerada (--escolhida). O brilho no canto dá o
-   volume de bola sem atrapalhar a leitura do número no centro. */
+   (--sorteada / --destaque), acertada (--acerto) ou gerada (--escolhida). */
 .bb-bola {
   display: inline-grid;
   place-items: center;
@@ -614,9 +966,7 @@ code,
   height: 2.25rem;
   padding-inline: .375rem;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .55) 0, rgba(255, 255, 255, 0) 38%),
-    var(--bb-surface-muted);
+  background: var(--bb-surface-muted);
   border: 1px solid var(--bb-border);
   color: var(--bb-text);
   font-family: var(--bb-font-display);
@@ -626,30 +976,16 @@ code,
   font-variant-numeric: tabular-nums;
 }
 
-[data-bs-theme="dark"] .bb-bola {
-  background:
-    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .10) 0, rgba(255, 255, 255, 0) 38%),
-    var(--bb-surface-muted);
-}
-
 .bb-bola--acerto,
 .bb-bola--destaque,
 .bb-bola--sorteada,
-.bb-bola--escolhida,
-[data-bs-theme="dark"] .bb-bola--acerto,
-[data-bs-theme="dark"] .bb-bola--destaque,
-[data-bs-theme="dark"] .bb-bola--sorteada,
-[data-bs-theme="dark"] .bb-bola--escolhida {
-  background:
-    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .34) 0, rgba(255, 255, 255, 0) 38%),
-    var(--bb-lot-bola);
+.bb-bola--escolhida {
+  background: var(--bb-lot-bola);
   border-color: var(--bb-lot-bola-borda);
   color: var(--bb-lot-bola-texto);
-  box-shadow: 0 2px 4px rgba(16, 24, 40, .18);
 }
 
-.bb-bola--erro,
-[data-bs-theme="dark"] .bb-bola--erro {
+.bb-bola--erro {
   background: var(--bb-danger-soft);
   border-color: var(--bb-danger);
   color: var(--bb-danger);
@@ -731,22 +1067,21 @@ code,
 .bb-empty {
   padding: 3rem 1.5rem;
   text-align: center;
-  border: 1px dashed var(--bb-border);
   border-radius: var(--bb-radius);
-  background: var(--bb-surface);
+  background: var(--bb-surface-muted);
   color: var(--bb-text-muted);
 }
 
 .bb-empty__icone {
   font-size: 2rem;
-  color: var(--bb-primary);
-  opacity: .7;
+  color: var(--bb-rosa);
 }
 
 .bb-empty__titulo {
   margin: .75rem 0 .25rem;
-  font-size: 1rem;
+  font-size: 1.25rem;
   font-weight: 700;
+  letter-spacing: -.03em;
   color: var(--bb-text);
 }
 
@@ -793,16 +1128,35 @@ code,
 }
 
 .bb-tabela thead th {
-  font-size: .75rem;
+  font-size: .6875rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: .04em;
+  letter-spacing: .08em;
   color: var(--bb-text-muted);
   white-space: nowrap;
 }
 
 .bb-tabela td,
 .bb-tabela th {
+  padding-block: .625rem;
   vertical-align: middle;
+}
+
+/* Tabela de ponta a ponta no painel: o texto alinha com o título. */
+.bb-tabela tr > :first-child {
+  padding-left: var(--bb-pad-painel);
+}
+
+.bb-tabela tr > :last-child {
+  padding-right: var(--bb-pad-painel);
+}
+
+.bb-card__body:not(.p-0) .bb-tabela tr > :first-child {
+  padding-left: .5rem;
+}
+
+.bb-card__body:not(.p-0) .bb-tabela tr > :last-child {
+  padding-right: .5rem;
 }
 
 .bb-status {
@@ -845,20 +1199,22 @@ code,
 
 /* 5.7 Abas ---------------------------------------------------------------- */
 .bb-tabs {
-  gap: .25rem;
-  border-bottom: 1px solid var(--bb-border);
+  gap: .375rem;
+  border-bottom: 0;
 }
 
 .bb-tabs .nav-link {
   display: inline-flex;
   align-items: center;
   gap: .375rem;
+  margin: 0;
+  padding: .5rem 1rem;
   border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  color: var(--bb-text-muted);
-  font-size: .875rem;
-  font-weight: 600;
+  border-radius: var(--bb-radius-pill);
+  background: color-mix(in srgb, var(--bb-text) 6%, transparent);
+  color: var(--bb-text);
+  font-size: .84375rem;
+  font-weight: 700;
 }
 
 .bb-tabs .nav-link:hover {
@@ -866,9 +1222,13 @@ code,
 }
 
 .bb-tabs .nav-link.active {
-  color: var(--bb-primary);
-  border-bottom-color: var(--bb-primary);
-  background: transparent;
+  background: var(--bb-solido);
+  color: #fff;
+}
+
+.bb-tabs .nav-link.active .badge {
+  background-color: rgba(255, 255, 255, .22) !important;
+  color: inherit !important;
 }
 
 .bb-tab-content {
@@ -889,20 +1249,20 @@ code,
   display: none;
 }
 
-
-
-
-
 /* 5.x Tela de entrada: PIX ------------------------------------------------ */
+/* Bloco preto nos dois temas (data-bs-theme="dark" na marcação). */
 .bb-pix {
   display: flex;
   gap: 1.25rem;
   height: 100%;
-  padding: 1.5rem;
+  padding: var(--bb-pad-painel);
   border-radius: var(--bb-radius-lg);
-  background: linear-gradient(135deg, var(--bb-primary-soft), var(--bb-success-soft));
-  border: 1px solid var(--bb-border);
-  box-shadow: var(--bb-shadow-sm);
+  background: #151318;
+  color: var(--bb-text);
+}
+
+html[data-bs-theme="dark"] .bb-pix {
+  background: var(--bb-surface);
 }
 
 .bb-pix__icone {
@@ -912,7 +1272,7 @@ code,
   width: 3.5rem;
   height: 3.5rem;
   border-radius: var(--bb-radius);
-  background: var(--bb-primary);
+  background: var(--bb-rosa);
   color: #fff;
   font-size: 1.75rem;
 }
@@ -923,9 +1283,11 @@ code,
 }
 
 .bb-pix__titulo {
-  font-size: 1.375rem;
+  font-size: clamp(1.5rem, 1.25rem + 1vw, 2.125rem);
   font-weight: 700;
-  margin-bottom: .5rem;
+  line-height: 1.05;
+  letter-spacing: -.04em;
+  margin-bottom: .75rem;
 }
 
 .bb-pix__chave {
@@ -936,8 +1298,7 @@ code,
   gap: 1rem;
   padding: 1rem 1.25rem;
   border-radius: var(--bb-radius);
-  background: var(--bb-surface);
-  border: 1px dashed var(--bb-primary);
+  background: var(--bb-surface-muted);
 }
 
 .bb-pix__rotulo {
@@ -948,8 +1309,7 @@ code,
 
 .bb-pix__valor {
   display: block;
-  font-size: 1.5rem;
-  letter-spacing: .04em;
+  font-size: 1.625rem;
   font-variant-numeric: tabular-nums;
   word-break: break-all;
 }
@@ -978,15 +1338,13 @@ code,
 .bb-passos li::before {
   content: counter(passo);
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 1.625rem;
-  height: 1.625rem;
-  border-radius: 50%;
-  background: var(--bb-primary-soft);
+  width: 1.5rem;
   color: var(--bb-primary);
-  font-weight: 700;
-  font-size: .8125rem;
+  font-family: var(--bb-font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -.05em;
 }
 
 /* 5.x Divisão do prêmio --------------------------------------------------- */
@@ -1000,7 +1358,7 @@ code,
 
 .bb-divisao__parte--participantes { background: var(--bb-success); }
 .bb-divisao__parte--reserva { background: var(--bb-accent); }
-.bb-divisao__parte--admin { background: var(--bb-primary); }
+.bb-divisao__parte--admin { background: var(--bb-rosa); }
 
 .bb-divisao__marca {
   display: inline-block;
@@ -1052,14 +1410,13 @@ code,
   background: var(--bb-surface);
   color: var(--bb-text);
   text-decoration: none;
-  transition: border-color var(--bb-transition), box-shadow var(--bb-transition);
+  transition: box-shadow var(--bb-transition);
 }
 
 .bb-arquivo:hover,
 .bb-concurso-item:hover,
 .bb-arquivo:focus-visible,
 .bb-concurso-item:focus-visible {
-  border-color: var(--bb-primary);
   box-shadow: var(--bb-shadow);
   color: var(--bb-text);
 }
@@ -1070,7 +1427,21 @@ code,
 }
 
 .bb-concurso-item {
-  padding: 1rem 1.25rem;
+  padding: 1.125rem 1.25rem;
+  border: 0;
+}
+
+.bb-concurso-item__texto > strong,
+.bb-concurso-item__valor > strong {
+  font-family: var(--bb-font-display);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -.03em;
+}
+
+.bb-concurso-item:hover .bb-concurso-item__texto > strong {
+  color: var(--bb-primary);
 }
 
 .bb-concurso-item__icone {
@@ -1115,9 +1486,8 @@ code,
 /* 5.x Planilha do concurso ------------------------------------------------- */
 .bb-planilha {
   background: var(--bb-surface);
-  border: 1px solid var(--bb-border);
-  border-radius: var(--bb-radius);
-  padding: 1.25rem;
+  border-radius: var(--bb-radius-lg);
+  padding: var(--bb-pad-painel);
   font-size: .8125rem;
   font-variant-numeric: tabular-nums;
 }
@@ -1205,16 +1575,6 @@ code,
 
 /* 5.x Identidade das loterias -------------------------------------------- */
 
-/* Faixa com as cores das modalidades sob a barra superior. */
-.bb-appbar::after {
-  content: "";
-  display: block;
-  height: 3px;
-  background: linear-gradient(90deg,
-    #00a651 0 14.28%, #91278f 0 28.57%, #2e3192 0 42.85%, #a62b43 0 57.14%,
-    #e3c021 0 71.42%, #038141 0 85.71%, #0f766e 0 100%);
-}
-
 .bb-appbar__brand,
 .bb-page-title,
 .bb-card__titulo,
@@ -1226,37 +1586,7 @@ code,
   font-family: var(--bb-font-display);
 }
 
-.bb-appbar__brand {
-  font-size: 1.125rem;
-  font-weight: 700;
-}
-
-.bb-appbar__marca {
-  background: linear-gradient(135deg, #6366f1, #4338ca 55%, #312e81);
-  box-shadow: 0 2px 6px rgba(67, 56, 202, .35);
-}
-
-.bb-page-title {
-  display: flex;
-  align-items: center;
-  gap: .625rem;
-  font-size: 1.625rem;
-  font-weight: 700;
-  letter-spacing: -.01em;
-}
-
-.bb-card__titulo,
-.bb-section__titulo {
-  font-weight: 600;
-  font-size: 1.0625rem;
-}
-
-.bb-kpi__valor {
-  font-weight: 700;
-  letter-spacing: -.01em;
-}
-
-/* Página de uma modalidade: ícone e linha do cabeçalho na cor dela. */
+/* Página de uma modalidade: ícone do cabeçalho na cor dela. */
 .bb-page-title__lot {
   display: inline-grid;
   place-items: center;
@@ -1270,17 +1600,13 @@ code,
   flex: none;
 }
 
-.bb-main.bb-lot .bb-page-header {
-  border-bottom: 2px solid var(--bb-lot);
-}
-
-.bb-main.bb-lot .bb-tabs .nav-link:hover,
-.bb-main.bb-lot .bb-tabs .nav-link.active {
+.bb-main.bb-lot .bb-tabs .nav-link:hover {
   color: var(--bb-lot-texto);
 }
 
 .bb-main.bb-lot .bb-tabs .nav-link.active {
-  border-bottom-color: var(--bb-lot);
+  background: var(--bb-lot-bola);
+  color: var(--bb-lot-bola-texto);
 }
 
 /* Menu: cada modalidade com o ícone na sua cor. */
@@ -1308,13 +1634,13 @@ code,
   display: inline-flex;
   align-items: center;
   gap: .4375rem;
-  padding: .375rem .875rem;
+  padding: .5rem 1rem;
   border-radius: 999px;
-  border: 1px solid var(--bb-border);
+  border: 1px solid transparent;
   background: var(--bb-surface);
   color: var(--bb-text);
-  font-size: .875rem;
-  font-weight: 600;
+  font-size: .84375rem;
+  font-weight: 700;
   text-decoration: none;
   transition: border-color var(--bb-transition), background-color var(--bb-transition), color var(--bb-transition);
 }
@@ -1338,21 +1664,7 @@ code,
   color: inherit;
 }
 
-/* Cartão com faixa superior na cor da modalidade. */
-.bb-card--lot {
-  border-top: 4px solid var(--bb-lot);
-}
-
-/* Lista de concursos: marca da modalidade. */
-.bb-concurso-item.bb-lot {
-  border-left: 4px solid var(--bb-lot);
-}
-
-.bb-concurso-item.bb-lot:hover,
-.bb-concurso-item.bb-lot:focus-visible {
-  border-color: var(--bb-lot);
-}
-
+/* Lista de concursos: ícone na cor da modalidade. */
 .bb-concurso-item.bb-lot .bb-concurso-item__icone {
   border-radius: 50%;
   background: var(--bb-lot-bola);
@@ -1379,7 +1691,7 @@ code,
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 1.25rem 2rem;
-  padding: 1.75rem 1.75rem 1.5rem;
+  padding: 2.375rem 2.125rem 1.875rem;
   border-radius: var(--bb-radius-lg);
   color: var(--bb-lot-hero-texto);
   background:
@@ -1387,7 +1699,6 @@ code,
     radial-gradient(circle at 72% 105%, rgba(255, 255, 255, .10) 0 3.25rem, transparent 3.3rem),
     radial-gradient(circle at 101% 78%, rgba(255, 255, 255, .12) 0 2.25rem, transparent 2.3rem),
     linear-gradient(135deg, var(--bb-lot-hero), var(--bb-lot-hero-fim));
-  box-shadow: var(--bb-shadow);
 }
 
 .bb-hero a:not(.btn) {
@@ -1398,7 +1709,7 @@ code,
   display: inline-flex;
   align-items: center;
   gap: .5rem;
-  margin: 0 0 .5rem;
+  margin: 0 0 1rem;
   padding: .25rem .75rem .25rem .3125rem;
   border-radius: 999px;
   background: rgba(255, 255, 255, .16);
@@ -1426,10 +1737,10 @@ code,
 .bb-hero__titulo {
   margin: 0;
   font-family: var(--bb-font-display);
-  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.25rem);
+  font-size: clamp(1.8125rem, 1.3rem + 2vw, 2.6875rem);
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -.01em;
+  line-height: 1.02;
+  letter-spacing: -.04em;
 }
 
 .bb-hero__info {
@@ -1478,8 +1789,7 @@ code,
   font-size: clamp(1.875rem, 1.2rem + 2.6vw, 3rem);
   font-weight: 800;
   line-height: 1.05;
-  letter-spacing: -.02em;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -.045em;
   white-space: nowrap;
 }
 
@@ -1543,12 +1853,10 @@ code,
   margin-top: 1rem;
 }
 
-.bb-hero__bolas .bb-bola,
-[data-bs-theme="dark"] .bb-hero__bolas .bb-bola {
+.bb-hero__bolas .bb-bola {
   background: var(--bb-lot-hero-bola);
   border-color: transparent;
   color: var(--bb-lot-hero-bola-texto);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, .22);
 }
 
 /* Quantos jogos fizeram cada número de acertos. */
@@ -1611,31 +1919,30 @@ code,
 .bb-resultado {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--bb-border);
-  border-top: 4px solid var(--bb-lot);
-  border-radius: var(--bb-radius);
+  overflow: hidden;
+  border-radius: var(--bb-radius-lg);
   background: var(--bb-surface);
-  box-shadow: var(--bb-shadow-sm);
-  transition: box-shadow var(--bb-transition), transform var(--bb-transition);
+  transition: box-shadow var(--bb-transition);
 }
 
 .bb-resultado:hover {
   box-shadow: var(--bb-shadow);
-  transform: translateY(-1px);
 }
 
 .bb-resultado__topo {
   display: flex;
   align-items: center;
   gap: .625rem;
-  padding: .875rem 1rem .5rem;
+  padding: 1.25rem 1.25rem .75rem;
 }
 
 .bb-resultado__nome {
   margin: 0;
   font-family: var(--bb-font-display);
-  font-size: 1.0625rem;
+  font-size: 1.3125rem;
   font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.03em;
   color: var(--bb-lot-texto);
 }
 
@@ -1647,12 +1954,11 @@ code,
 
 .bb-resultado__corpo {
   flex: 1;
-  padding: .25rem 1rem .875rem;
+  padding: .25rem 1.25rem 1.125rem;
 }
 
 .bb-resultado__rodape {
-  padding: .625rem 1rem;
-  border-top: 1px solid var(--bb-border);
+  padding: .75rem 1.25rem;
   font-size: .8125rem;
 }
 
@@ -1673,8 +1979,7 @@ code,
   align-items: center;
   justify-content: space-between;
   gap: .25rem .75rem;
-  padding: .625rem 1rem;
-  border-top: 1px solid var(--bb-border);
+  padding: .75rem 1.25rem;
   background: var(--bb-lot-suave);
   font-size: .8125rem;
 }
@@ -1714,10 +2019,8 @@ code,
 
 /* Fora de um cartão (página de resultados): faixa com borda própria. */
 .bb-proximo-solto .bb-proximo {
-  border: 1px solid var(--bb-border);
-  border-left: 4px solid var(--bb-lot);
   border-radius: var(--bb-radius);
-  padding: .75rem 1rem;
+  padding: 1rem 1.25rem;
   font-size: .875rem;
 }
 
@@ -1742,6 +2045,7 @@ code,
   }
 
   .bb-appbar,
+  .bb-nav,
   .bb-sidebar,
   .bb-footer,
   .bb-skip-link,

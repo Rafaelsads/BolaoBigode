@@ -43,13 +43,18 @@
       ]
     },
     {
-      "library": "@fontsource/jost@5.3.1",
-      "destination": "BolaoVille/wwwroot/lib/jost/",
+      "library": "@fontsource-variable/bricolage-grotesque@5.3.1",
+      "destination": "BolaoVille/wwwroot/lib/bricolage-grotesque/",
       "files": [
-        "files/jost-latin-500-normal.woff2",
-        "files/jost-latin-600-normal.woff2",
-        "files/jost-latin-700-normal.woff2",
-        "files/jost-latin-800-normal.woff2",
+        "files/bricolage-grotesque-latin-opsz-normal.woff2",
+        "LICENSE"
+      ]
+    },
+    {
+      "library": "@fontsource-variable/manrope@5.3.2",
+      "destination": "BolaoVille/wwwroot/lib/manrope/",
+      "files": [
+        "files/manrope-latin-wght-normal.woff2",
         "LICENSE"
       ]
     }

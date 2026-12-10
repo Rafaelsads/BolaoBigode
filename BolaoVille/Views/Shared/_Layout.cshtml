@@ -16,7 +16,8 @@
     <meta name="description" content="BolãoVille: participantes, jogos e comprovantes de cada concurso." />
     <title>@titulo · BolãoVille</title>
     <link rel="icon" href="~/favicon.ico" />
-    <link rel="preload" href="~/lib/jost/files/jost-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="~/lib/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="~/lib/manrope/files/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     @*
         asp-append-version garante que a URL mude sempre que o arquivo mudar.
         Sem isso o navegador reutiliza do cache a versão anterior do Bootstrap
@@ -44,65 +45,43 @@
     <a class="bb-skip-link" href="#conteudo">Pular para o conteúdo</a>
 
     <header class="bb-appbar">
-        <nav class="navbar navbar-expand" aria-label="Barra principal">
-            <div class="container-fluid">
-                <a class="bb-appbar__brand" asp-controller="Home" asp-action="Index">
-                    <span class="bb-appbar__marca" aria-hidden="true"><i class="bi bi-mustache"></i></span>
-                    <span>
-                        BolãoVille
-                        <span class="bb-appbar__marca-texto">Transparência do bolão</span>
-                    </span>
-                </a>
-
-                <div class="d-flex align-items-center gap-2 ms-auto">
-                    @if (User.Identity?.IsAuthenticated == true)
-                    {
-                        <span class="badge text-bg-warning d-none d-sm-inline">
-                            <i class="bi bi-shield-lock" aria-hidden="true"></i> Administrador
-                        </span>
-                        <form asp-controller="Admin" asp-action="Sair" method="post" class="d-inline">
-                            <button type="submit" class="btn btn-outline-secondary btn-sm" title="Sair da administração">
-                                <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-                                <span class="d-none d-md-inline">Sair</span>
-                            </button>
-                        </form>
-                    }
-                    else
-                    {
-                        <a class="btn btn-outline-secondary btn-sm" asp-controller="Admin" asp-action="Entrar" title="Área do administrador">
-                            <i class="bi bi-person-lock" aria-hidden="true"></i>
-                            <span class="d-none d-md-inline">Admin</span>
-                        </a>
-                    }
-                    <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none"
-                            data-bs-toggle="offcanvas" data-bs-target="#menuLateral"
-                            aria-controls="menuLateral" aria-label="Abrir menu de navegação">
-                        <i class="bi bi-list" aria-hidden="true"></i>
-                    </button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm"
-                            data-bb-tema aria-pressed="false" title="Alternar tema">
-                        <i class="bi bi-moon-stars-fill" data-bb-tema-icone aria-hidden="true"></i>
-                        <span class="visually-hidden">Alternar tema claro/escuro</span>
-                    </button>
-                </div>
-            </div>
-        </nav>
+        <a class="bb-appbar__brand" asp-controller="Home" asp-action="Index">
+            <span class="bb-appbar__marca" aria-hidden="true"><i class="bi bi-houses-fill"></i></span>
+            <span>BolãoVille</span>
+        </a>
+        <span class="bb-appbar__lema">Transparência do bolão</span>
+        <div class="bb-appbar__acoes d-lg-none">
+            <partial name="_AcoesTopo" />
+            <button type="button" class="bb-btn-menu"
+                    data-bs-toggle="offcanvas" data-bs-target="#menuLateral"
+                    aria-controls="menuLateral" aria-label="Abrir menu de navegação">
+                <i class="bi bi-list" aria-hidden="true"></i>
+            </button>
+        </div>
     </header>
 
-    <div class="bb-shell">
-        <aside id="menuLateral" class="bb-sidebar offcanvas-lg offcanvas-start"
-               tabindex="-1" aria-labelledby="menuLateralTitulo">
-            <div class="offcanvas-header">
-                <h2 class="offcanvas-title h6" id="menuLateralTitulo">Menu</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="offcanvas"
-                        data-bs-target="#menuLateral" aria-label="Fechar menu"></button>
-            </div>
-            <div class="offcanvas-body p-lg-0">
-                <nav class="bb-menu" aria-label="Menu principal">
-                    @foreach (var grupo in menu.GroupBy(m => m.Grupo))
-                    {
-                        <p class="bb-menu__titulo">@grupo.Key</p>
-                        <ul class="list-unstyled mb-2">
+    @* Telas largas: menu em pílula, fixo no topo. O grupo do bolão fica aberto;
+       os da administração viram menus suspensos. *@
+    <div class="bb-nav d-none d-lg-flex">
+        <nav aria-label="Menu principal">
+            <ul class="bb-nav__lista">
+                @foreach (var item in menu.Where(m => m.Grupo == MenuPrincipal.GrupoBolao))
+                {
+                    <li>
+                        <a class="bb-nav__link"
+                           asp-controller="@item.Controller"
+                           asp-action="@item.Action"
+                           aria-current="@(item.Ativo ? "page" : null)">@item.Titulo</a>
+                    </li>
+                }
+                @foreach (var grupo in menu.Where(m => m.Grupo != MenuPrincipal.GrupoBolao).GroupBy(m => m.Grupo))
+                {
+                    <li class="dropdown">
+                        <button type="button" class="bb-nav__link dropdown-toggle @(grupo.Any(i => i.Ativo) ? "bb-nav__link--ativo" : null)"
+                                data-bs-toggle="dropdown" data-bs-offset="0,8" aria-expanded="false">
+                            @grupo.Key
+                        </button>
+                        <ul class="dropdown-menu">
                             @foreach (var item in grupo)
                             {
                                 <li>
@@ -117,11 +96,49 @@
                                 </li>
                             }
                         </ul>
-                    }
-                </nav>
-            </div>
-        </aside>
+                    </li>
+                }
+            </ul>
+        </nav>
+        <div class="bb-appbar__acoes">
+            <partial name="_AcoesTopo" />
+        </div>
+    </div>
 
+    @* Telas estreitas: o mesmo menu, em painel lateral. *@
+    <aside id="menuLateral" class="bb-sidebar offcanvas offcanvas-start d-lg-none"
+           tabindex="-1" aria-labelledby="menuLateralTitulo">
+        <div class="offcanvas-header">
+            <h2 class="offcanvas-title" id="menuLateralTitulo">Menu</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas"
+                    data-bs-target="#menuLateral" aria-label="Fechar menu"></button>
+        </div>
+        <div class="offcanvas-body">
+            <nav aria-label="Menu principal">
+                @foreach (var grupo in menu.GroupBy(m => m.Grupo))
+                {
+                    <p class="bb-menu__titulo">@grupo.Key</p>
+                    <ul class="list-unstyled mb-2">
+                        @foreach (var item in grupo)
+                        {
+                            <li>
+                                <a class="bb-menu__link @item.ClasseCss"
+                                   asp-controller="@item.Controller"
+                                   asp-action="@item.Action"
+                                   asp-route-TipoConcurso="@item.TipoConcurso"
+                                   aria-current="@(item.Ativo ? "page" : null)">
+                                    <i class="bi @item.Icone" aria-hidden="true"></i>
+                                    <span>@item.Titulo</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </nav>
+        </div>
+    </aside>
+
+    <div class="bb-shell">
         <main id="conteudo" class="bb-main @loteriaPagina?.ClasseCss">
             <header class="bb-page-header">
                 <div>
@@ -162,8 +179,24 @@
         </main>
     </div>
 
-    <footer class="bb-footer">
-        <div class="bb-footer__inner">
+    @* Bloco escuro nos dois temas: data-bs-theme troca as cores só aqui dentro. *@
+    <footer class="bb-footer" data-bs-theme="dark">
+        <div class="bb-footer__grade">
+            <div>
+                <p class="bb-footer__marca">BolãoVille</p>
+                <p class="bb-footer__sobre">Bolão entre amigos: participantes, jogos e comprovantes de cada concurso, abertos para todos.</p>
+            </div>
+            <nav aria-label="Rodapé">
+                <p class="bb-footer__titulo">Navegação</p>
+                <ul class="bb-footer__lista">
+                    @foreach (var item in menu.Where(m => m.Grupo == MenuPrincipal.GrupoBolao))
+                    {
+                        <li><a asp-controller="@item.Controller" asp-action="@item.Action">@item.Titulo</a></li>
+                    }
+                </ul>
+            </nav>
+        </div>
+        <div class="bb-footer__base">
             <span>&copy; @DateTime.Now.Year BolãoVille</span>
             @if (User.Identity?.IsAuthenticated == true)
             {

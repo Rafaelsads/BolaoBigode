@@ -31,16 +31,15 @@
   function aplicarTema(tema) {
     document.documentElement.setAttribute('data-bs-theme', tema);
 
-    var icone = document.querySelector('[data-bb-tema-icone]');
-    if (icone) {
+    // O botão existe duas vezes: no menu (telas largas) e no topo (celular).
+    document.querySelectorAll('[data-bb-tema-icone]').forEach(function (icone) {
       icone.className = tema === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
-    }
+    });
 
-    var botao = document.querySelector('[data-bb-tema]');
-    if (botao) {
+    document.querySelectorAll('[data-bb-tema]').forEach(function (botao) {
       botao.setAttribute('aria-pressed', tema === 'dark' ? 'true' : 'false');
       botao.setAttribute('title', tema === 'dark' ? 'Usar tema claro' : 'Usar tema escuro');
-    }
+    });
 
     document.dispatchEvent(new CustomEvent('bb:tema-alterado', { detail: { tema: tema } }));
   }
@@ -48,22 +47,19 @@
   function iniciarTema() {
     aplicarTema(temaPreferido());
 
-    var botao = document.querySelector('[data-bb-tema]');
-    if (!botao) {
-      return;
-    }
+    document.querySelectorAll('[data-bb-tema]').forEach(function (botao) {
+      botao.addEventListener('click', function () {
+        var atual = document.documentElement.getAttribute('data-bs-theme');
+        var novo = atual === 'dark' ? 'light' : 'dark';
 
-    botao.addEventListener('click', function () {
-      var atual = document.documentElement.getAttribute('data-bs-theme');
-      var novo = atual === 'dark' ? 'light' : 'dark';
+        try {
+          window.localStorage.setItem(CHAVE_TEMA, novo);
+        } catch (erro) {
+          /* armazenamento indisponível: segue apenas em memória */
+        }
 
-      try {
-        window.localStorage.setItem(CHAVE_TEMA, novo);
-      } catch (erro) {
-        /* armazenamento indisponível: segue apenas em memória */
-      }
-
-      aplicarTema(novo);
+        aplicarTema(novo);
+      });
     });
   }
 
