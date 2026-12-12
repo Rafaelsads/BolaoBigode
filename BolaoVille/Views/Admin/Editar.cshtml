@@ -250,19 +250,35 @@
                                 </ol>
                                 @if (filaPendentes.Count > 0)
                                 {
-                                    <textarea id="jogosFilaPendentes" class="visually-hidden" tabindex="-1" aria-hidden="true" readonly>@string.Join(Environment.NewLine, filaPendentes.Select(f => f.Dezenas))</textarea>
+                                    var jogosNaoPagos = filaPendentes.Select(f => f.Dezenas).ToList();
+                                    <textarea id="jogosFilaPendentes" class="visually-hidden" tabindex="-1" aria-hidden="true" readonly>@string.Join(Environment.NewLine, jogosNaoPagos)</textarea>
+                                    <textarea id="scriptCaixaFila" class="visually-hidden" tabindex="-1" aria-hidden="true" readonly>@ScriptCaixa.Montar(jogosNaoPagos)</textarea>
                                     <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-                                        <button type="button" class="btn btn-sm btn-outline-primary" data-bb-copiar="#jogosFilaPendentes"
-                                                title="Copia os jogos ainda não pagos, um por linha">
-                                            <i class="bi bi-clipboard" aria-hidden="true"></i>
-                                            Copiar não pagos
-                                        </button>
+                                        <span class="d-inline-flex align-items-center gap-2">
+                                            <button type="button" class="btn btn-sm btn-primary" data-bb-copiar="#scriptCaixaFila"
+                                                    title="Copia o script que inclui no carrinho do site da Caixa os @jogosNaoPagos.Count jogo(s) não pago(s)">
+                                                <i class="bi bi-code-slash" aria-hidden="true"></i>
+                                                Copiar script da Caixa
+                                            </button>
+                                            <span class="bb-copiar-feedback small" hidden>Script copiado!</span>
+                                        </span>
+                                        <span class="d-inline-flex align-items-center gap-2">
+                                            <button type="button" class="btn btn-sm btn-outline-primary" data-bb-copiar="#jogosFilaPendentes"
+                                                    title="Copia os jogos ainda não pagos, um por linha">
+                                                <i class="bi bi-clipboard" aria-hidden="true"></i>
+                                                Copiar não pagos
+                                            </button>
+                                            <span class="bb-copiar-feedback small" hidden>Jogos copiados!</span>
+                                        </span>
                                         <button type="submit" form="form-remover-nao-pagos" class="btn btn-sm btn-outline-danger">
                                             <i class="bi bi-trash" aria-hidden="true"></i>
                                             Remover não pagos
                                         </button>
-                                        <span class="bb-copiar-feedback small" hidden>Jogos copiados!</span>
                                     </div>
+                                    <p class="bb-hint mb-0">
+                                        O script inclui só os @jogosNaoPagos.Count jogo(s) não pago(s): cole no console do navegador
+                                        na página de apostas da @(CatalogoLoterias.Existe(atual.Loteria) ? CatalogoLoterias.Obter(atual.Loteria).Nome : "loteria") no site da Caixa.
+                                    </p>
                                 }
                                 <p class="bb-hint">
                                     Enviados pela tela de geração de números. Ficam como não pagos até o comprovante da Caixa

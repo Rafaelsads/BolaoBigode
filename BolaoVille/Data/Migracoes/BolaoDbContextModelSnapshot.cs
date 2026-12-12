@@ -303,6 +303,10 @@ namespace BolaoVille.Data.Migracoes
                         .IsUnique()
                         .HasDatabaseName("ix_jogos_fila_jogo_id");
 
+                    b.HasIndex("ConcursoId", "Dezenas")
+                        .IsUnique()
+                        .HasDatabaseName("ix_jogos_fila_concurso_id_dezenas");
+
                     b.HasIndex("ConcursoId", "Ordem")
                         .IsUnique()
                         .HasDatabaseName("ix_jogos_fila_concurso_id_ordem");

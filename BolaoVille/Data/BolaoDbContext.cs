@@ -154,6 +154,8 @@ namespace BolaoVille.Data
             {
                 e.Property(j => j.Dezenas).IsRequired();
                 e.HasIndex(j => new { j.ConcursoId, j.Ordem }).IsUnique();
+                // As dezenas são gravadas em ordem crescente: o mesmo jogo não entra duas vezes na fila.
+                e.HasIndex(j => new { j.ConcursoId, j.Dezenas }).IsUnique();
                 e.HasOne(j => j.Concurso).WithMany(c => c.Fila).HasForeignKey(j => j.ConcursoId).OnDelete(DeleteBehavior.Cascade);
                 // Pago = ligado a um jogo lido de comprovante. Remover o comprovante
                 // remove o jogo e o da fila volta a "não pago".

@@ -1,8 +1,7 @@
 @model BolaoVille.Domain.Jogos.JogosCaixa
 @{
-    // A lógica abaixo é a mesma usada antes no site da Caixa: ela clica nas
-    // dezenas (ids #n01..#n60) e no botão #colocarnocarrinho. Alterar nomes ou
-    // a ordem dos cliques quebra a automação no site da Caixa.
+    // O texto do script fica em ScriptCaixa (o mesmo usado na fila de pagamento
+    // do concurso); o site da Caixa depende dos ids e da ordem dos cliques.
 }
 
 @if (Model.JogosDaSorteExibir.Count == 0)
@@ -29,39 +28,7 @@ else
         <div class="bb-card__body">
             <div class="bb-script-host">
                 <textarea id="scriptCaixa" class="bb-script" rows="25" spellcheck="false"
-                          aria-label="Script de inclusão automática dos jogos">function gravarJogo(myStr) {
-    var strArray = myStr.split(",");
-    for (var i = 0; i < strArray.length; i++) {
-        let num = strArray[i];
-        if (num > 9)
-            $('#n' + num).click();
-        else
-            $('#n0' + num).click();
-    }
-
-    $("#colocarnocarrinho").click();
-}
-
-let arrayNumeros = "@Model.JogosDaSorteStringPipe".split("|");
-
-let timeCoracao = @Model.TimeManiaTimeInicio;
-let diaDeSorte = @Model.DiaDeSorteInicio;
-let tempoEspera = 1000;
-
-let usarJogoDe = 0;
-let usarJogoAte = @Model.JogosDaSorteExibir.Count();
-let posJogo = -1;
-
-function verificaPares(elemento) {
-    posJogo++;
-    if (usarJogoAte > 0 && (posJogo > usarJogoAte || usarJogoDe > posJogo)) {
-        return false;
-    }
-    tempoEspera += 500;
-    setTimeout(function () { gravarJogo(elemento); }, tempoEspera);
-}
-
-arrayNumeros.forEach(verificaPares);</textarea>
+                          aria-label="Script de inclusão automática dos jogos">@ScriptCaixa.Montar(Model.JogosDaSorteExibir, Model.TimeManiaTimeInicio, Model.DiaDeSorteInicio)</textarea>
 
                 <div class="bb-script-host__acao">
                     <button type="button" class="btn btn-sm btn-outline-primary"

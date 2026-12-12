@@ -4,6 +4,8 @@ using System.Linq;
 using BolaoVille.Data;
 using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Loterias;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace BolaoVille.Tests;
 
@@ -63,6 +65,40 @@ public class FilaJogosTests
         Assert.Equal(new[] { "1,2,3,4,5,6", "10,20,30,40,50,60", "7,8,9,10,11,12" }, fila.Select(f => f.Dezenas));
         Assert.All(fila, f => Assert.False(f.Pago));
         Assert.Empty(Ler("mega").Jogos);   // a fila não entra nos jogos realizados
+    }
+
+    [Fact]
+    public void Jogos_de_envios_anteriores_pagos_ou_nao_nao_se_repetem()
+    {
+        Criar("mega");
+        Executar(r => r.AdicionarNaFila("mega", new[] { "1,2,3,4,5,6", "7,8,9,10,11,12" }));
+        Executar(r => r.AdicionarComprovante("mega", "a.pdf", Pdf(), "111", new[] { "1,2,3,4,5,6" }));
+
+        // Nova geração repete um jogo pago, um não pago (em outra ordem) e traz um novo.
+        var resultado = Executar(r => r.AdicionarNaFila("mega", new[] { "6,5,4,3,2,1", "12,11,10,9,8,7", "13,14,15,16,17,18" }));
+
+        Assert.Equal(new ResultadoFila(1, 2, 0), resultado);
+        Assert.Equal(new[] { "1,2,3,4,5,6", "7,8,9,10,11,12", "13,14,15,16,17,18" }, Ler("mega").Fila.Select(f => f.Dezenas));
+    }
+
+    [Fact]
+    public void Banco_nao_aceita_o_mesmo_jogo_duas_vezes_na_fila_do_concurso()
+    {
+        Criar("mega");
+        Executar(r => r.AdicionarNaFila("mega", new[] { "1,2,3,4,5,6" }));
+
+        using var db = _banco.CriarContexto();
+        var concursoId = db.Concursos.Single(c => c.Slug == "mega").Id;
+        db.JogosFila.Add(new JogoFilaEntidade
+        {
+            ConcursoId = concursoId,
+            Ordem = 2,
+            Dezenas = new[] { 1, 2, 3, 4, 5, 6 },
+            CriadoEm = DateTime.UtcNow
+        });
+
+        var erro = Assert.Throws<DbUpdateException>(() => db.SaveChanges());
+        Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(erro.InnerException).SqlState);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Loterias;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -530,6 +531,23 @@ namespace BolaoVille.Data
         {
             ArgumentNullException.ThrowIfNull(jogos);
 
+            // O índice único (concurso, dezenas) barra jogo repetido mesmo com dois
+            // envios ao mesmo tempo; quem perder a corrida relê a fila e tenta de novo.
+            for (var tentativa = 1; ; tentativa++)
+            {
+                try
+                {
+                    return AdicionarNaFilaUmaVez(id, jogos);
+                }
+                catch (DbUpdateException ex) when (tentativa < 3 && ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+                {
+                    _db.ChangeTracker.Clear();
+                }
+            }
+        }
+
+        private ResultadoFila AdicionarNaFilaUmaVez(string id, IReadOnlyList<string> jogos)
+        {
             var concurso = ObterEntidade(id);
             var naFila = _db.JogosFila
                 .Where(f => f.ConcursoId == concurso.Id)
