@@ -48,18 +48,19 @@ namespace BolaoVille.Data
 
         /// <summary>
         /// Cria ou atualiza o participante no concurso com o valor recebido fora
-        /// do PIX e o resultado do concurso anterior.
+        /// do PIX. O saldo em conta é mantido (só muda pelos saldos da carteira).
         /// </summary>
-        void SalvarParticipante(string id, string nome, decimal valorAvulso, decimal resultadoAnterior);
+        void SalvarParticipante(string id, string nome, decimal valorAvulso);
 
         /// <summary>Remove o participante do concurso, inclusive os PIX atribuídos a ele.</summary>
         void RemoverParticipante(string id, string nome);
 
         /// <summary>
-        /// Define o "Result Ant." de cada participante (nome → saldo), criando
-        /// quem ainda não está no concurso e zerando os demais.
+        /// Define o saldo em conta de cada participante (id → valor) usado no
+        /// concurso, criando quem ainda não está nele e zerando os demais. A
+        /// carteira acompanha: o saldo sai dela junto com a aposta.
         /// </summary>
-        void DefinirResultadosAnteriores(string id, IReadOnlyDictionary<string, decimal> saldos);
+        void DefinirSaldosEmConta(string id, IReadOnlyDictionary<int, decimal> saldos);
 
         // Comprovantes -------------------------------------------------------
 
@@ -149,7 +150,8 @@ namespace BolaoVille.Data
 
             if (entidade == null)
             {
-                entidade = new ConcursoEntidade { Slug = concurso.Id, CriadoEm = agora };
+                // Todo concurso novo entra na carteira dos participantes.
+                entidade = new ConcursoEntidade { Slug = concurso.Id, CriadoEm = agora, LancaNaCarteira = true };
                 _db.Concursos.Add(entidade);
             }
 
@@ -164,15 +166,13 @@ namespace BolaoVille.Data
             entidade.PercentualAdministrador = concurso.PercentualAdministrador;
             entidade.PercentualReserva = concurso.PercentualReserva;
             entidade.Resultado = LerDezenas(concurso.Resultado);
-            entidade.ConcursoAnteriorId = string.IsNullOrEmpty(concurso.ConcursoAnteriorId) || concurso.ConcursoAnteriorId == concurso.Id
-                ? null
-                : _db.Concursos.Where(c => c.Slug == concurso.ConcursoAnteriorId).Select(c => (int?)c.Id).FirstOrDefault();
             entidade.AtualizadoEm = agora;
 
             _db.SaveChanges();
 
             concurso.CriadoEm = entidade.CriadoEm;
             concurso.AtualizadoEm = entidade.AtualizadoEm;
+            concurso.LancaNaCarteira = entidade.LancaNaCarteira;
         }
 
         public void Excluir(string id)
@@ -248,7 +248,7 @@ namespace BolaoVille.Data
             RecalcularApostas(pix.ConcursoId, new[] { pix.ParticipanteId });
         }
 
-        public void SalvarParticipante(string id, string nome, decimal valorAvulso, decimal resultadoAnterior)
+        public void SalvarParticipante(string id, string nome, decimal valorAvulso)
         {
             if (string.IsNullOrWhiteSpace(nome))
             {
@@ -268,51 +268,51 @@ namespace BolaoVille.Data
             }
 
             aposta.ValorAvulso = Math.Max(0, valorAvulso);
-            aposta.ResultadoAnterior = resultadoAnterior;
             aposta.Valor = aposta.ValorAvulso + _db.PixRecebidos
                 .Where(p => p.ConcursoId == concurso.Id && p.ParticipanteId == participante.Id)
                 .Sum(p => p.Valor);
 
-            if (aposta.Valor <= 0 && aposta.ResultadoAnterior <= 0)
+            if (aposta.Valor <= 0 && aposta.SaldoEmConta <= 0)
             {
                 _db.Apostas.Remove(aposta);
             }
 
             _db.SaveChanges();
+            AtualizarCarteiras(concurso.Id, new[] { participante.Id });
         }
 
-        public void DefinirResultadosAnteriores(string id, IReadOnlyDictionary<string, decimal> saldos)
+        public void DefinirSaldosEmConta(string id, IReadOnlyDictionary<int, decimal> saldos)
         {
+            ArgumentNullException.ThrowIfNull(saldos);
+
             var concurso = ObterEntidade(id);
-            var porNormalizado = saldos
-                .Where(s => !string.IsNullOrWhiteSpace(s.Key) && s.Value > 0)
-                .GroupBy(s => NormalizarNome(s.Key))
-                .ToDictionary(g => g.Key, g => g.Sum(s => s.Value));
+            var valores = saldos.Where(s => s.Value > 0).ToDictionary(s => s.Key, s => s.Value);
+            var ids = valores.Keys.ToList();
 
-            var participantes = ObterOuCriarParticipantes(saldos.Keys.Where(n => porNormalizado.ContainsKey(NormalizarNome(n))), DateTime.UtcNow);
-            _db.SaveChanges();
+            if (_db.Participantes.Count(p => ids.Contains(p.Id)) != ids.Count)
+            {
+                throw new InvalidOperationException("Participante não encontrado.");
+            }
 
-            var apostas = _db.Apostas.Include(a => a.Participante).Where(a => a.ConcursoId == concurso.Id).ToList();
+            var apostas = _db.Apostas.Where(a => a.ConcursoId == concurso.Id).ToList();
 
             foreach (var aposta in apostas)
             {
-                aposta.ResultadoAnterior = porNormalizado.TryGetValue(aposta.Participante.NomeNormalizado, out var saldo) ? saldo : 0;
+                aposta.SaldoEmConta = valores.GetValueOrDefault(aposta.ParticipanteId);
 
-                if (aposta.Valor <= 0 && aposta.ResultadoAnterior <= 0)
+                if (aposta.Valor <= 0 && aposta.SaldoEmConta <= 0)
                 {
                     _db.Apostas.Remove(aposta);
                 }
             }
 
-            foreach (var (normalizado, saldo) in porNormalizado)
+            foreach (var (participanteId, valor) in valores.Where(v => apostas.All(a => a.ParticipanteId != v.Key)))
             {
-                if (apostas.All(a => a.Participante.NomeNormalizado != normalizado))
-                {
-                    _db.Apostas.Add(new ApostaEntidade { ConcursoId = concurso.Id, ParticipanteId = participantes[normalizado].Id, ResultadoAnterior = saldo });
-                }
+                _db.Apostas.Add(new ApostaEntidade { ConcursoId = concurso.Id, ParticipanteId = participanteId, SaldoEmConta = valor });
             }
 
             _db.SaveChanges();
+            AtualizarCarteiras(concurso.Id, apostas.Select(a => a.ParticipanteId).Concat(ids));
         }
 
         public void RemoverParticipante(string id, string nome)
@@ -326,14 +326,28 @@ namespace BolaoVille.Data
                 return;
             }
 
+            // As entradas dos PIX saem junto (chave estrangeira em cascata).
             _db.PixRecebidos.Where(p => p.ConcursoId == concurso.Id && p.ParticipanteId == participanteId).ExecuteDelete();
             _db.Apostas.Where(a => a.ConcursoId == concurso.Id && a.ParticipanteId == participanteId).ExecuteDelete();
+            AtualizarCarteiras(concurso.Id, new[] { participanteId.Value });
         }
 
-        /// <summary>Total de cada aposta = soma dos PIX + valor avulso; sem valor, a aposta sai.</summary>
+        /// <summary>Acerta na carteira as entradas (PIX e avulso) e a saída (aposta) do concurso.</summary>
+        private void AtualizarCarteiras(int concursoId, IEnumerable<int> participantesIds)
+        {
+            CarteiraRepository.Sincronizar(_db, concursoId, participantesIds);
+            _db.SaveChanges();
+        }
+
+        /// <summary>
+        /// Total de cada aposta = soma dos PIX + valor avulso; sem valor, a aposta sai.
+        /// Também lança os PIX como entradas na carteira e a aposta como saída.
+        /// </summary>
         private void RecalcularApostas(int concursoId, IEnumerable<int> participantesIds)
         {
-            foreach (var participanteId in participantesIds.Distinct())
+            var ids = participantesIds.Distinct().ToList();
+
+            foreach (var participanteId in ids)
             {
                 var somaPix = _db.PixRecebidos.Where(p => p.ConcursoId == concursoId && p.ParticipanteId == participanteId).Sum(p => p.Valor);
                 var aposta = _db.Apostas.FirstOrDefault(a => a.ConcursoId == concursoId && a.ParticipanteId == participanteId);
@@ -350,13 +364,14 @@ namespace BolaoVille.Data
 
                 aposta.Valor = somaPix + aposta.ValorAvulso;
 
-                if (aposta.Valor <= 0 && aposta.ResultadoAnterior <= 0)
+                if (aposta.Valor <= 0 && aposta.SaldoEmConta <= 0)
                 {
                     _db.Apostas.Remove(aposta);
                 }
             }
 
             _db.SaveChanges();
+            AtualizarCarteiras(concursoId, ids);
         }
 
         /// <summary>
@@ -501,7 +516,6 @@ namespace BolaoVille.Data
                 .Include(c => c.Pix).ThenInclude(p => p.Participante)
                 .Include(c => c.Jogos)
                 .Include(c => c.Comprovantes)
-                .Include(c => c.ConcursoAnterior)
                 .Include(c => c.PremiosFaixa)
                 .AsSplitQuery();
 
@@ -519,10 +533,9 @@ namespace BolaoVille.Data
             PercentualAdministrador = e.PercentualAdministrador,
             PercentualReserva = e.PercentualReserva,
             Resultado = e.Resultado == null || e.Resultado.Length == 0 ? null : string.Join(",", e.Resultado),
-            ConcursoAnteriorId = e.ConcursoAnterior?.Slug,
-            ConcursoAnteriorTitulo = e.ConcursoAnterior?.Titulo,
             CriadoEm = e.CriadoEm,
             AtualizadoEm = e.AtualizadoEm,
+            LancaNaCarteira = e.LancaNaCarteira,
             Participantes = e.Apostas
                 .Select(a => new ParticipanteConcurso
                 {
@@ -530,7 +543,7 @@ namespace BolaoVille.Data
                     Apostado = a.Valor,
                     ValorAvulso = a.ValorAvulso,
                     ValorPix = a.Valor - a.ValorAvulso,
-                    ResultadoAnterior = a.ResultadoAnterior
+                    SaldoEmConta = a.SaldoEmConta
                 })
                 .ToList(),
             Pix = e.Pix

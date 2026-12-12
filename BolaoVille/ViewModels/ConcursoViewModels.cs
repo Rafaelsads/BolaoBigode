@@ -67,7 +67,7 @@ namespace BolaoVille.ViewModels
                     .Select(p => new LinhaParticipante(
                         p.Nome,
                         p.Apostado,
-                        p.ResultadoAnterior,
+                        p.SaldoEmConta,
                         concurso.PercentualRelativo(p),
                         concurso.PremioEstimado(p)))
                     .ToList()
@@ -75,7 +75,7 @@ namespace BolaoVille.ViewModels
         }
     }
 
-    public record LinhaParticipante(string Nome, decimal Apostado, decimal ResultadoAnterior, decimal Percentual, decimal PremioEstimado);
+    public record LinhaParticipante(string Nome, decimal Apostado, decimal SaldoEmConta, decimal Percentual, decimal PremioEstimado);
 
     /// <summary>Tela inicial: PIX, regras e concurso atual.</summary>
     public class InicioViewModel
@@ -145,13 +145,6 @@ namespace BolaoVille.ViewModels
         [RegularExpression(ListaNumerosRegex, ErrorMessage = "Informe as dezenas separadas por vírgula. Ex.: 5,12,33")]
         public string Resultado { get; set; }
 
-        /// <summary>Concurso encerrado de onde vêm os saldos de prêmio ("Result Ant.").</summary>
-        [Display(Name = "Concurso anterior (saldos de prêmio)")]
-        public string ConcursoAnteriorId { get; set; }
-
-        /// <summary>Concursos encerrados que podem ser escolhidos como anterior.</summary>
-        public IReadOnlyList<Concurso> ConcursosEncerrados { get; set; } = new List<Concurso>();
-
         /// <summary>Próximo concurso em aberto de cada modalidade: preenche número, data e prêmio de um concurso novo.</summary>
         public IReadOnlyDictionary<TipoConcurso, ProximoConcurso> Proximos { get; set; } = new Dictionary<TipoConcurso, ProximoConcurso>();
 
@@ -173,6 +166,19 @@ namespace BolaoVille.ViewModels
 
         /// <summary>Conferência dos jogos salvos com o resultado salvo (para a área de prêmios por faixa).</summary>
         public ConferenciaResultado Conferencia { get; set; }
+
+        /// <summary>Pagamento do prêmio já lançado nas carteiras; <c>null</c> se ainda não foi.</summary>
+        public BolaoVille.Domain.Carteiras.PagamentoPremio PagamentoPremio { get; set; }
+
+        /// <summary>Motivo para não lançar o prêmio nas carteiras (conferência dos jogos); <c>null</c> se pode.</summary>
+        public string ImpedimentoPagamento { get; set; }
+
+        /// <summary>Sem conferência completa: o administrador digita o valor do prêmio para confirmar.</summary>
+        public bool PagamentoExigeConfirmacao { get; set; }
+
+        /// <summary>A área de pagamento do prêmio aparece nos concursos encerrados com prêmio.</summary>
+        public bool ExibePagamentoPremio =>
+            !Novo && Atual is { Situacao: SituacaoConcurso.Encerrado, Premio: > 0 } || PagamentoPremio != null;
 
         public bool Novo => string.IsNullOrEmpty(Id);
 
@@ -201,7 +207,6 @@ namespace BolaoVille.ViewModels
             PercentualAdministrador = c.PercentualAdministrador,
             PercentualReserva = c.PercentualReserva,
             Resultado = c.Resultado,
-            ConcursoAnteriorId = c.ConcursoAnteriorId,
             Atual = c
         };
 
@@ -218,7 +223,6 @@ namespace BolaoVille.ViewModels
             c.PercentualAdministrador = PercentualAdministrador;
             c.PercentualReserva = PercentualReserva;
             c.Resultado = string.IsNullOrWhiteSpace(Resultado) ? null : Resultado.Replace(" ", string.Empty);
-            c.ConcursoAnteriorId = string.IsNullOrWhiteSpace(ConcursoAnteriorId) ? null : ConcursoAnteriorId;
         }
     }
 
@@ -333,21 +337,21 @@ namespace BolaoVille.ViewModels
         public decimal ValorConferencia => Concurso.Premio * PercentualConferencia / 100m;
     }
 
-    /// <summary>Prévia da importação dos saldos de prêmio do concurso anterior.</summary>
-    public class SaldosAnterioresViewModel
+    /// <summary>Saldos das carteiras que podem ser usados no concurso ("Saldo em conta").</summary>
+    public class SaldosEmContaViewModel
     {
-        public Concurso Atual { get; init; }
+        public Concurso Concurso { get; init; }
 
-        public Concurso Anterior { get; init; }
+        public IReadOnlyList<BolaoVille.Domain.Carteiras.SaldoParaConcurso> Saldos { get; init; } =
+            new List<BolaoVille.Domain.Carteiras.SaldoParaConcurso>();
 
-        public IReadOnlyList<SaldoAnterior> Saldos { get; init; } = new List<SaldoAnterior>();
-
-        /// <summary>Motivo de não poder importar (concurso não encerrado, sem prêmio...).</summary>
+        /// <summary>Motivo de não poder carregar (concurso anterior à carteira ou encerrado).</summary>
         public string Erro { get; init; }
 
-        public IReadOnlyList<Concurso> ConcursosEncerrados { get; init; } = new List<Concurso>();
+        /// <summary>Total que fica no concurso ao carregar.</summary>
+        public decimal TotalDisponivel => Saldos.Sum(s => s.Disponivel);
 
-        public decimal Total => Saldos.Sum(s => s.Valor);
+        public decimal TotalJaCarregado => Saldos.Sum(s => s.JaCarregado);
     }
 
     /// <summary>Lista pública de resultados oficiais da Caixa.</summary>

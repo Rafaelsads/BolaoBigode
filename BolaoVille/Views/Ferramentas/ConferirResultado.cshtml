@@ -73,7 +73,7 @@ else
         .ToList();
     var comMelhor = jogos.Count(j => j.Jogo.Acertos.Count == melhor);
     var porAcertos = jogos.GroupBy(j => j.Jogo.Acertos.Count).OrderByDescending(g => g.Key).ToList();
-    var temSaldoAnterior = c.TotalResultadoAnterior > 0;
+    var temSaldoEmConta = c.TotalSaldoEmConta > 0;
 
     <div class="@loteria.ClasseCss">
 
@@ -296,9 +296,9 @@ else
                                 <tr>
                                     <th scope="col">Nome</th>
                                     <th scope="col" class="text-end">Apostado</th>
-                                    @if (temSaldoAnterior)
+                                    @if (temSaldoEmConta)
                                     {
-                                        <th scope="col" class="text-end" title="Prêmio do concurso anterior, reinvestido neste">Saldo anterior</th>
+                                        <th scope="col" class="text-end" title="Saldo da carteira usado neste concurso">Saldo em conta</th>
                                     }
                                     <th scope="col" class="text-end">% do prêmio</th>
                                     <th scope="col" class="text-end">Prêmio</th>
@@ -310,9 +310,9 @@ else
                                     <tr data-bb-filtro-texto="@p.Nome">
                                         <th scope="row" class="fw-semibold">@p.Nome</th>
                                         <td class="text-end">@Moeda(p.Apostado)</td>
-                                        @if (temSaldoAnterior)
+                                        @if (temSaldoEmConta)
                                         {
-                                            <td class="text-end">@Moeda(p.ResultadoAnterior)</td>
+                                            <td class="text-end">@Moeda(p.SaldoEmConta)</td>
                                         }
                                         <td class="text-end">@Pct(p.Percentual)</td>
                                         <td class="text-end fw-semibold">@Moeda(totalGanho * p.Percentual / 100m)</td>
@@ -323,7 +323,7 @@ else
                                     <tr class="text-body-secondary">
                                         <th scope="row" class="fw-normal fst-italic">Margem</th>
                                         <td class="text-end">@Moeda(c.Margem)</td>
-                                        @if (temSaldoAnterior)
+                                        @if (temSaldoEmConta)
                                         {
                                             <td></td>
                                         }
@@ -336,9 +336,9 @@ else
                                 <tr class="fw-semibold">
                                     <th scope="row">Total</th>
                                     <td class="text-end">@Moeda(c.TotalRecebido + c.Margem)</td>
-                                    @if (temSaldoAnterior)
+                                    @if (temSaldoEmConta)
                                     {
-                                        <td class="text-end">@Moeda(c.TotalResultadoAnterior)</td>
+                                        <td class="text-end">@Moeda(c.TotalSaldoEmConta)</td>
                                     }
                                     <td class="text-end">@Pct(selecionado.Participantes.Sum(p => p.Percentual) + c.PercentualMargem)</td>
                                     <td class="text-end">@Moeda(totalGanho * (selecionado.Participantes.Sum(p => p.Percentual) + c.PercentualMargem) / 100m)</td>

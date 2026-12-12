@@ -39,10 +39,10 @@ namespace BolaoVille.Data.Migracoes
                         .HasColumnType("integer")
                         .HasColumnName("participante_id");
 
-                    b.Property<decimal>("ResultadoAnterior")
+                    b.Property<decimal>("SaldoEmConta")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
-                        .HasColumnName("resultado_anterior");
+                        .HasColumnName("saldo_em_conta");
 
                     b.Property<decimal>("Valor")
                         .HasPrecision(12, 2)
@@ -66,7 +66,7 @@ namespace BolaoVille.Data.Migracoes
 
                     b.ToTable("apostas", null, t =>
                         {
-                            t.HasCheckConstraint("ck_apostas_valor", "valor >= 0 AND resultado_anterior >= 0 AND valor + resultado_anterior > 0");
+                            t.HasCheckConstraint("ck_apostas_valor", "valor >= 0 AND saldo_em_conta >= 0 AND valor + saldo_em_conta > 0");
 
                             t.HasCheckConstraint("ck_apostas_valor_avulso", "valor_avulso >= 0");
                         });
@@ -145,10 +145,6 @@ namespace BolaoVille.Data.Migracoes
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em");
 
-                    b.Property<int?>("ConcursoAnteriorId")
-                        .HasColumnType("integer")
-                        .HasColumnName("concurso_anterior_id");
-
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
@@ -156,6 +152,10 @@ namespace BolaoVille.Data.Migracoes
                     b.Property<DateOnly?>("DataSorteio")
                         .HasColumnType("date")
                         .HasColumnName("data_sorteio");
+
+                    b.Property<bool>("LancaNaCarteira")
+                        .HasColumnType("boolean")
+                        .HasColumnName("lanca_na_carteira");
 
                     b.Property<string>("Loteria")
                         .IsRequired()
@@ -212,9 +212,6 @@ namespace BolaoVille.Data.Migracoes
                     b.HasKey("Id")
                         .HasName("pk_concursos");
 
-                    b.HasIndex("ConcursoAnteriorId")
-                        .HasDatabaseName("ix_concursos_concurso_anterior_id");
-
                     b.HasIndex("Slug")
                         .IsUnique()
                         .HasDatabaseName("ix_concursos_slug");
@@ -267,6 +264,77 @@ namespace BolaoVille.Data.Migracoes
                         .HasDatabaseName("ix_jogos_concurso_id_ordem");
 
                     b.ToTable("jogos", (string)null);
+                });
+
+            modelBuilder.Entity("BolaoVille.Data.LancamentoCarteiraEntidade", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int?>("ConcursoId")
+                        .HasColumnType("integer")
+                        .HasColumnName("concurso_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<DateTime>("Data")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("data");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("descricao");
+
+                    b.Property<int>("ParticipanteId")
+                        .HasColumnType("integer")
+                        .HasColumnName("participante_id");
+
+                    b.Property<long?>("PixId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("pix_id");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("tipo");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lancamentos_carteira");
+
+                    b.HasIndex("PixId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lancamentos_carteira_pix_id");
+
+                    b.HasIndex("ParticipanteId", "Data")
+                        .HasDatabaseName("ix_lancamentos_carteira_participante_id_data");
+
+                    b.HasIndex("ConcursoId", "ParticipanteId", "Tipo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lancamentos_carteira_concurso_id_participante_id_tipo")
+                        .HasFilter("tipo IN ('DepositoAvulso', 'ApostaConcurso', 'PremioConcurso')");
+
+                    b.ToTable("lancamentos_carteira", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_lancamentos_carteira_concurso", "tipo IN ('Credito', 'Debito') OR concurso_id IS NOT NULL");
+
+                            t.HasCheckConstraint("ck_lancamentos_carteira_pix", "(tipo = 'PixRecebido') = (pix_id IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_lancamentos_carteira_sinal", "(tipo IN ('PixRecebido', 'DepositoAvulso', 'Credito', 'PremioConcurso') AND valor > 0) OR (tipo IN ('ApostaConcurso', 'Debito') AND valor < 0)");
+                        });
                 });
 
             modelBuilder.Entity("BolaoVille.Data.ParticipanteEntidade", b =>
@@ -614,17 +682,6 @@ namespace BolaoVille.Data.Migracoes
                     b.Navigation("Concurso");
                 });
 
-            modelBuilder.Entity("BolaoVille.Data.ConcursoEntidade", b =>
-                {
-                    b.HasOne("BolaoVille.Data.ConcursoEntidade", "ConcursoAnterior")
-                        .WithMany()
-                        .HasForeignKey("ConcursoAnteriorId")
-                        .OnDelete(DeleteBehavior.SetNull)
-                        .HasConstraintName("fk_concursos_concursos_concurso_anterior_id");
-
-                    b.Navigation("ConcursoAnterior");
-                });
-
             modelBuilder.Entity("BolaoVille.Data.JogoEntidade", b =>
                 {
                     b.HasOne("BolaoVille.Data.ComprovanteEntidade", "Comprovante")
@@ -643,6 +700,34 @@ namespace BolaoVille.Data.Migracoes
                     b.Navigation("Comprovante");
 
                     b.Navigation("Concurso");
+                });
+
+            modelBuilder.Entity("BolaoVille.Data.LancamentoCarteiraEntidade", b =>
+                {
+                    b.HasOne("BolaoVille.Data.ConcursoEntidade", "Concurso")
+                        .WithMany()
+                        .HasForeignKey("ConcursoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_lancamentos_carteira_concursos_concurso_id");
+
+                    b.HasOne("BolaoVille.Data.ParticipanteEntidade", "Participante")
+                        .WithMany()
+                        .HasForeignKey("ParticipanteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_lancamentos_carteira_participantes_participante_id");
+
+                    b.HasOne("BolaoVille.Data.PixRecebidoEntidade", "Pix")
+                        .WithMany()
+                        .HasForeignKey("PixId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_lancamentos_carteira_pix_recebidos_pix_id");
+
+                    b.Navigation("Concurso");
+
+                    b.Navigation("Participante");
+
+                    b.Navigation("Pix");
                 });
 
             modelBuilder.Entity("BolaoVille.Data.PixRecebidoEntidade", b =>

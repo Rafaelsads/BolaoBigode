@@ -144,32 +144,73 @@ namespace BolaoVille.Services.Bolao
         }
 
         /// <summary>
-        /// Saldos de prêmio de cada participante de um concurso encerrado, para
-        /// virar o "Result Ant." do concurso seguinte. Usa o prêmio estimado de
-        /// cada um com o "R$ Prêmio" informado (o prêmio real recebido),
-        /// truncado no centavo para a soma nunca passar do prêmio.
+        /// Parte de cada participante no prêmio de um concurso encerrado, para
+        /// o pagamento nas carteiras. Usa o prêmio estimado de cada um com o
+        /// "R$ Prêmio" informado (o prêmio real recebido), truncado no centavo
+        /// para a soma nunca passar do prêmio.
         /// </summary>
         /// <exception cref="InvalidOperationException">Concurso não encerrado ou sem prêmio (mensagem para o usuário).</exception>
-        public static IReadOnlyList<SaldoAnterior> CalcularSaldos(Concurso anterior)
+        public static IReadOnlyList<PremioParticipante> CalcularPremios(Concurso concurso)
         {
-            ArgumentNullException.ThrowIfNull(anterior);
+            ArgumentNullException.ThrowIfNull(concurso);
 
-            if (anterior.Situacao != SituacaoConcurso.Encerrado)
+            if (concurso.Situacao != SituacaoConcurso.Encerrado)
             {
                 throw new InvalidOperationException(
-                    $"O concurso \"{anterior.Titulo}\" ainda não está encerrado. Marque-o como \"Encerrado\" e informe em \"Prêmio\" o valor recebido.");
+                    $"O concurso \"{concurso.Titulo}\" ainda não está encerrado. Marque-o como \"Encerrado\" e informe em \"Prêmio\" o valor recebido.");
             }
 
-            if (anterior.Premio <= 0)
+            if (concurso.Premio <= 0)
             {
-                throw new InvalidOperationException($"O concurso \"{anterior.Titulo}\" não tem prêmio informado.");
+                throw new InvalidOperationException($"O concurso \"{concurso.Titulo}\" não tem prêmio informado.");
             }
 
-            return anterior.Participantes
-                .Select(p => new SaldoAnterior(p.Nome, Math.Round(anterior.PremioEstimado(p), 2, MidpointRounding.ToZero)))
+            return concurso.Participantes
+                .Select(p => new PremioParticipante(p.Nome, Math.Round(concurso.PremioEstimado(p), 2, MidpointRounding.ToZero)))
                 .Where(s => s.Valor > 0)
                 .OrderBy(s => s.Nome, StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true))
                 .ToList();
+        }
+
+        /// <summary>
+        /// Sem a conferência completa dos jogos (concurso sem jogos ou resultado,
+        /// ou faixa premiada sem valor), o pagamento do prêmio exige que o
+        /// administrador digite o valor recebido para confirmar.
+        /// </summary>
+        public static bool PagamentoExigeConfirmacao(ConferenciaResultado conferencia) =>
+            conferencia == null || conferencia.PossuiValoresIndefinidos;
+
+        /// <summary>
+        /// Motivo para não lançar o prêmio nas carteiras, pela conferência dos
+        /// jogos com o resultado; <c>null</c> quando pode lançar. Evita pagar o
+        /// prêmio estimado da Caixa, que fica no campo "Prêmio" até ser trocado
+        /// pelo valor ganho. Prêmio menor que o ganho é aceito (ex.: líquido do
+        /// imposto de renda). Sem conferência completa, vale o valor informado.
+        /// </summary>
+        public static string ImpedimentoPagamentoPremio(Concurso concurso, ConferenciaResultado conferencia)
+        {
+            ArgumentNullException.ThrowIfNull(concurso);
+
+            if (conferencia == null || conferencia.PossuiValoresIndefinidos)
+            {
+                return null;
+            }
+
+            var cultura = CultureInfo.GetCultureInfo("pt-BR");
+
+            if (conferencia.TotalPremio <= 0)
+            {
+                return "Os jogos deste concurso não foram premiados (conferência com o resultado): não há prêmio para lançar.";
+            }
+
+            if (concurso.Premio > conferencia.TotalPremio)
+            {
+                return $"O prêmio do concurso ({concurso.Premio.ToString("C", cultura)}) é maior que o total ganho pelos jogos " +
+                    $"({conferencia.TotalPremio.ToString("C", cultura)}): provavelmente ainda é o prêmio estimado. " +
+                    "Atualize o prêmio com o valor recebido (em \"Prêmio por faixa\" ou no campo Prêmio) antes de lançar.";
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -241,8 +282,8 @@ namespace BolaoVille.Services.Bolao
         }
     }
 
-    /// <summary>Saldo de prêmio de um participante, levado para o concurso seguinte.</summary>
-    public record SaldoAnterior(string Nome, decimal Valor);
+    /// <summary>Parte de um participante no prêmio do concurso.</summary>
+    public record PremioParticipante(string Nome, decimal Valor);
 
     /// <summary>Seção <c>Bolao</c> do appsettings: dados exibidos na tela inicial.</summary>
     public class BolaoOptions

@@ -53,15 +53,6 @@ namespace BolaoVille.Domain.Bolao
         /// <summary>Dezenas sorteadas, separadas por vírgula (vazio até o sorteio).</summary>
         public string Resultado { get; set; }
 
-        /// <summary>
-        /// Concurso de onde vieram os saldos de prêmio (coluna "Result Ant."),
-        /// pelo identificador da URL; <c>null</c> quando não há.
-        /// </summary>
-        public string ConcursoAnteriorId { get; set; }
-
-        /// <summary>Título do concurso anterior (somente leitura, para exibição).</summary>
-        public string ConcursoAnteriorTitulo { get; set; }
-
         public List<ParticipanteConcurso> Participantes { get; set; } = new();
 
         /// <summary>
@@ -89,21 +80,28 @@ namespace BolaoVille.Domain.Bolao
 
         public DateTime AtualizadoEm { get; set; } = DateTime.UtcNow;
 
+        /// <summary>
+        /// PIX, avulso e aposta deste concurso entram na carteira dos
+        /// participantes (somente leitura: definido na criação do concurso;
+        /// os concursos anteriores à carteira ficam de fora).
+        /// </summary>
+        public bool LancaNaCarteira { get; set; }
+
         // ------------------------------------------------------------------
         // Valores calculados (não são gravados)
         // ------------------------------------------------------------------
 
-        /// <summary>Valor disponível para jogos: recebido + saldos reinvestidos.</summary>
+        /// <summary>Valor disponível para jogos: recebido + saldos em conta usados.</summary>
         [JsonIgnore]
-        public decimal TotalArrecadado => TotalRecebido + TotalResultadoAnterior;
+        public decimal TotalArrecadado => TotalRecebido + TotalSaldoEmConta;
 
         /// <summary>Dinheiro novo neste concurso (PIX + avulso).</summary>
         [JsonIgnore]
         public decimal TotalRecebido => Participantes.Sum(p => p.Apostado);
 
-        /// <summary>Saldos de prêmio do concurso anterior, reinvestidos neste.</summary>
+        /// <summary>Saldos das carteiras dos participantes usados neste concurso.</summary>
         [JsonIgnore]
-        public decimal TotalResultadoAnterior => Participantes.Sum(p => p.ResultadoAnterior);
+        public decimal TotalSaldoEmConta => Participantes.Sum(p => p.SaldoEmConta);
 
         [JsonIgnore]
         public decimal TotalAplicado => ApostasEfetivadas * ValorPorJogo;
@@ -147,7 +145,7 @@ namespace BolaoVille.Domain.Bolao
 
         /// <summary>
         /// Participação (%) do participante no prêmio:
-        /// (apostado + resultado anterior) × percentual dos participantes ÷ (total arrecadado + margem).
+        /// (apostado + saldo em conta) × percentual dos participantes ÷ (total arrecadado + margem).
         /// </summary>
         public decimal PercentualRelativo(ParticipanteConcurso participante) => Percentual(participante.Cota);
 
@@ -178,14 +176,15 @@ namespace BolaoVille.Domain.Bolao
         public decimal ValorAvulso { get; set; }
 
         /// <summary>
-        /// Coluna "Result Ant." da planilha: saldo do prêmio do concurso
-        /// anterior, reinvestido neste concurso.
+        /// Saldo da carteira do participante usado neste concurso (carregado
+        /// na tela "Saldos em conta"). Nos concursos anteriores à carteira, é
+        /// o antigo "Result Ant.": prêmio do concurso anterior reinvestido.
         /// </summary>
-        public decimal ResultadoAnterior { get; set; }
+        public decimal SaldoEmConta { get; set; }
 
-        /// <summary>Participação no rateio: apostado + resultado anterior.</summary>
+        /// <summary>Participação no rateio: apostado + saldo em conta.</summary>
         [JsonIgnore]
-        public decimal Cota => Apostado + ResultadoAnterior;
+        public decimal Cota => Apostado + SaldoEmConta;
     }
 
     /// <summary>PIX recebido de um participante, lido do extrato.</summary>

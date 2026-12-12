@@ -96,14 +96,14 @@ public class BolaoTests
             ApostasEfetivadas = 0,
             Participantes = new List<ParticipanteConcurso>
             {
-                new() { Nome = "Rossi", Apostado = 20m, ResultadoAnterior = 5.76m },
-                new() { Nome = "Jaco", Apostado = 0m, ResultadoAnterior = 2.86m },
+                new() { Nome = "Rossi", Apostado = 20m, SaldoEmConta = 5.76m },
+                new() { Nome = "Jaco", Apostado = 0m, SaldoEmConta = 2.86m },
                 new() { Nome = "Ana", Apostado = 10m }
             }
         };
 
         Assert.Equal(30m, concurso.TotalRecebido);
-        Assert.Equal(8.62m, concurso.TotalResultadoAnterior);
+        Assert.Equal(8.62m, concurso.TotalSaldoEmConta);
         Assert.Equal(38.62m, concurso.TotalArrecadado);
         Assert.Equal(25.76m, concurso.Participantes[0].Cota);
         Assert.Equal(Math.Round(25.76m * 85m / 38.62m, 6), Math.Round(concurso.PercentualRelativo(concurso.Participantes[0]), 6));
@@ -126,7 +126,7 @@ public class BolaoTests
             }
         };
 
-        var saldos = ConcursoService.CalcularSaldos(anterior);
+        var saldos = ConcursoService.CalcularPremios(anterior);
 
         // 85% de R$ 100 dividido 1/3 e 2/3: 28,333... e 56,666... → truncados.
         Assert.Equal(new[] { "Ana", "Bruno" }, saldos.Select(s => s.Nome));
@@ -141,8 +141,8 @@ public class BolaoTests
         var aberto = new Concurso { Titulo = "Aberto", Situacao = SituacaoConcurso.Apostado, Premio = 100m };
         var semPremio = new Concurso { Titulo = "Sem prêmio", Situacao = SituacaoConcurso.Encerrado, Premio = 0m };
 
-        Assert.Throws<InvalidOperationException>(() => ConcursoService.CalcularSaldos(aberto));
-        Assert.Throws<InvalidOperationException>(() => ConcursoService.CalcularSaldos(semPremio));
+        Assert.Throws<InvalidOperationException>(() => ConcursoService.CalcularPremios(aberto));
+        Assert.Throws<InvalidOperationException>(() => ConcursoService.CalcularPremios(semPremio));
     }
 
     [Theory]
@@ -192,6 +192,37 @@ public class BolaoTests
 
         Assert.Null(erro);
         Assert.Single(conferencia.Premiados);
+    }
+
+    [Theory]
+    [InlineData(600_000_000, "1,2,3,4,70", false)]   // ainda o prêmio estimado da Caixa
+    [InlineData(1_200, "1,2,3,4,70", true)]          // o total ganho pelos jogos
+    [InlineData(840, "1,2,3,4,70", true)]            // líquido do imposto de renda
+    [InlineData(1_200, "1,60,61,62,63", false)]      // nenhum jogo premiado
+    public void Pagamento_do_premio_nas_carteiras_respeita_a_conferencia(decimal premio, string jogo, bool pode)
+    {
+        var servico = new ConcursoService(new ConferenciaService(Options.Create(new PremiacaoOptions())));
+        var concurso = new Concurso
+        {
+            Loteria = TipoConcurso.Quina,
+            Situacao = SituacaoConcurso.Encerrado,
+            Resultado = "1,2,3,4,5",
+            Premio = premio,
+            PremiosFaixa = new Dictionary<int, decimal> { [2] = 4m, [3] = 60m, [4] = 1_200m, [5] = 9_000_000m },
+            Jogos = new List<string> { jogo }
+        };
+
+        var impedimento = ConcursoService.ImpedimentoPagamentoPremio(concurso, servico.Conferir(concurso).Conferencia);
+
+        Assert.Equal(pode, impedimento == null);
+    }
+
+    [Fact]
+    public void Sem_conferencia_o_pagamento_do_premio_usa_o_valor_informado()
+    {
+        var concurso = new Concurso { Situacao = SituacaoConcurso.Encerrado, Premio = 500m };
+
+        Assert.Null(ConcursoService.ImpedimentoPagamentoPremio(concurso, null));
     }
 
     [Fact]

@@ -30,6 +30,7 @@ namespace BolaoVille.Navegacao
             if (contexto.HttpContext.User.Identity?.IsAuthenticated == true)
             {
                 itens.Add(Item(GrupoAdmin, "Gerenciar concursos", "bi-gear", "Admin", "Index"));
+                itens.Add(Item(GrupoAdmin, "Carteiras", "bi-wallet2", "Carteiras", "Index"));
                 itens.Add(Item(GrupoAdmin, "Histórico de sorteios", "bi-clock-history", "Admin", "Historico"));
                 itens.Add(Item(GrupoAdmin, "Transformar string", "bi-arrow-left-right", "Ferramentas", "TransformarString"));
                 itens.AddRange(CatalogoLoterias.Todas.Select(ItemLoteria));

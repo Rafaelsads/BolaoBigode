@@ -1,0 +1,384 @@
+using BolaoVille.Domain.Carteiras;
+using Microsoft.EntityFrameworkCore;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace BolaoVille.Data
+{
+    /// <summary>Carteira dos participantes: saldos, extrato e lançamentos manuais.</summary>
+    public interface ICarteiraRepository
+    {
+        /// <summary>Saldo de cada participante que tem lançamentos, por nome.</summary>
+        IReadOnlyList<SaldoCarteira> ListarSaldos();
+
+        /// <summary>Extrato completo; <c>null</c> quando o participante não existe.</summary>
+        ExtratoCarteira ObterExtrato(int participanteId);
+
+        /// <summary>
+        /// Lança um crédito (valor positivo) ou débito (valor negativo) manual.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">Participante inexistente ou valor zero.</exception>
+        void LancarManual(int participanteId, DateTime data, string descricao, decimal valor);
+
+        /// <summary>Exclui um lançamento manual; os automáticos seguem os concursos.</summary>
+        bool ExcluirManual(int participanteId, long lancamentoId);
+
+        /// <summary>
+        /// Participantes com saldo para usar no concurso: o saldo atual da
+        /// carteira mais o que já foi carregado nele. Só quem tem algum valor.
+        /// </summary>
+        IReadOnlyList<SaldoParaConcurso> ListarSaldosParaConcurso(string concursoId);
+
+        /// <summary>Pagamento do prêmio do concurso já lançado; <c>null</c> se ainda não foi.</summary>
+        PagamentoPremio ObterPagamentoPremio(string concursoId);
+
+        /// <summary>
+        /// Credita a parte de cada participante (nome → valor) no prêmio do
+        /// concurso, vinculando cada lançamento ao concurso de origem.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">Concurso inexistente, já pago, sem valores ou participante desconhecido.</exception>
+        PagamentoPremio LancarPremios(string concursoId, IReadOnlyDictionary<string, decimal> premios, string descricao);
+
+        /// <summary>Desfaz o pagamento do prêmio do concurso em todas as carteiras; devolve quantos lançamentos saíram.</summary>
+        int DesfazerPremios(string concursoId);
+    }
+
+    public class CarteiraRepository : ICarteiraRepository
+    {
+        public const string DescricaoAvulso = "Depósito avulso (fora do PIX)";
+        public const string DescricaoAposta = "Aposta no concurso";
+
+        private readonly BolaoDbContext _db;
+
+        public CarteiraRepository(BolaoDbContext db)
+        {
+            _db = db;
+        }
+
+        /// <summary>Agora no horário de Brasília (mesma referência dos PIX do extrato), em segundos inteiros.</summary>
+        public static DateTime AgoraNoBrasil()
+        {
+            var agora = DateTime.UtcNow.AddHours(-3);
+            return new DateTime(agora.Ticks - agora.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Unspecified);
+        }
+
+        public IReadOnlyList<SaldoCarteira> ListarSaldos() =>
+            _db.LancamentosCarteira
+                .AsNoTracking()
+                .GroupBy(l => new { l.ParticipanteId, l.Participante.Nome })
+                .Select(g => new SaldoCarteira
+                {
+                    ParticipanteId = g.Key.ParticipanteId,
+                    Nome = g.Key.Nome,
+                    Entradas = g.Where(l => l.Valor > 0).Sum(l => l.Valor),
+                    Saidas = -g.Where(l => l.Valor < 0).Sum(l => l.Valor),
+                    QuantidadeLancamentos = g.Count(),
+                    UltimoLancamento = g.Max(l => (DateTime?)l.Data)
+                })
+                .AsEnumerable()
+                .OrderBy(s => s.Nome, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true))
+                .ToList();
+
+        public ExtratoCarteira ObterExtrato(int participanteId)
+        {
+            var nome = _db.Participantes.Where(p => p.Id == participanteId).Select(p => p.Nome).FirstOrDefault();
+
+            if (nome == null)
+            {
+                return null;
+            }
+
+            var lancamentos = _db.LancamentosCarteira
+                .AsNoTracking()
+                .Where(l => l.ParticipanteId == participanteId)
+                .Select(l => new LancamentoCarteira
+                {
+                    Id = l.Id,
+                    Data = l.Data,
+                    Tipo = l.Tipo,
+                    Descricao = l.Descricao,
+                    Valor = l.Valor,
+                    ConcursoId = l.Concurso.Slug,
+                    ConcursoTitulo = l.Concurso.Titulo
+                })
+                .ToList();
+
+            return new ExtratoCarteira(participanteId, nome, lancamentos);
+        }
+
+        public void LancarManual(int participanteId, DateTime data, string descricao, decimal valor)
+        {
+            if (valor == 0)
+            {
+                throw new InvalidOperationException("Informe um valor diferente de zero.");
+            }
+
+            if (!_db.Participantes.Any(p => p.Id == participanteId))
+            {
+                throw new InvalidOperationException("Participante não encontrado.");
+            }
+
+            var tipo = valor > 0 ? TipoLancamento.Credito : TipoLancamento.Debito;
+
+            _db.LancamentosCarteira.Add(new LancamentoCarteiraEntidade
+            {
+                ParticipanteId = participanteId,
+                Tipo = tipo,
+                Data = DateTime.SpecifyKind(data, DateTimeKind.Unspecified),
+                Descricao = string.IsNullOrWhiteSpace(descricao) ? TiposLancamento.Nome(tipo) : descricao.Trim(),
+                Valor = valor,
+                CriadoEm = DateTime.UtcNow
+            });
+
+            _db.SaveChanges();
+        }
+
+        public bool ExcluirManual(int participanteId, long lancamentoId) =>
+            _db.LancamentosCarteira
+                .Where(l => l.Id == lancamentoId
+                    && l.ParticipanteId == participanteId
+                    && (l.Tipo == TipoLancamento.Credito || l.Tipo == TipoLancamento.Debito))
+                .ExecuteDelete() > 0;
+
+        public IReadOnlyList<SaldoParaConcurso> ListarSaldosParaConcurso(string concursoId)
+        {
+            var concursoIdBanco = ConcursoRepository.IdEhValido(concursoId)
+                ? _db.Concursos.Where(c => c.Slug == concursoId).Select(c => (int?)c.Id).FirstOrDefault()
+                : null;
+
+            if (concursoIdBanco == null)
+            {
+                return Array.Empty<SaldoParaConcurso>();
+            }
+
+            var saldos = _db.LancamentosCarteira
+                .GroupBy(l => l.ParticipanteId)
+                .Select(g => new { ParticipanteId = g.Key, Saldo = g.Sum(l => l.Valor) })
+                .ToDictionary(s => s.ParticipanteId, s => s.Saldo);
+            var carregados = _db.Apostas
+                .Where(a => a.ConcursoId == concursoIdBanco && a.SaldoEmConta > 0)
+                .ToDictionary(a => a.ParticipanteId, a => a.SaldoEmConta);
+            var ids = saldos.Keys.Union(carregados.Keys).ToList();
+            var nomes = _db.Participantes.Where(p => ids.Contains(p.Id)).ToDictionary(p => p.Id, p => p.Nome);
+            var cultura = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+
+            return ids
+                .Select(id => new SaldoParaConcurso(id, nomes[id], saldos.GetValueOrDefault(id), carregados.GetValueOrDefault(id)))
+                .Where(s => s.Disponivel > 0 || s.JaCarregado > 0)
+                .OrderBy(s => s.Nome, StringComparer.Create(cultura, true))
+                .ToList();
+        }
+
+        // ------------------------------------------------------------------
+        // Pagamento de prêmio (concurso encerrado)
+        // ------------------------------------------------------------------
+
+        public PagamentoPremio ObterPagamentoPremio(string concursoId)
+        {
+            if (!ConcursoRepository.IdEhValido(concursoId))
+            {
+                return null;
+            }
+
+            var premios = _db.LancamentosCarteira
+                .AsNoTracking()
+                .Where(l => l.Tipo == TipoLancamento.PremioConcurso && l.Concurso.Slug == concursoId)
+                .Select(l => new { l.Valor, l.Data })
+                .ToList();
+
+            return premios.Count == 0
+                ? null
+                : new PagamentoPremio(premios.Count, premios.Sum(p => p.Valor), premios.Max(p => p.Data));
+        }
+
+        public PagamentoPremio LancarPremios(string concursoId, IReadOnlyDictionary<string, decimal> premios, string descricao)
+        {
+            ArgumentNullException.ThrowIfNull(premios);
+
+            var concurso = (ConcursoRepository.IdEhValido(concursoId) ? _db.Concursos.FirstOrDefault(c => c.Slug == concursoId) : null)
+                ?? throw new InvalidOperationException("Concurso não encontrado.");
+
+            if (_db.LancamentosCarteira.Any(l => l.ConcursoId == concurso.Id && l.Tipo == TipoLancamento.PremioConcurso))
+            {
+                throw new InvalidOperationException($"O prêmio de {concurso.Titulo} já foi lançado nas carteiras. Desfaça o pagamento para lançar de novo.");
+            }
+
+            var porNormalizado = premios
+                .Where(p => !string.IsNullOrWhiteSpace(p.Key) && p.Value > 0)
+                .GroupBy(p => ConcursoRepository.NormalizarNome(p.Key))
+                .ToDictionary(g => g.Key, g => g.Sum(p => p.Value));
+
+            if (porNormalizado.Count == 0)
+            {
+                throw new InvalidOperationException("Nenhum participante tem prêmio a receber neste concurso.");
+            }
+
+            var chaves = porNormalizado.Keys.ToList();
+            var participantes = _db.Participantes.Where(p => chaves.Contains(p.NomeNormalizado)).ToDictionary(p => p.NomeNormalizado, p => p.Id);
+            var desconhecido = chaves.FirstOrDefault(n => !participantes.ContainsKey(n));
+
+            if (desconhecido != null)
+            {
+                throw new InvalidOperationException($"Participante \"{desconhecido}\" não encontrado.");
+            }
+
+            var data = AgoraNoBrasil();
+            var agora = DateTime.UtcNow;
+            var texto = string.IsNullOrWhiteSpace(descricao) ? $"Prêmio do concurso {concurso.Titulo}" : descricao.Trim();
+            texto = texto.Length <= 200 ? texto : texto[..200];
+
+            foreach (var (normalizado, valor) in porNormalizado)
+            {
+                _db.LancamentosCarteira.Add(new LancamentoCarteiraEntidade
+                {
+                    ParticipanteId = participantes[normalizado],
+                    ConcursoId = concurso.Id,
+                    Tipo = TipoLancamento.PremioConcurso,
+                    Data = data,
+                    Descricao = texto,
+                    Valor = valor,
+                    CriadoEm = agora
+                });
+            }
+
+            _db.SaveChanges();
+            return new PagamentoPremio(porNormalizado.Count, porNormalizado.Values.Sum(), data);
+        }
+
+        public int DesfazerPremios(string concursoId) =>
+            ConcursoRepository.IdEhValido(concursoId)
+                ? _db.LancamentosCarteira
+                    .Where(l => l.Tipo == TipoLancamento.PremioConcurso && l.Concurso.Slug == concursoId)
+                    .ExecuteDelete()
+                : 0;
+
+        // ------------------------------------------------------------------
+        // Lançamentos automáticos (acompanham os concursos)
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Deixa a carteira dos participantes de acordo com o concurso (só nos
+        /// concursos com <see cref="ConcursoEntidade.LancaNaCarteira"/>):
+        /// uma entrada por PIX recebido, uma entrada com o valor avulso e uma
+        /// saída com o total aplicado no concurso (PIX + avulso). Lançamentos
+        /// que deixaram de existir no concurso são removidos. Não grava: quem
+        /// chama faz o <c>SaveChanges</c>.
+        /// </summary>
+        internal static void Sincronizar(BolaoDbContext db, int concursoId, IEnumerable<int> participantesIds)
+        {
+            var ids = participantesIds.Distinct().ToList();
+
+            // Concursos anteriores à carteira não geram lançamentos.
+            if (ids.Count == 0 || !db.Concursos.Any(c => c.Id == concursoId && c.LancaNaCarteira))
+            {
+                return;
+            }
+
+            var agora = DateTime.UtcNow;
+            var pix = db.PixRecebidos
+                .Where(p => p.ConcursoId == concursoId && ids.Contains(p.ParticipanteId))
+                .Select(p => new { p.Id, p.ParticipanteId, p.DataHora, p.Documento, p.Historico, p.Valor })
+                .ToList();
+            var apostas = db.Apostas
+                .Where(a => a.ConcursoId == concursoId && ids.Contains(a.ParticipanteId))
+                .ToList()
+                .Where(a => db.Entry(a).State != EntityState.Deleted)
+                .ToDictionary(a => a.ParticipanteId);
+            var existentes = db.LancamentosCarteira
+                .Where(l => l.ConcursoId == concursoId && ids.Contains(l.ParticipanteId)
+                    && (l.Tipo == TipoLancamento.PixRecebido || l.Tipo == TipoLancamento.DepositoAvulso || l.Tipo == TipoLancamento.ApostaConcurso))
+                .ToList();
+
+            foreach (var participanteId in ids)
+            {
+                var doParticipante = existentes.Where(l => l.ParticipanteId == participanteId).ToList();
+                var pixDoParticipante = pix.Where(p => p.ParticipanteId == participanteId).ToList();
+                apostas.TryGetValue(participanteId, out var aposta);
+
+                // PIX: uma entrada por PIX importado.
+                var pixLancados = doParticipante.Where(l => l.PixId.HasValue).Select(l => l.PixId.Value).ToHashSet();
+                foreach (var p in pixDoParticipante.Where(p => !pixLancados.Contains(p.Id)))
+                {
+                    db.LancamentosCarteira.Add(new LancamentoCarteiraEntidade
+                    {
+                        ParticipanteId = participanteId,
+                        ConcursoId = concursoId,
+                        PixId = p.Id,
+                        Tipo = TipoLancamento.PixRecebido,
+                        Data = p.DataHora,
+                        Descricao = DescricaoPix(p.Historico, p.Documento),
+                        Valor = p.Valor,
+                        CriadoEm = agora
+                    });
+                }
+
+                // Valor avulso: uma entrada que acompanha o valor informado no concurso.
+                var avulso = Atualizar(db, doParticipante, participanteId, concursoId, TipoLancamento.DepositoAvulso,
+                    aposta?.ValorAvulso ?? 0, DescricaoAvulso, null, agora);
+
+                // Aposta: saída com o total aplicado (PIX + avulso + saldo em conta),
+                // depois das entradas que a pagaram. O saldo em conta usado sai aqui.
+                var datasEntradas = pixDoParticipante.Select(p => p.DataHora)
+                    .Concat(avulso != null ? new[] { avulso.Data } : Array.Empty<DateTime>())
+                    .ToList();
+                var saldoEmConta = aposta?.SaldoEmConta ?? 0;
+                Atualizar(db, doParticipante, participanteId, concursoId, TipoLancamento.ApostaConcurso,
+                    -((aposta?.Valor ?? 0) + saldoEmConta), DescricaoDaAposta(saldoEmConta),
+                    datasEntradas.Count > 0 ? datasEntradas.Max() : null, agora);
+            }
+        }
+
+        /// <summary>"Aposta no concurso", com o quanto veio do saldo em conta.</summary>
+        public static string DescricaoDaAposta(decimal saldoEmConta) =>
+            saldoEmConta > 0
+                ? $"{DescricaoAposta} (inclui {saldoEmConta.ToString("C", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))} do saldo em conta)"
+                : DescricaoAposta;
+
+        public static string DescricaoPix(string historico, string documento)
+        {
+            var texto = $"PIX recebido · {historico} · doc. {documento}";
+            return texto.Length <= 200 ? texto : texto[..200];
+        }
+
+        /// <summary>Cria, altera ou remove o lançamento único do tipo no concurso.</summary>
+        private static LancamentoCarteiraEntidade Atualizar(BolaoDbContext db, List<LancamentoCarteiraEntidade> doParticipante,
+            int participanteId, int concursoId, TipoLancamento tipo, decimal valor, string descricao, DateTime? data, DateTime agora)
+        {
+            var lancamento = doParticipante.FirstOrDefault(l => l.Tipo == tipo);
+
+            if (valor == 0)
+            {
+                if (lancamento != null)
+                {
+                    db.LancamentosCarteira.Remove(lancamento);
+                }
+
+                return null;
+            }
+
+            if (lancamento == null)
+            {
+                lancamento = new LancamentoCarteiraEntidade
+                {
+                    ParticipanteId = participanteId,
+                    ConcursoId = concursoId,
+                    Tipo = tipo,
+                    Data = AgoraNoBrasil(),
+                    CriadoEm = agora
+                };
+                db.LancamentosCarteira.Add(lancamento);
+            }
+
+            lancamento.Valor = valor;
+            lancamento.Descricao = descricao;
+
+            if (data.HasValue)
+            {
+                lancamento.Data = DateTime.SpecifyKind(data.Value, DateTimeKind.Unspecified);
+            }
+
+            return lancamento;
+        }
+    }
+}

@@ -114,6 +114,7 @@ builder.Services.AddDbContext<BolaoDbContext>(opcoes => opcoes
     .UseNpgsql(conexao, npgsql => npgsql.EnableRetryOnFailure())
     .UseSnakeCaseNamingConvention());
 builder.Services.AddScoped<IConcursoRepository, ConcursoRepository>();
+builder.Services.AddScoped<ICarteiraRepository, CarteiraRepository>();
 builder.Services.AddMemoryCache();
 
 // Chaves do cookie de login e do antiforgery no banco: sobrevivem a cada nova

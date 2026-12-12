@@ -106,12 +106,21 @@ public class ConcursoRepositoryTests
 
     private static MemoryStream Pdf() => new("%PDF-1.4 conteudo de teste"u8.ToArray());
 
-    /// <summary>Concurso com dois participantes sem PIX (valor avulso).</summary>
+    private int ParticipanteId(string nome)
+    {
+        using var db = _banco.CriarContexto();
+        var normalizado = ConcursoRepository.NormalizarNome(nome);
+        return db.Participantes.Single(p => p.NomeNormalizado == normalizado).Id;
+    }
+
+    /// <summary>Concurso com dois participantes sem PIX (valor avulso), um deles com saldo em conta.</summary>
     private void CriarComParticipantes(string id, DateOnly? data = null)
     {
         Executar(r => r.Salvar(NovoConcurso(id, data)));
-        Executar(r => r.SalvarParticipante(id, "Ana Exemplo", 30m, 0m));
-        Executar(r => r.SalvarParticipante(id, "Bruno Teste", 50m, 1.5m));
+        Executar(r => r.SalvarParticipante(id, "Ana Exemplo", 30m));
+        Executar(r => r.SalvarParticipante(id, "Bruno Teste", 50m));
+        var bruno = ParticipanteId("Bruno Teste");
+        Executar(r => r.DefinirSaldosEmConta(id, new Dictionary<int, decimal> { [bruno] = 1.5m }));
         Executar(r => r.AdicionarComprovante(id, "recibo.pdf", Pdf(), "123456", JogosDoPdf));
     }
 
@@ -128,8 +137,8 @@ public class ConcursoRepositoryTests
         Assert.Equal("Concurso mega-24-2026", lido.Titulo);
         Assert.Equal(new DateOnly(2026, 12, 5), lido.DataSorteio);
         Assert.Equal(80m, lido.TotalRecebido);
-        Assert.Equal(81.5m, lido.TotalArrecadado);   // inclui o resultado anterior reinvestido
-        Assert.Equal(1.5m, lido.Participantes.Single(p => p.Nome == "Bruno Teste").ResultadoAnterior);
+        Assert.Equal(81.5m, lido.TotalArrecadado);   // inclui o saldo em conta usado
+        Assert.Equal(1.5m, lido.Participantes.Single(p => p.Nome == "Bruno Teste").SaldoEmConta);
         Assert.Equal(JogosDoPdf, lido.Jogos);
         Assert.Equal(0, lido.JogosSemComprovante);
         Assert.Equal("123456", lido.Comprovantes.Single().NumeroCompra);
@@ -216,20 +225,26 @@ public class ConcursoRepositoryTests
     {
         Executar(r => r.Salvar(NovoConcurso("mega")));
         Executar(r => r.ImportarPix("mega", new[] { Pix("Ana Exemplo", 30m, 1) }));
-        Executar(r => r.SalvarParticipante("mega", "ana exemplo", 5m, 2m));   // mesma pessoa, outra grafia
+        Executar(r => r.SalvarParticipante("mega", "ana exemplo", 5m));   // mesma pessoa, outra grafia
+        var anaId = ParticipanteId("Ana Exemplo");
+        Executar(r => r.DefinirSaldosEmConta("mega", new Dictionary<int, decimal> { [anaId] = 2m }));
 
         var ana = Executar(r => r.Obter("mega")).Participantes.Single();
         Assert.Equal(35m, ana.Apostado);
         Assert.Equal(30m, ana.ValorPix);
         Assert.Equal(5m, ana.ValorAvulso);
-        Assert.Equal(2m, ana.ResultadoAnterior);
+        Assert.Equal(2m, ana.SaldoEmConta);
 
         var pixId = Executar(r => r.Obter("mega")).Pix.Single().Id;
         Executar(r => r.ExcluirPix("mega", pixId));
         Assert.Equal(5m, Executar(r => r.Obter("mega")).Participantes.Single().Apostado);
 
-        // Sem PIX e sem valor avulso, o participante sai do concurso.
-        Executar(r => r.SalvarParticipante("mega", "Ana Exemplo", 0m, 0m));
+        // Salvar o valor avulso mantém o saldo em conta.
+        Executar(r => r.SalvarParticipante("mega", "Ana Exemplo", 0m));
+        Assert.Equal(2m, Executar(r => r.Obter("mega")).Participantes.Single().SaldoEmConta);
+
+        // Sem PIX, sem valor avulso e sem saldo em conta, o participante sai do concurso.
+        Executar(r => r.DefinirSaldosEmConta("mega", new Dictionary<int, decimal>()));
         Assert.Empty(Executar(r => r.Obter("mega")).Participantes);
     }
 
@@ -247,47 +262,32 @@ public class ConcursoRepositoryTests
     }
 
     [Fact]
-    public void Saldos_anteriores_criam_participante_so_com_saldo_e_somam_com_pix()
+    public void Saldos_em_conta_criam_participante_so_com_saldo_e_somam_com_pix()
     {
-        Executar(r => r.Salvar(NovoConcurso("anterior")));
-        var atual = NovoConcurso("atual");
-        atual.ConcursoAnteriorId = "anterior";
-        Executar(r => r.Salvar(atual));
+        Executar(r => r.Salvar(NovoConcurso("atual")));
         Executar(r => r.ImportarPix("atual", new[] { Pix("Ana Exemplo", 20m, 1) }));
+        Executar(r => r.Salvar(NovoConcurso("outro")));
+        Executar(r => r.ImportarPix("outro", new[] { Pix("Jaco Ficticio", 1m, 2) }));
+        var ana = ParticipanteId("Ana Exemplo");
+        var jaco = ParticipanteId("Jaco Ficticio");
 
-        Executar(r => r.DefinirResultadosAnteriores("atual", new Dictionary<string, decimal>
-        {
-            ["Ana Exemplo"] = 5.76m,
-            ["Jaco Ficticio"] = 2.86m
-        }));
+        Executar(r => r.DefinirSaldosEmConta("atual", new Dictionary<int, decimal> { [ana] = 5.76m, [jaco] = 2.86m }));
 
         var lido = Executar(r => r.Obter("atual"));
-        Assert.Equal("anterior", lido.ConcursoAnteriorId);
-        Assert.Equal("Concurso anterior", lido.ConcursoAnteriorTitulo);
         Assert.Equal(25.76m, lido.Participantes.Single(p => p.Nome == "Ana Exemplo").Cota);
-        var jaco = lido.Participantes.Single(p => p.Nome == "Jaco Ficticio");
-        Assert.Equal(0m, jaco.Apostado);
-        Assert.Equal(2.86m, jaco.ResultadoAnterior);
+        var jacoNoConcurso = lido.Participantes.Single(p => p.Nome == "Jaco Ficticio");
+        Assert.Equal(0m, jacoNoConcurso.Apostado);
+        Assert.Equal(2.86m, jacoNoConcurso.SaldoEmConta);
 
-        // Reimportar substitui: quem sai da lista fica sem saldo e, sem PIX, sai do concurso.
-        Executar(r => r.DefinirResultadosAnteriores("atual", new Dictionary<string, decimal> { ["Ana Exemplo"] = 1m }));
+        // Definir de novo substitui: quem sai da lista fica sem saldo e, sem PIX, sai do concurso.
+        Executar(r => r.DefinirSaldosEmConta("atual", new Dictionary<int, decimal> { [ana] = 1m }));
         lido = Executar(r => r.Obter("atual"));
         Assert.Equal("Ana Exemplo", lido.Participantes.Single().Nome);
-        Assert.Equal(1m, lido.Participantes.Single().ResultadoAnterior);
+        Assert.Equal(1m, lido.Participantes.Single().SaldoEmConta);
         Assert.Equal(20m, lido.Participantes.Single().Apostado);
-    }
 
-    [Fact]
-    public void Excluir_o_concurso_anterior_desfaz_o_vinculo()
-    {
-        Executar(r => r.Salvar(NovoConcurso("anterior")));
-        var atual = NovoConcurso("atual");
-        atual.ConcursoAnteriorId = "anterior";
-        Executar(r => r.Salvar(atual));
-
-        Executar(r => r.Excluir("anterior"));
-
-        Assert.Null(Executar(r => r.Obter("atual")).ConcursoAnteriorId);
+        Assert.Throws<InvalidOperationException>(() =>
+            Executar(r => r.DefinirSaldosEmConta("atual", new Dictionary<int, decimal> { [ana + jaco + 999] = 1m })));
     }
 
     [Fact]

@@ -1,0 +1,90 @@
+@model IReadOnlyList<SaldoCarteira>
+@{
+    ViewData["Title"] = "Carteiras";
+    ViewData["Subtitulo"] = "Tudo o que cada participante depositou, gastou e ganhou nos concursos. Os PIX entram ao importar o extrato.";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var entradas = Model.Sum(s => s.Entradas);
+    var saidas = Model.Sum(s => s.Saidas);
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <article class="bb-kpi bb-kpi--destaque">
+            <p class="bb-kpi__topo"><i class="bi bi-people" aria-hidden="true"></i><span>Carteiras</span></p>
+            <p class="bb-kpi__valor">@Model.Count</p>
+            <p class="bb-kpi__detalhe">Participantes com lançamentos</p>
+        </article>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <article class="bb-kpi bb-kpi--positivo">
+            <p class="bb-kpi__topo"><i class="bi bi-arrow-down-left-circle" aria-hidden="true"></i><span>Entradas</span></p>
+            <p class="bb-kpi__valor">@entradas.ToString("C", cultura)</p>
+            <p class="bb-kpi__detalhe">PIX, depósitos avulsos, prêmios e créditos</p>
+        </article>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <article class="bb-kpi">
+            <p class="bb-kpi__topo"><i class="bi bi-arrow-up-right-circle" aria-hidden="true"></i><span>Saídas</span></p>
+            <p class="bb-kpi__valor">@saidas.ToString("C", cultura)</p>
+            <p class="bb-kpi__detalhe">Apostas nos concursos e débitos</p>
+        </article>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <article class="bb-kpi @((entradas - saidas) < 0 ? "bb-kpi--atencao" : "bb-kpi--positivo")">
+            <p class="bb-kpi__topo"><i class="bi bi-wallet2" aria-hidden="true"></i><span>Saldo total</span></p>
+            <p class="bb-kpi__valor">@((entradas - saidas).ToString("C", cultura))</p>
+            <p class="bb-kpi__detalhe">Soma dos saldos das carteiras</p>
+        </article>
+    </div>
+</div>
+
+<section class="bb-card">
+    <div class="bb-card__body p-0">
+        @if (Model.Count == 0)
+        {
+            <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                {
+                    Icone = "bi-wallet2",
+                    Titulo = "Nenhum lançamento ainda",
+                    Descricao = "Importe os PIX do extrato em um concurso: cada PIX vira uma entrada na carteira do participante."
+                })" />
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover bb-tabela align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Participante</th>
+                            <th scope="col" class="text-end">Entradas</th>
+                            <th scope="col" class="text-end">Saídas</th>
+                            <th scope="col" class="text-end">Saldo</th>
+                            <th scope="col" class="text-end">Último lançamento</th>
+                            <th scope="col"><span class="visually-hidden">Ações</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in Model)
+                        {
+                            <tr>
+                                <th scope="row">
+                                    <a asp-action="Participante" asp-route-id="@s.ParticipanteId">@s.Nome</a>
+                                    <span class="d-block small text-body-secondary fw-normal">@s.QuantidadeLancamentos lançamento(s)</span>
+                                </th>
+                                <td class="text-end">@s.Entradas.ToString("C", cultura)</td>
+                                <td class="text-end">@s.Saidas.ToString("C", cultura)</td>
+                                <td class="text-end fw-semibold @(s.Saldo < 0 ? "text-danger" : s.Saldo > 0 ? "text-success" : null)">@s.Saldo.ToString("C", cultura)</td>
+                                <td class="text-end text-nowrap">@s.UltimoLancamento?.ToString("dd/MM/yyyy HH:mm", cultura)</td>
+                                <td class="text-end">
+                                    <a class="btn btn-sm btn-outline-primary" asp-action="Participante" asp-route-id="@s.ParticipanteId" title="Extrato de @s.Nome">
+                                        <i class="bi bi-receipt" aria-hidden="true"></i><span class="visually-hidden">Extrato</span>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</section>

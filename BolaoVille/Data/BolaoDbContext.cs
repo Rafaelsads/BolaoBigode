@@ -1,4 +1,5 @@
 using BolaoVille.Domain.Bolao;
+using BolaoVille.Domain.Carteiras;
 using BolaoVille.Domain.Loterias;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +38,9 @@ namespace BolaoVille.Data
 
         public DbSet<PremioFaixaEntidade> PremiosFaixa => Set<PremioFaixaEntidade>();
 
+        /// <summary>Movimentos da carteira de cada participante (entradas e saídas).</summary>
+        public DbSet<LancamentoCarteiraEntidade> LancamentosCarteira => Set<LancamentoCarteiraEntidade>();
+
         /// <summary>Rateio oficial (prêmio por faixa) dos concursos da Caixa.</summary>
         public DbSet<RateioEntidade> Rateios => Set<RateioEntidade>();
 
@@ -60,7 +64,6 @@ namespace BolaoVille.Data
                 e.Property(c => c.PercentualAdministrador).HasPrecision(5, 2);
                 e.Property(c => c.PercentualReserva).HasPrecision(5, 2);
                 e.HasIndex(c => new { c.DataSorteio, c.CriadoEm });
-                e.HasOne(c => c.ConcursoAnterior).WithMany().HasForeignKey(c => c.ConcursoAnteriorId).OnDelete(DeleteBehavior.SetNull);
                 e.ToTable(t =>
                 {
                     t.HasCheckConstraint("ck_concursos_percentuais",
@@ -81,14 +84,14 @@ namespace BolaoVille.Data
             {
                 e.Property(a => a.Valor).HasPrecision(12, 2);
                 e.Property(a => a.ValorAvulso).HasPrecision(12, 2);
-                e.Property(a => a.ResultadoAnterior).HasPrecision(12, 2);
+                e.Property(a => a.SaldoEmConta).HasPrecision(12, 2);
                 e.HasIndex(a => new { a.ConcursoId, a.ParticipanteId }).IsUnique();
                 e.HasOne(a => a.Concurso).WithMany(c => c.Apostas).HasForeignKey(a => a.ConcursoId).OnDelete(DeleteBehavior.Cascade);
                 e.HasOne(a => a.Participante).WithMany(p => p.Apostas).HasForeignKey(a => a.ParticipanteId).OnDelete(DeleteBehavior.Restrict);
                 e.ToTable(t =>
                 {
-                    // Valor novo pode ser zero quando o participante entra só com o saldo anterior.
-                    t.HasCheckConstraint("ck_apostas_valor", "valor >= 0 AND resultado_anterior >= 0 AND valor + resultado_anterior > 0");
+                    // Valor novo pode ser zero quando o participante entra só com o saldo em conta.
+                    t.HasCheckConstraint("ck_apostas_valor", "valor >= 0 AND saldo_em_conta >= 0 AND valor + saldo_em_conta > 0");
                     t.HasCheckConstraint("ck_apostas_valor_avulso", "valor_avulso >= 0");
                 });
             });
@@ -105,6 +108,34 @@ namespace BolaoVille.Data
                 e.HasOne(p => p.Concurso).WithMany(c => c.Pix).HasForeignKey(p => p.ConcursoId).OnDelete(DeleteBehavior.Cascade);
                 e.HasOne(p => p.Participante).WithMany().HasForeignKey(p => p.ParticipanteId).OnDelete(DeleteBehavior.Restrict);
                 e.ToTable(t => t.HasCheckConstraint("ck_pix_recebidos_valor", "valor > 0"));
+            });
+
+            modelo.Entity<LancamentoCarteiraEntidade>(e =>
+            {
+                e.Property(l => l.Tipo).HasConversion<string>().HasMaxLength(20);
+                // Horário de Brasília, sem fuso (como os PIX do extrato).
+                e.Property(l => l.Data).HasColumnType("timestamp without time zone");
+                e.Property(l => l.Descricao).HasMaxLength(200).IsRequired();
+                e.Property(l => l.Valor).HasPrecision(12, 2);
+                e.HasIndex(l => new { l.ParticipanteId, l.Data });
+                // Cada PIX gera uma única entrada; excluir o PIX exclui a entrada.
+                e.HasIndex(l => l.PixId).IsUnique();
+                // Depósito avulso, aposta e prêmio: um lançamento por participante em cada concurso.
+                e.HasIndex(l => new { l.ConcursoId, l.ParticipanteId, l.Tipo })
+                    .IsUnique()
+                    .HasFilter("tipo IN ('DepositoAvulso', 'ApostaConcurso', 'PremioConcurso')");
+                e.HasOne(l => l.Participante).WithMany().HasForeignKey(l => l.ParticipanteId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(l => l.Concurso).WithMany().HasForeignKey(l => l.ConcursoId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(l => l.Pix).WithMany().HasForeignKey(l => l.PixId).OnDelete(DeleteBehavior.Cascade);
+                e.ToTable(t =>
+                {
+                    t.HasCheckConstraint("ck_lancamentos_carteira_sinal",
+                        "(tipo IN ('PixRecebido', 'DepositoAvulso', 'Credito', 'PremioConcurso') AND valor > 0) OR (tipo IN ('ApostaConcurso', 'Debito') AND valor < 0)");
+                    t.HasCheckConstraint("ck_lancamentos_carteira_pix",
+                        "(tipo = 'PixRecebido') = (pix_id IS NOT NULL)");
+                    t.HasCheckConstraint("ck_lancamentos_carteira_concurso",
+                        "tipo IN ('Credito', 'Debito') OR concurso_id IS NOT NULL");
+                });
             });
 
             modelo.Entity<JogoEntidade>(e =>
@@ -210,10 +241,12 @@ namespace BolaoVille.Data
         /// <summary>Dezenas sorteadas; <c>null</c> até o sorteio.</summary>
         public int[] Resultado { get; set; }
 
-        /// <summary>Concurso de onde vieram os saldos de prêmio ("Result Ant.").</summary>
-        public int? ConcursoAnteriorId { get; set; }
-
-        public ConcursoEntidade ConcursoAnterior { get; set; }
+        /// <summary>
+        /// PIX, avulso e aposta deste concurso entram na carteira dos
+        /// participantes. A carteira começou a valer no último concurso
+        /// cadastrado na época; os anteriores ficam de fora.
+        /// </summary>
+        public bool LancaNaCarteira { get; set; }
 
         public DateTime CriadoEm { get; set; }
 
@@ -278,7 +311,8 @@ namespace BolaoVille.Data
         /// <summary>Valor recebido fora do PIX (dinheiro, acerto manual).</summary>
         public decimal ValorAvulso { get; set; }
 
-        public decimal ResultadoAnterior { get; set; }
+        /// <summary>Saldo da carteira usado neste concurso (sai da carteira junto com a aposta).</summary>
+        public decimal SaldoEmConta { get; set; }
     }
 
     /// <summary>PIX recebido, lido do extrato bancário.</summary>
@@ -308,6 +342,43 @@ namespace BolaoVille.Data
         public decimal Valor { get; set; }
 
         public DateTime ImportadoEm { get; set; }
+    }
+
+    /// <summary>
+    /// Movimento da carteira do participante. PIX, depósito avulso e aposta
+    /// acompanham os concursos (o sistema os mantém); o prêmio é lançado (e
+    /// desfeito) por concurso encerrado; crédito e débito são lançados pelo
+    /// administrador.
+    /// </summary>
+    public class LancamentoCarteiraEntidade
+    {
+        public long Id { get; set; }
+
+        public int ParticipanteId { get; set; }
+
+        public ParticipanteEntidade Participante { get; set; }
+
+        public TipoLancamento Tipo { get; set; }
+
+        /// <summary>Horário de Brasília; no PIX, o do extrato.</summary>
+        public DateTime Data { get; set; }
+
+        public string Descricao { get; set; }
+
+        /// <summary>Com sinal: positivo = entrada, negativo = saída.</summary>
+        public decimal Valor { get; set; }
+
+        /// <summary>Concurso de origem; <c>null</c> nos lançamentos manuais sem concurso.</summary>
+        public int? ConcursoId { get; set; }
+
+        public ConcursoEntidade Concurso { get; set; }
+
+        /// <summary>PIX que gerou a entrada (só no tipo <see cref="TipoLancamento.PixRecebido"/>).</summary>
+        public long? PixId { get; set; }
+
+        public PixRecebidoEntidade Pix { get; set; }
+
+        public DateTime CriadoEm { get; set; }
     }
 
     public class JogoEntidade

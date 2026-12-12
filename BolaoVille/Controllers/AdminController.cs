@@ -35,6 +35,7 @@ namespace BolaoVille.Controllers
         private const long TamanhoMaximoExtrato = 15 * 1024 * 1024;
 
         private readonly IConcursoRepository _concursos;
+        private readonly ICarteiraRepository _carteiras;
         private readonly IHistoricoSorteiosAdmin _historico;
         private readonly ILeitorExtrato _leitorExtrato;
         private readonly ILeitorComprovante _leitorComprovante;
@@ -45,6 +46,7 @@ namespace BolaoVille.Controllers
 
         public AdminController(
             IConcursoRepository concursos,
+            ICarteiraRepository carteiras,
             IHistoricoSorteiosAdmin historico,
             ILeitorExtrato leitorExtrato,
             ILeitorComprovante leitorComprovante,
@@ -54,6 +56,7 @@ namespace BolaoVille.Controllers
             ILogger<AdminController> logger)
         {
             _concursos = concursos;
+            _carteiras = carteiras;
             _historico = historico;
             _leitorExtrato = leitorExtrato;
             _leitorComprovante = leitorComprovante;
@@ -123,7 +126,7 @@ namespace BolaoVille.Controllers
         [HttpGet]
         public IActionResult Novo()
         {
-            var modelo = new ConcursoFormViewModel { ConcursosEncerrados = ConcursosEncerrados(null), Proximos = ProximosEmAberto() };
+            var modelo = new ConcursoFormViewModel { Proximos = ProximosEmAberto() };
 
             // Já vem com o próximo concurso da Caixa (a modalidade inicial é a Mega-Sena).
             if (modelo.Proximos.TryGetValue(modelo.Loteria, out var proximo))
@@ -157,9 +160,9 @@ namespace BolaoVille.Controllers
             }
 
             modelo.ResultadoNoHistorico = ResultadoJaNoHistorico(concurso);
-            modelo.ConcursosEncerrados = ConcursosEncerrados(concurso.Id);
             modelo.Conferencia = _servico.Conferir(concurso, oficial).Conferencia;
             modelo.RateioOficial = oficial?.Rateio.Count > 0;
+            PreencherPagamentoPremio(modelo, concurso.Id);
             return View(modelo);
         }
 
@@ -195,8 +198,11 @@ namespace BolaoVille.Controllers
             if (!ModelState.IsValid)
             {
                 modelo.ResultadoNoHistorico = !modelo.Novo && ResultadoJaNoHistorico(concurso);
-                modelo.ConcursosEncerrados = ConcursosEncerrados(modelo.Id);
                 modelo.Proximos = modelo.Novo ? ProximosEmAberto() : modelo.Proximos;
+                if (!modelo.Novo)
+                {
+                    PreencherPagamentoPremio(modelo, concurso.Id);
+                }
                 return View("Editar", modelo);
             }
 
@@ -205,7 +211,6 @@ namespace BolaoVille.Controllers
                 concurso.Id = ConcursoService.CriarId(modelo.Titulo, _concursos.Listar().Select(c => c.Id));
             }
 
-            var anteriorAntes = concurso.ConcursoAnteriorId;
             modelo.AplicarEm(concurso);
             _concursos.Salvar(concurso);
 
@@ -227,13 +232,6 @@ namespace BolaoVille.Controllers
             }
 
             TempData["Mensagem"] = mensagem;
-
-            // Concurso anterior escolhido agora: mostra a prévia dos saldos para importar.
-            if (!string.IsNullOrEmpty(concurso.ConcursoAnteriorId) && concurso.ConcursoAnteriorId != anteriorAntes)
-            {
-                return RedirectToAction(nameof(SaldosAnteriores), new { id = concurso.Id, anterior = concurso.ConcursoAnteriorId });
-            }
-
             return RedirectToAction(nameof(Editar), new { id = concurso.Id });
         }
 
@@ -320,87 +318,117 @@ namespace BolaoVille.Controllers
         }
 
         // ------------------------------------------------------------------
-        // Saldos de prêmio do concurso anterior ("Result Ant.")
+        // Saldo em conta: saldos das carteiras usados no concurso
         // ------------------------------------------------------------------
 
-        /// <summary>Prévia dos saldos que serão levados do concurso anterior.</summary>
+        /// <summary>Participantes com saldo na carteira para usar neste concurso.</summary>
         [HttpGet]
-        public IActionResult SaldosAnteriores(string id, string anterior)
+        public IActionResult SaldosEmConta(string id)
         {
-            var atual = _concursos.Obter(id);
+            var concurso = _concursos.Obter(id);
 
-            if (atual == null)
+            if (concurso == null)
             {
                 return NotFound();
             }
 
-            var encerrados = ConcursosEncerrados(id);
-            var concursoAnterior = _concursos.Obter(string.IsNullOrEmpty(anterior) ? atual.ConcursoAnteriorId : anterior);
-
-            if (concursoAnterior == null)
+            return View(new SaldosEmContaViewModel
             {
-                return View(new SaldosAnterioresViewModel
-                {
-                    Atual = atual,
-                    ConcursosEncerrados = encerrados,
-                    Erro = encerrados.Count == 0
-                        ? "Não há concurso encerrado para importar. Encerre o concurso anterior e informe o prêmio recebido."
-                        : null
-                });
-            }
-
-            try
-            {
-                return View(new SaldosAnterioresViewModel
-                {
-                    Atual = atual,
-                    Anterior = concursoAnterior,
-                    ConcursosEncerrados = encerrados,
-                    Saldos = ConcursoService.CalcularSaldos(concursoAnterior)
-                });
-            }
-            catch (InvalidOperationException ex)
-            {
-                return View(new SaldosAnterioresViewModel { Atual = atual, Anterior = concursoAnterior, ConcursosEncerrados = encerrados, Erro = ex.Message });
-            }
+                Concurso = concurso,
+                Saldos = _carteiras.ListarSaldosParaConcurso(concurso.Id),
+                Erro = ImpedimentoSaldosEmConta(concurso)
+            });
         }
 
         /// <summary>
-        /// Grava os saldos como "Result Ant." e vincula o concurso anterior. Os
-        /// valores são recalculados aqui (não vêm do formulário).
+        /// Carrega no concurso todo o saldo disponível de cada participante
+        /// (recalculado aqui, não vem do formulário). O saldo sai da carteira
+        /// junto com a aposta. Carregar de novo acerta os valores pelos saldos atuais.
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult ImportarSaldosAnteriores(string id, string anterior)
+        public IActionResult CarregarSaldosEmConta(string id)
         {
-            var atual = _concursos.Obter(id);
-            var concursoAnterior = _concursos.Obter(anterior);
+            var concurso = _concursos.Obter(id);
 
-            if (atual == null || concursoAnterior == null || concursoAnterior.Id == atual.Id)
+            if (concurso == null)
             {
                 return NotFound();
             }
 
-            try
-            {
-                var saldos = ConcursoService.CalcularSaldos(concursoAnterior);
+            var impedimento = ImpedimentoSaldosEmConta(concurso);
 
-                atual.ConcursoAnteriorId = concursoAnterior.Id;
-                _concursos.Salvar(atual);
-                _concursos.DefinirResultadosAnteriores(id, saldos.ToDictionary(s => s.Nome, s => s.Valor));
-
-                TempData["Mensagem"] = $"{saldos.Count} saldo(s) de prêmio importado(s) de {concursoAnterior.Titulo}, total de {saldos.Sum(s => s.Valor):C}.";
-            }
-            catch (InvalidOperationException ex)
+            if (impedimento != null)
             {
-                TempData["Erro"] = ex.Message;
+                TempData["Erro"] = impedimento;
+                return RedirectToAction(nameof(SaldosEmConta), new { id });
             }
 
-            return RedirectToAction(nameof(Editar), new { id });
+            var saldos = _carteiras.ListarSaldosParaConcurso(concurso.Id).Where(s => s.Disponivel > 0).ToList();
+
+            if (saldos.Count == 0)
+            {
+                TempData["Erro"] = "Nenhum participante tem saldo na carteira.";
+                return RedirectToAction(nameof(SaldosEmConta), new { id });
+            }
+
+            _concursos.DefinirSaldosEmConta(concurso.Id, saldos.ToDictionary(s => s.ParticipanteId, s => s.Disponivel));
+            TempData["Mensagem"] = $"Saldo em conta de {saldos.Count} participante(s) carregado no concurso, total de {saldos.Sum(s => s.Disponivel):C}. " +
+                "O valor saiu das carteiras junto com a aposta.";
+
+            return Redirect(Url.Action(nameof(Editar), new { id }) + "#participantes");
         }
 
-        private IReadOnlyList<Concurso> ConcursosEncerrados(string exceto) =>
-            _concursos.Listar().Where(c => c.Situacao == SituacaoConcurso.Encerrado && c.Id != exceto).ToList();
+        /// <summary>Tira do concurso os saldos em conta, que voltam para as carteiras.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult RemoverSaldosEmConta(string id)
+        {
+            var concurso = _concursos.Obter(id);
+
+            if (concurso == null)
+            {
+                return NotFound();
+            }
+
+            var impedimento = ImpedimentoSaldosEmConta(concurso);
+
+            if (impedimento != null)
+            {
+                TempData["Erro"] = impedimento;
+            }
+            else
+            {
+                _concursos.DefinirSaldosEmConta(concurso.Id, new Dictionary<int, decimal>());
+                TempData["Mensagem"] = $"Saldos em conta removidos do concurso: {concurso.TotalSaldoEmConta:C} voltaram para as carteiras.";
+            }
+
+            return RedirectToAction(nameof(SaldosEmConta), new { id });
+        }
+
+        /// <summary>
+        /// Só concursos da carteira, ainda não encerrados, recebem saldos: nos
+        /// anteriores o saldo não sairia da carteira; nos encerrados mudaria o rateio já feito.
+        /// </summary>
+        private static string ImpedimentoSaldosEmConta(Concurso concurso) =>
+            !concurso.LancaNaCarteira
+                ? "Este concurso é anterior à carteira: os saldos em conta não podem ser carregados nele."
+                : concurso.Situacao == SituacaoConcurso.Encerrado
+                    ? "O concurso está encerrado: os saldos em conta não podem mais mudar."
+                    : null;
+
+        /// <summary>Situação do pagamento do prêmio nas carteiras, para a tela do concurso.</summary>
+        private void PreencherPagamentoPremio(ConcursoFormViewModel modelo, string concursoId)
+        {
+            modelo.PagamentoPremio = _carteiras.ObterPagamentoPremio(concursoId);
+
+            if (modelo.Atual != null)
+            {
+                var conferencia = modelo.Conferencia ?? _servico.Conferir(modelo.Atual, OficialDe(modelo.Atual)).Conferencia;
+                modelo.ImpedimentoPagamento = ConcursoService.ImpedimentoPagamentoPremio(modelo.Atual, conferencia);
+                modelo.PagamentoExigeConfirmacao = ConcursoService.PagamentoExigeConfirmacao(conferencia);
+            }
+        }
 
         // ------------------------------------------------------------------
         // PIX do extrato bancário e participantes
@@ -505,7 +533,7 @@ namespace BolaoVille.Controllers
 
             var resultado = _concursos.ImportarPix(modelo.ConcursoId, selecionados);
 
-            TempData["Mensagem"] = $"{resultado.Importados} PIX importado(s), total de {resultado.ValorImportado:C}."
+            TempData["Mensagem"] = $"{resultado.Importados} PIX importado(s), total de {resultado.ValorImportado:C}, lançado(s) como entrada na carteira de cada participante."
                 + (resultado.JaImportados > 0 ? $" {resultado.JaImportados} já estava(m) importado(s) e foi(ram) ignorado(s)." : string.Empty);
 
             return RedirectToAction(nameof(Editar), new { id = modelo.ConcursoId });
@@ -520,10 +548,10 @@ namespace BolaoVille.Controllers
             return RedirectToAction(nameof(Editar), new { id });
         }
 
-        /// <summary>Inclui ou atualiza um participante (valor fora do PIX e resultado anterior).</summary>
+        /// <summary>Inclui ou atualiza um participante (valor recebido fora do PIX).</summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult SalvarParticipante(string id, string nome, decimal valorAvulso, decimal resultadoAnterior)
+        public IActionResult SalvarParticipante(string id, string nome, decimal valorAvulso)
         {
             if (_concursos.Obter(id) == null)
             {
@@ -540,7 +568,7 @@ namespace BolaoVille.Controllers
             }
             else
             {
-                _concursos.SalvarParticipante(id, nome.Trim(), valorAvulso, resultadoAnterior);
+                _concursos.SalvarParticipante(id, nome.Trim(), valorAvulso);
                 TempData["Mensagem"] = $"Participante {nome.Trim()} salvo.";
             }
 

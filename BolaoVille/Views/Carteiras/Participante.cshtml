@@ -1,0 +1,154 @@
+@model CarteiraParticipanteViewModel
+@{
+    var extrato = Model.Extrato;
+    ViewData["Title"] = "Carteira de " + extrato.Nome;
+    ViewData["Subtitulo"] = "Entradas (PIX, depósitos avulsos, prêmios e créditos) e saídas (apostas e débitos), com o saldo após cada lançamento.";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+}
+
+@section PageActions {
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Index">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Todas as carteiras
+    </a>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        <article class="bb-kpi bb-kpi--positivo">
+            <p class="bb-kpi__topo"><i class="bi bi-arrow-down-left-circle" aria-hidden="true"></i><span>Entradas</span></p>
+            <p class="bb-kpi__valor">@extrato.Entradas.ToString("C", cultura)</p>
+            <p class="bb-kpi__detalhe">@extrato.Lancamentos.Count(l => l.Valor > 0) lançamento(s)</p>
+        </article>
+    </div>
+    <div class="col-sm-4">
+        <article class="bb-kpi">
+            <p class="bb-kpi__topo"><i class="bi bi-arrow-up-right-circle" aria-hidden="true"></i><span>Saídas</span></p>
+            <p class="bb-kpi__valor">@extrato.Saidas.ToString("C", cultura)</p>
+            <p class="bb-kpi__detalhe">@extrato.Lancamentos.Count(l => l.Valor < 0) lançamento(s)</p>
+        </article>
+    </div>
+    <div class="col-sm-4">
+        <article class="bb-kpi @(extrato.Saldo < 0 ? "bb-kpi--atencao" : "bb-kpi--destaque")">
+            <p class="bb-kpi__topo"><i class="bi bi-wallet2" aria-hidden="true"></i><span>Saldo</span></p>
+            <p class="bb-kpi__valor">@extrato.Saldo.ToString("C", cultura)</p>
+            <p class="bb-kpi__detalhe">@(extrato.Saldo < 0 ? "Participante deve à carteira" : "Disponível na carteira")</p>
+        </article>
+    </div>
+</div>
+
+<section class="bb-card">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-receipt" aria-hidden="true"></i>
+            Extrato
+        </h2>
+        <span class="text-body-secondary small">PIX, avulso e apostas acompanham o concurso: altere-os na tela do concurso.</span>
+    </div>
+    <div class="bb-card__body p-0">
+        @if (extrato.Lancamentos.Count == 0)
+        {
+            <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                {
+                    Icone = "bi-wallet2",
+                    Titulo = "Nenhum lançamento",
+                    Descricao = "Os PIX importados dos extratos e as apostas nos concursos aparecem aqui."
+                })" />
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm table-hover bb-tabela align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Data</th>
+                            <th scope="col">Lançamento</th>
+                            <th scope="col">Concurso</th>
+                            <th scope="col" class="text-end">Valor</th>
+                            <th scope="col" class="text-end">Saldo</th>
+                            <th scope="col"><span class="visually-hidden">Ações</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in extrato.Lancamentos.Reverse())
+                        {
+                            <tr>
+                                <td class="text-nowrap">@l.Data.ToString("dd/MM/yyyy HH:mm", cultura)</td>
+                                <td>
+                                    <span class="fw-semibold">@TiposLancamento.Nome(l.Tipo)</span>
+                                    @if (l.Descricao != TiposLancamento.Nome(l.Tipo))
+                                    {
+                                        <span class="d-block small text-body-secondary">@l.Descricao</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (l.ConcursoId != null)
+                                    {
+                                        <a asp-controller="Admin" asp-action="Editar" asp-route-id="@l.ConcursoId"
+                                           asp-fragment="@(l.Premio ? "pagamento-premio" : null)">@l.ConcursoTitulo</a>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap fw-semibold @(l.Valor < 0 ? "text-danger" : "text-success")">
+                                    @(l.Valor > 0 ? "+" : null)@l.Valor.ToString("C", cultura)
+                                </td>
+                                <td class="text-end text-nowrap">@l.SaldoApos.ToString("C", cultura)</td>
+                                <td class="text-end">
+                                    @if (l.Premio)
+                                    {
+                                        <form asp-action="DesfazerPremios" asp-route-concursoId="@l.ConcursoId" asp-route-participanteId="@extrato.ParticipanteId" method="post"
+                                              data-bb-confirmar="Desfazer o pagamento do prêmio de @l.ConcursoTitulo? O crédito sai da carteira de todos os participantes desse concurso.">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Desfazer o pagamento do prêmio deste concurso">
+                                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span class="visually-hidden">Desfazer pagamento</span>
+                                            </button>
+                                        </form>
+                                    }
+                                    else if (l.Manual)
+                                    {
+                                        <form asp-action="ExcluirLancamento" asp-route-id="@extrato.ParticipanteId" asp-route-lancamentoId="@l.Id" method="post"
+                                              data-bb-confirmar="Excluir o lançamento de @Math.Abs(l.Valor).ToString("C", cultura)?">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Excluir lançamento">
+                                                <i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">Excluir</span>
+                                            </button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <div class="bb-card__body border-top">
+        <form asp-action="Lancar" method="post" class="row g-2 align-items-end">
+            <input type="hidden" name="Novo.ParticipanteId" value="@extrato.ParticipanteId" />
+            <div class="col-md-2">
+                <label for="novoTipo" class="form-label small mb-1">Tipo</label>
+                <select id="novoTipo" name="Novo.Entrada" class="form-select form-select-sm">
+                    <option value="true">Crédito (entrada)</option>
+                    <option value="false">Débito (saída)</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="novoValor" class="form-label small mb-1">Valor (R$)</label>
+                <input id="novoValor" name="Novo.Valor" class="form-control form-control-sm" inputmode="decimal" required placeholder="0,00" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label for="novaData" class="form-label small mb-1">Data</label>
+                <input id="novaData" name="Novo.Data" type="datetime-local" class="form-control form-control-sm"
+                       value="@Model.Novo.Data?.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)" />
+            </div>
+            <div class="col-md-3">
+                <label for="novaDescricao" class="form-label small mb-1">Descrição</label>
+                <input id="novaDescricao" name="Novo.Descricao" class="form-control form-control-sm" maxlength="200" placeholder="Ex.: acerto em dinheiro" />
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-sm btn-outline-primary w-100">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    Lançar
+                </button>
+            </div>
+        </form>
+    </div>
+</section>
