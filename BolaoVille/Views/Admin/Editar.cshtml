@@ -192,6 +192,84 @@
                             </ol>
                             <p class="bb-hint">Lidos dos comprovantes em PDF. Para corrigir, remova o comprovante e envie o PDF certo.</p>
                         }
+
+                        @if (atual?.Fila.Count > 0)
+                        {
+                            var filaPagos = atual.Fila.Count(f => f.Pago);
+                            var filaPendentes = atual.Fila.Where(f => !f.Pago).ToList();
+
+                            <div class="mt-4" id="jogos-fila">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                    <span class="form-label d-flex align-items-center gap-2 mb-0">
+                                        Jogos em fila para pagamento
+                                        <span class="badge text-bg-secondary rounded-pill">@atual.Fila.Count</span>
+                                    </span>
+                                    <span class="d-flex flex-wrap gap-2">
+                                        <span class="bb-selo bb-selo--pago">
+                                            <i class="bi bi-check-circle" aria-hidden="true"></i>
+                                            @filaPagos pago(s)
+                                        </span>
+                                        <span class="bb-selo bb-selo--pendente">
+                                            <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                                            @filaPendentes.Count não pago(s)
+                                        </span>
+                                    </span>
+                                </div>
+                                <ol class="list-unstyled bb-grade bb-rolagem mb-0" aria-label="Jogos em fila para pagamento">
+                                    @for (var i = 0; i < atual.Fila.Count; i++)
+                                    {
+                                        var itemFila = atual.Fila[i];
+                                        <li class="bb-jogo @(itemFila.Pago ? "bb-jogo--pago" : "bb-jogo--pendente")">
+                                            <span class="bb-jogo__indice">@((i + 1).ToString("000"))</span>
+                                            @foreach (var dezena in itemFila.Dezenas.Split(','))
+                                            {
+                                                <span class="bb-bola">@int.Parse(dezena).ToString("00")</span>
+                                            }
+                                            <span class="bb-jogo__situacao">
+                                                @if (itemFila.Pago)
+                                                {
+                                                    <span class="bb-selo bb-selo--pago" title="Comprovante: @itemFila.Comprovante">
+                                                        <i class="bi bi-check-circle" aria-hidden="true"></i>
+                                                        Pago
+                                                    </span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="bb-selo bb-selo--pendente">
+                                                        <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                                                        Não pago
+                                                    </span>
+                                                    <button type="submit" form="form-remover-fila" name="jogoFilaId" value="@itemFila.Id"
+                                                            class="btn btn-sm btn-link text-danger p-0" title="Tirar da fila">
+                                                        <i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">Tirar o jogo @(i + 1) da fila</span>
+                                                    </button>
+                                                }
+                                            </span>
+                                        </li>
+                                    }
+                                </ol>
+                                @if (filaPendentes.Count > 0)
+                                {
+                                    <textarea id="jogosFilaPendentes" class="visually-hidden" tabindex="-1" aria-hidden="true" readonly>@string.Join(Environment.NewLine, filaPendentes.Select(f => f.Dezenas))</textarea>
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-bb-copiar="#jogosFilaPendentes"
+                                                title="Copia os jogos ainda não pagos, um por linha">
+                                            <i class="bi bi-clipboard" aria-hidden="true"></i>
+                                            Copiar não pagos
+                                        </button>
+                                        <button type="submit" form="form-remover-nao-pagos" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
+                                            Remover não pagos
+                                        </button>
+                                        <span class="bb-copiar-feedback small" hidden>Jogos copiados!</span>
+                                    </div>
+                                }
+                                <p class="bb-hint">
+                                    Enviados pela tela de geração de números. Ficam como não pagos até o comprovante da Caixa
+                                    com o jogo ser enviado em <strong>Comprovantes (PDF)</strong>.
+                                </p>
+                            </div>
+                        }
                     </div>
                 </div>
 
@@ -201,6 +279,14 @@
                 </button>
             </div>
         </form>
+
+        @if (atual?.Fila.Any(f => !f.Pago) == true)
+        {
+            @* Os botões da fila ficam dentro do formulário principal e apontam para estes pelo atributo form. *@
+            <form id="form-remover-fila" asp-controller="Admin" asp-action="RemoverDaFila" asp-route-id="@Model.Id" method="post" hidden></form>
+            <form id="form-remover-nao-pagos" asp-controller="Admin" asp-action="RemoverNaoPagosDaFila" asp-route-id="@Model.Id" method="post" hidden
+                  data-bb-confirmar="Tirar da fila os @atual.Fila.Count(f => !f.Pago) jogo(s) ainda não pagos?"></form>
+        }
     </div>
 
     <div class="col-xl-5">

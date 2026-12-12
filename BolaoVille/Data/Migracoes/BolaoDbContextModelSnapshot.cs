@@ -266,6 +266,53 @@ namespace BolaoVille.Data.Migracoes
                     b.ToTable("jogos", (string)null);
                 });
 
+            modelBuilder.Entity("BolaoVille.Data.JogoFilaEntidade", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("ConcursoId")
+                        .HasColumnType("integer")
+                        .HasColumnName("concurso_id");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.PrimitiveCollection<int[]>("Dezenas")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("dezenas");
+
+                    b.Property<long?>("JogoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("jogo_id");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordem");
+
+                    b.HasKey("Id")
+                        .HasName("pk_jogos_fila");
+
+                    b.HasIndex("JogoId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_jogos_fila_jogo_id");
+
+                    b.HasIndex("ConcursoId", "Ordem")
+                        .IsUnique()
+                        .HasDatabaseName("ix_jogos_fila_concurso_id_ordem");
+
+                    b.ToTable("jogos_fila", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_jogos_fila_dezenas", "cardinality(dezenas) > 0");
+                        });
+                });
+
             modelBuilder.Entity("BolaoVille.Data.LancamentoCarteiraEntidade", b =>
                 {
                     b.Property<long>("Id")
@@ -702,6 +749,26 @@ namespace BolaoVille.Data.Migracoes
                     b.Navigation("Concurso");
                 });
 
+            modelBuilder.Entity("BolaoVille.Data.JogoFilaEntidade", b =>
+                {
+                    b.HasOne("BolaoVille.Data.ConcursoEntidade", "Concurso")
+                        .WithMany("Fila")
+                        .HasForeignKey("ConcursoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_jogos_fila_concursos_concurso_id");
+
+                    b.HasOne("BolaoVille.Data.JogoEntidade", "Jogo")
+                        .WithOne()
+                        .HasForeignKey("BolaoVille.Data.JogoFilaEntidade", "JogoId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_jogos_fila_jogos_jogo_id");
+
+                    b.Navigation("Concurso");
+
+                    b.Navigation("Jogo");
+                });
+
             modelBuilder.Entity("BolaoVille.Data.LancamentoCarteiraEntidade", b =>
                 {
                     b.HasOne("BolaoVille.Data.ConcursoEntidade", "Concurso")
@@ -775,6 +842,8 @@ namespace BolaoVille.Data.Migracoes
                     b.Navigation("Apostas");
 
                     b.Navigation("Comprovantes");
+
+                    b.Navigation("Fila");
 
                     b.Navigation("Jogos");
 

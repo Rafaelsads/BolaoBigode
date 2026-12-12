@@ -1,0 +1,54 @@
+@model BolaoVille.ViewModels.JogoViewModel
+@{
+    var jogos = Model.Jogo.JogosDaSorte ?? new List<string>();
+    var concursos = Model.ConcursosEmAberto;
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+
+    string Rotulo(BolaoVille.Data.ConcursoEmAberto concurso)
+    {
+        var situacao = concurso.Situacao == SituacaoConcurso.Apostado ? "apostado" : "arrecadando";
+        var sorteio = concurso.DataSorteio.HasValue ? $" · sorteio {concurso.DataSorteio.Value.ToString("dd/MM/yyyy", cultura)}" : null;
+        return $"{concurso.Titulo}{sorteio} · {situacao}";
+    }
+}
+
+@if (jogos.Count > 0)
+{
+    <div class="bb-fila-envio mb-3" id="enviar-ao-concurso">
+        @if (concursos.Count == 0)
+        {
+            <p class="bb-hint my-0">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                Nenhum concurso em aberto da @Model.Loteria.Nome para receber estes jogos.
+                <a asp-controller="Admin" asp-action="Novo">Crie o concurso</a> e gere os números de novo para enviá-los à fila de pagamento.
+            </p>
+        }
+        else
+        {
+            <form asp-controller="Jogos" asp-action="EnviarAoConcurso" method="post" class="row g-2 align-items-end">
+                <input type="hidden" name="tipoConcurso" value="@Model.Loteria.Tipo" />
+                <textarea name="jogos" class="visually-hidden" tabindex="-1" aria-hidden="true" readonly>@string.Join(Environment.NewLine, jogos)</textarea>
+
+                <div class="col-sm">
+                    <label class="form-label small mb-1" for="concursoDestino">Enviar ao concurso em aberto</label>
+                    <select id="concursoDestino" name="concursoId" class="form-select form-select-sm" required>
+                        @foreach (var concurso in concursos)
+                        {
+                            <option value="@concurso.Id">@Rotulo(concurso)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-sm-auto">
+                    <button type="submit" class="btn btn-sm btn-primary w-100">
+                        <i class="bi bi-send" aria-hidden="true"></i>
+                        Enviar para a fila de pagamento
+                    </button>
+                </div>
+                <p class="bb-hint col-12 mb-0 mt-1">
+                    Os jogos entram em <strong>Jogos em fila para pagamento</strong> do concurso como não pagos e
+                    passam a pagos quando o comprovante da Caixa com eles for enviado.
+                </p>
+            </form>
+        }
+    </div>
+}

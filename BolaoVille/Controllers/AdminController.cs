@@ -658,7 +658,7 @@ namespace BolaoVille.Controllers
             }
 
             conteudo.Position = 0;
-            _concursos.AdicionarComprovante(id, Path.GetFileName(arquivo.FileName), conteudo, lido.NumeroCompra, jogos);
+            var comprovante = _concursos.AdicionarComprovante(id, Path.GetFileName(arquivo.FileName), conteudo, lido.NumeroCompra, jogos);
 
             var mensagem = new StringBuilder($"Comprovante enviado: {jogos.Count} jogo(s) da {loteria.Nome} lido(s)");
             var concursosNoPdf = efetivadas.Where(a => a.Concurso.HasValue).Select(a => a.Concurso.Value).Distinct().ToList();
@@ -679,6 +679,11 @@ namespace BolaoVille.Controllers
             if (outras > 0)
             {
                 mensagem.Append($" {outras} aposta(s) de outra modalidade ignorada(s).");
+            }
+
+            if (comprovante.JogosDaFilaPagos > 0)
+            {
+                mensagem.Append($" {comprovante.JogosDaFilaPagos} jogo(s) da fila marcado(s) como pago(s).");
             }
 
             TempData["Mensagem"] = mensagem.ToString();
@@ -704,6 +709,36 @@ namespace BolaoVille.Controllers
 
             TempData["Mensagem"] = $"{removidos} jogo(s) sem comprovante removido(s).";
             return RedirectToAction(nameof(Editar), new { id });
+        }
+
+        // ------------------------------------------------------------------
+        // Fila de jogos para pagamento (enviados pela geração de números)
+        // ------------------------------------------------------------------
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult RemoverDaFila(string id, long jogoFilaId)
+        {
+            if (_concursos.RemoverDaFila(id, jogoFilaId))
+            {
+                TempData["Mensagem"] = "Jogo tirado da fila.";
+            }
+            else
+            {
+                TempData["Erro"] = "Jogo não encontrado na fila (jogos pagos não saem da fila).";
+            }
+
+            return Redirect(Url.Action(nameof(Editar), new { id }) + "#jogos-fila");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult RemoverNaoPagosDaFila(string id)
+        {
+            var removidos = _concursos.RemoverNaoPagosDaFila(id);
+
+            TempData["Mensagem"] = $"{removidos} jogo(s) não pago(s) tirado(s) da fila.";
+            return Redirect(Url.Action(nameof(Editar), new { id }) + "#jogos-fila");
         }
 
         // ------------------------------------------------------------------

@@ -28,6 +28,9 @@ namespace BolaoVille.Data
 
         public DbSet<JogoEntidade> Jogos => Set<JogoEntidade>();
 
+        /// <summary>Jogos gerados e enviados ao concurso, aguardando o pagamento na Caixa.</summary>
+        public DbSet<JogoFilaEntidade> JogosFila => Set<JogoFilaEntidade>();
+
         public DbSet<ComprovanteEntidade> Comprovantes => Set<ComprovanteEntidade>();
 
         public DbSet<ComprovanteConteudoEntidade> ComprovantesConteudo => Set<ComprovanteConteudoEntidade>();
@@ -147,6 +150,17 @@ namespace BolaoVille.Data
                 e.HasOne(j => j.Comprovante).WithMany(c => c.Jogos).HasForeignKey(j => j.ComprovanteId).OnDelete(DeleteBehavior.Cascade);
             });
 
+            modelo.Entity<JogoFilaEntidade>(e =>
+            {
+                e.Property(j => j.Dezenas).IsRequired();
+                e.HasIndex(j => new { j.ConcursoId, j.Ordem }).IsUnique();
+                e.HasOne(j => j.Concurso).WithMany(c => c.Fila).HasForeignKey(j => j.ConcursoId).OnDelete(DeleteBehavior.Cascade);
+                // Pago = ligado a um jogo lido de comprovante. Remover o comprovante
+                // remove o jogo e o da fila volta a "não pago".
+                e.HasOne(j => j.Jogo).WithOne().HasForeignKey<JogoFilaEntidade>(j => j.JogoId).OnDelete(DeleteBehavior.SetNull);
+                e.ToTable(t => t.HasCheckConstraint("ck_jogos_fila_dezenas", "cardinality(dezenas) > 0"));
+            });
+
             modelo.Entity<ComprovanteEntidade>(e =>
             {
                 e.Property(c => c.NomeOriginal).HasMaxLength(255).IsRequired();
@@ -255,6 +269,8 @@ namespace BolaoVille.Data
         public List<ApostaEntidade> Apostas { get; set; } = new();
 
         public List<JogoEntidade> Jogos { get; set; } = new();
+
+        public List<JogoFilaEntidade> Fila { get; set; } = new();
 
         public List<ComprovanteEntidade> Comprovantes { get; set; } = new();
 
@@ -398,6 +414,32 @@ namespace BolaoVille.Data
         public Guid? ComprovanteId { get; set; }
 
         public ComprovanteEntidade Comprovante { get; set; }
+    }
+
+    /// <summary>
+    /// Jogo gerado na tela de geração e enviado ao concurso, na fila para ser
+    /// pago na Caixa. Fica pago quando um comprovante traz as mesmas dezenas.
+    /// </summary>
+    public class JogoFilaEntidade
+    {
+        public long Id { get; set; }
+
+        public int ConcursoId { get; set; }
+
+        public ConcursoEntidade Concurso { get; set; }
+
+        /// <summary>Posição na fila (1, 2, 3...).</summary>
+        public int Ordem { get; set; }
+
+        /// <summary>Dezenas em ordem crescente.</summary>
+        public int[] Dezenas { get; set; }
+
+        /// <summary>Jogo lido do comprovante que pagou este; <c>null</c> enquanto não pago.</summary>
+        public long? JogoId { get; set; }
+
+        public JogoEntidade Jogo { get; set; }
+
+        public DateTime CriadoEm { get; set; }
     }
 
     /// <summary>Metadados do PDF; o conteúdo fica em <see cref="ComprovanteConteudoEntidade"/>.</summary>

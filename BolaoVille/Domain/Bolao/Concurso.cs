@@ -64,6 +64,12 @@ namespace BolaoVille.Domain.Bolao
         /// <summary>Jogos digitados antes da leitura dos comprovantes (sem PDF de origem).</summary>
         public int JogosSemComprovante { get; set; }
 
+        /// <summary>
+        /// Jogos gerados e enviados ao concurso, em fila para pagamento na
+        /// Caixa. Ficam pagos quando um comprovante traz as mesmas dezenas.
+        /// </summary>
+        public List<JogoFila> Fila { get; set; } = new();
+
         public List<Comprovante> Comprovantes { get; set; } = new();
 
         /// <summary>
@@ -217,6 +223,21 @@ namespace BolaoVille.Domain.Bolao
             $"{dataHora:yyyyMMddHHmmss}|{documento}|{valor.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}";
     }
 
+    /// <summary>Jogo na fila para pagamento.</summary>
+    public class JogoFila
+    {
+        public long Id { get; set; }
+
+        /// <summary>Dezenas em ordem crescente, separadas por vírgula.</summary>
+        public string Dezenas { get; set; }
+
+        /// <summary>Um comprovante enviado trouxe este jogo.</summary>
+        public bool Pago { get; set; }
+
+        /// <summary>Nome do PDF que pagou o jogo; <c>null</c> enquanto não pago.</summary>
+        public string Comprovante { get; set; }
+    }
+
     /// <summary>PDF com o comprovante dos jogos feitos na Caixa.</summary>
     public class Comprovante
     {
@@ -235,5 +256,9 @@ namespace BolaoVille.Domain.Bolao
 
         /// <summary>Jogos lidos deste PDF.</summary>
         public int QuantidadeJogos { get; set; }
+
+        /// <summary>Jogos da fila marcados como pagos por este PDF (preenchido só ao enviar).</summary>
+        [JsonIgnore]
+        public int JogosDaFilaPagos { get; set; }
     }
 }

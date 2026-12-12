@@ -1,4 +1,5 @@
 using BolaoVille.Domain.Bolao;
+using BolaoVille.Domain.Loterias;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -12,6 +13,15 @@ namespace BolaoVille.Data
 {
     /// <summary>Resultado da importação dos PIX do extrato.</summary>
     public record ResultadoImportacaoPix(int Importados, int JaImportados, decimal ValorImportado);
+
+    /// <summary>Concurso que ainda recebe jogos gerados (não encerrado).</summary>
+    public record ConcursoEmAberto(string Id, string Titulo, DateOnly? DataSorteio, SituacaoConcurso Situacao);
+
+    /// <summary>Resultado do envio de jogos gerados para a fila do concurso.</summary>
+    /// <param name="Adicionados">Jogos novos na fila.</param>
+    /// <param name="JaNaFila">Jogos ignorados porque já estavam na fila.</param>
+    /// <param name="JaPagos">Jogos novos que já constavam em comprovante enviado (entraram pagos).</param>
+    public record ResultadoFila(int Adicionados, int JaNaFila, int JaPagos);
 
     /// <summary>Armazenamento dos concursos do bolão, participantes, PIX e comprovantes.</summary>
     public interface IConcursoRepository
@@ -65,8 +75,9 @@ namespace BolaoVille.Data
         // Comprovantes -------------------------------------------------------
 
         /// <summary>
-        /// Grava o PDF e os jogos lidos dele (no fim da lista do concurso) e
-        /// devolve os dados do comprovante criado.
+        /// Grava o PDF e os jogos lidos dele (no fim da lista do concurso),
+        /// marca como pagos os jogos da fila com as mesmas dezenas e devolve os
+        /// dados do comprovante criado.
         /// </summary>
         Comprovante AdicionarComprovante(string id, string nomeOriginal, Stream conteudo,
             string numeroCompra = null, IReadOnlyList<string> jogos = null);
@@ -79,6 +90,23 @@ namespace BolaoVille.Data
 
         /// <summary>Remove os jogos digitados antes da leitura dos comprovantes.</summary>
         int RemoverJogosSemComprovante(string id);
+
+        // Fila de jogos para pagamento ---------------------------------------
+
+        /// <summary>Concursos não encerrados da modalidade (do sorteio mais recente para o mais antigo).</summary>
+        IReadOnlyList<ConcursoEmAberto> ListarEmAberto(TipoConcurso loteria);
+
+        /// <summary>
+        /// Põe os jogos ("1,5,12,...") no fim da fila do concurso, ignorando os
+        /// que já estão nela, e marca como pagos os que já vieram em comprovante.
+        /// </summary>
+        ResultadoFila AdicionarNaFila(string id, IReadOnlyList<string> jogos);
+
+        /// <summary>Tira da fila um jogo ainda não pago.</summary>
+        bool RemoverDaFila(string id, long jogoFilaId);
+
+        /// <summary>Tira da fila todos os jogos ainda não pagos; devolve quantos saíram.</summary>
+        int RemoverNaoPagosDaFila(string id);
 
         // Prêmios por faixa --------------------------------------------------
 
@@ -438,7 +466,9 @@ namespace BolaoVille.Data
             _db.Comprovantes.Add(entidade);
             _db.SaveChanges();
 
-            return ParaDominio(entidade, entidade.Jogos.Count);
+            var comprovante = ParaDominio(entidade, entidade.Jogos.Count);
+            comprovante.JogosDaFilaPagos = ConciliarFila(concurso.Id);
+            return comprovante;
         }
 
         public Stream AbrirComprovante(string id, string arquivo)
@@ -464,8 +494,16 @@ namespace BolaoVille.Data
 
             if (IdEhValido(id) && comprovanteId != null)
             {
-                // A chave estrangeira remove em cascata o conteúdo e os jogos lidos do PDF.
-                _db.Comprovantes.Where(c => c.Id == comprovanteId && c.Concurso.Slug == id).ExecuteDelete();
+                // A chave estrangeira remove em cascata o conteúdo e os jogos lidos do PDF;
+                // os jogos da fila pagos por ele voltam a "não pago".
+                var removidos = _db.Comprovantes.Where(c => c.Id == comprovanteId && c.Concurso.Slug == id).ExecuteDelete();
+
+                if (removidos > 0)
+                {
+                    // Outro comprovante com o mesmo jogo continua pagando o jogo da fila.
+                    _db.ChangeTracker.Clear();
+                    ConciliarFila(_db.Concursos.Where(c => c.Slug == id).Select(c => c.Id).Single());
+                }
             }
         }
 
@@ -473,6 +511,110 @@ namespace BolaoVille.Data
             IdEhValido(id)
                 ? _db.Jogos.Where(j => j.ComprovanteId == null && j.Concurso.Slug == id).ExecuteDelete()
                 : 0;
+
+        // ------------------------------------------------------------------
+        // Fila de jogos para pagamento
+        // ------------------------------------------------------------------
+
+        public IReadOnlyList<ConcursoEmAberto> ListarEmAberto(TipoConcurso loteria) =>
+            _db.Concursos
+                .AsNoTracking()
+                .Where(c => c.Loteria == loteria && c.Situacao != SituacaoConcurso.Encerrado)
+                .OrderByDescending(c => c.DataSorteio.HasValue)
+                .ThenByDescending(c => c.DataSorteio)
+                .ThenByDescending(c => c.CriadoEm)
+                .Select(c => new ConcursoEmAberto(c.Slug, c.Titulo, c.DataSorteio, c.Situacao))
+                .ToList();
+
+        public ResultadoFila AdicionarNaFila(string id, IReadOnlyList<string> jogos)
+        {
+            ArgumentNullException.ThrowIfNull(jogos);
+
+            var concurso = ObterEntidade(id);
+            var naFila = _db.JogosFila
+                .Where(f => f.ConcursoId == concurso.Id)
+                .Select(f => f.Dezenas)
+                .AsEnumerable()
+                .Select(ChaveJogo)
+                .ToHashSet();
+            var ordem = _db.JogosFila.Where(f => f.ConcursoId == concurso.Id).Max(f => (int?)f.Ordem) ?? 0;
+            var agora = DateTime.UtcNow;
+            var adicionados = 0;
+
+            foreach (var jogo in jogos)
+            {
+                var dezenas = LerDezenas(jogo)?.OrderBy(d => d).ToArray();
+
+                if (dezenas == null || dezenas.Length == 0 || !naFila.Add(ChaveJogo(dezenas)))
+                {
+                    continue;
+                }
+
+                _db.JogosFila.Add(new JogoFilaEntidade { ConcursoId = concurso.Id, Ordem = ++ordem, Dezenas = dezenas, CriadoEm = agora });
+                adicionados++;
+            }
+
+            _db.SaveChanges();
+            var pagos = ConciliarFila(concurso.Id);
+
+            return new ResultadoFila(adicionados, jogos.Count - adicionados, pagos);
+        }
+
+        public bool RemoverDaFila(string id, long jogoFilaId) =>
+            IdEhValido(id)
+            && _db.JogosFila.Where(f => f.Id == jogoFilaId && f.JogoId == null && f.Concurso.Slug == id).ExecuteDelete() > 0;
+
+        public int RemoverNaoPagosDaFila(string id) =>
+            IdEhValido(id)
+                ? _db.JogosFila.Where(f => f.JogoId == null && f.Concurso.Slug == id).ExecuteDelete()
+                : 0;
+
+        /// <summary>
+        /// Liga cada jogo da fila ainda não pago a um jogo lido de comprovante
+        /// com as mesmas dezenas (cada jogo do comprovante paga um só da fila).
+        /// Jogos digitados sem comprovante não contam. Devolve quantos ficaram pagos.
+        /// </summary>
+        private int ConciliarFila(int concursoId)
+        {
+            var pendentes = _db.JogosFila
+                .Where(f => f.ConcursoId == concursoId && f.JogoId == null)
+                .OrderBy(f => f.Ordem)
+                .ToList();
+
+            if (pendentes.Count == 0)
+            {
+                return 0;
+            }
+
+            var usados = _db.JogosFila.Where(f => f.ConcursoId == concursoId && f.JogoId != null).Select(f => f.JogoId.Value).ToList();
+            var livres = _db.Jogos
+                .Where(j => j.ConcursoId == concursoId && j.ComprovanteId != null && !usados.Contains(j.Id))
+                .OrderBy(j => j.Ordem)
+                .Select(j => new { j.Id, j.Dezenas })
+                .AsEnumerable()
+                .GroupBy(j => ChaveJogo(j.Dezenas))
+                .ToDictionary(g => g.Key, g => new Queue<long>(g.Select(j => j.Id)));
+            var pagos = 0;
+
+            foreach (var item in pendentes)
+            {
+                if (livres.TryGetValue(ChaveJogo(item.Dezenas), out var jogos) && jogos.Count > 0)
+                {
+                    item.JogoId = jogos.Dequeue();
+                    pagos++;
+                }
+            }
+
+            if (pagos > 0)
+            {
+                _db.SaveChanges();
+            }
+
+            return pagos;
+        }
+
+        /// <summary>Dezenas em ordem crescente: o mesmo jogo, em qualquer ordem, tem a mesma chave.</summary>
+        private static string ChaveJogo(IEnumerable<int> dezenas) => string.Join(",", dezenas.OrderBy(d => d));
 
         // ------------------------------------------------------------------
         // Prêmios por faixa
@@ -515,6 +657,7 @@ namespace BolaoVille.Data
                 .Include(c => c.Apostas).ThenInclude(a => a.Participante)
                 .Include(c => c.Pix).ThenInclude(p => p.Participante)
                 .Include(c => c.Jogos)
+                .Include(c => c.Fila).ThenInclude(f => f.Jogo).ThenInclude(j => j.Comprovante)
                 .Include(c => c.Comprovantes)
                 .Include(c => c.PremiosFaixa)
                 .AsSplitQuery();
@@ -561,6 +704,16 @@ namespace BolaoVille.Data
                 .ToList(),
             Jogos = e.Jogos.OrderBy(j => j.Ordem).Select(j => string.Join(",", j.Dezenas)).ToList(),
             JogosSemComprovante = e.Jogos.Count(j => j.ComprovanteId == null),
+            Fila = e.Fila
+                .OrderBy(f => f.Ordem)
+                .Select(f => new JogoFila
+                {
+                    Id = f.Id,
+                    Dezenas = string.Join(",", f.Dezenas),
+                    Pago = f.JogoId != null,
+                    Comprovante = f.Jogo?.Comprovante?.NomeOriginal
+                })
+                .ToList(),
             Comprovantes = e.Comprovantes
                 .OrderBy(c => c.EnviadoEm)
                 .Select(c => ParaDominio(c, e.Jogos.Count(j => j.ComprovanteId == c.Id)))

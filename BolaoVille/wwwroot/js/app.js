@@ -121,12 +121,15 @@
      ------------------------------------------------------------------------ */
   function iniciarFormularios() {
     document.querySelectorAll('form[data-bb-processar]').forEach(function (formulario) {
-      formulario.addEventListener('submit', function () {
+      formulario.addEventListener('submit', function (evento) {
         if (!formulario.checkValidity()) {
           return;
         }
 
-        var botao = formulario.querySelector('[type="submit"]');
+        // Botões de outro formulário (atributo form) dentro deste não contam.
+        var botao = evento.submitter || Array.prototype.find.call(formulario.elements, function (campo) {
+          return campo.type === 'submit';
+        });
         if (!botao) {
           return;
         }
