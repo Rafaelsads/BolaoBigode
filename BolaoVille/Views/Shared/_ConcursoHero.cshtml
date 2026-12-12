@@ -63,7 +63,11 @@
         <span class="bb-hero__rotulo">@(premioGanho ? "Prêmio ganho pelo bolão" : "Prêmio estimado")</span>
         <strong class="bb-hero__valor">@c.Premio.ToString("C", cultura)</strong>
         <span class="bb-hero__detalhe">
-            @((c.PercentualParticipantes / 100m).ToString("P0", cultura)) dividido entre os participantes
+            @(((c.PercentualParticipantes + c.PercentualReserva) / 100m).ToString("P0", cultura)) dividido entre os participantes
+            @if (c.PercentualReserva > 0)
+            {
+                <br /><text>(inclui @((c.PercentualReserva / 100m).ToString("P0", cultura)) do fundo de reserva, se não for usado)</text>
+            }
         </span>
         @if (totalGanho.HasValue && !premioGanho)
         {
