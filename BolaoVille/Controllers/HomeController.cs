@@ -46,6 +46,12 @@ namespace BolaoVille.Controllers
             });
         }
 
+        /// <summary>Contrato de participação: as regras do bolão.</summary>
+        public IActionResult Contrato()
+        {
+            return View();
+        }
+
         public IActionResult Privacy()
         {
             return View();

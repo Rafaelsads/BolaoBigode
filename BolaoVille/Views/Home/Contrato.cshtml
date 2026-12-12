@@ -1,0 +1,165 @@
+@{
+    ViewData["Title"] = "Contrato de participação";
+    ViewData["Subtitulo"] = "As regras e condições para participar do bolão.";
+
+    // Data da versão em vigor: atualize sempre que mudar o texto.
+    const string atualizadoEm = "12 de dezembro de 2026";
+
+    // Texto do contrato. Para alterar uma cláusula, edite apenas esta lista:
+    // a numeração dos itens (1.1, 1.2...) e os links (#clausula-1) saem dela.
+    // Ao incluir ou remover uma cláusula, confira as referências entre elas
+    // ("cláusula 7"), que são texto fixo.
+    var clausulas = new (string Titulo, string Icone, string[] Itens)[]
+    {
+        ("Objeto e adesão", "bi-file-earmark-check", new[]
+        {
+            "Este contrato estabelece as regras e condições de participação no bolão organizado e administrado por Rafael Sant Anna, doravante denominado Administrador, e publicado no site BolãoVille.",
+            "É participante toda pessoa que realizar um aporte, isto é, uma contribuição em dinheiro, para um concurso do bolão.",
+            "A realização do aporte implica a leitura e a aceitação integral destes termos."
+        }),
+        ("Forma de contribuição", "bi-qr-code", new[]
+        {
+            "As contribuições devem ser realizadas via PIX, para a chave informada no site.",
+            "O PIX registra o valor, o nome e o horário de cada contribuição, o que permite controlar os aportes de cada participante e dá transparência ao processo.",
+            "Em caráter excepcional, outras formas de pagamento poderão ser aceitas, mediante análise e aprovação do Administrador."
+        }),
+        ("Limite de aporte", "bi-wallet2", new[]
+        {
+            "O valor máximo permitido por participante é de R$ 400,00 (quatrocentos reais) em cada concurso, exceto para o Administrador."
+        }),
+        ("Conversão em jogos", "bi-arrow-repeat", new[]
+        {
+            "Todo o valor arrecadado será convertido em apostas.",
+            "Os jogos são gerados automaticamente, por meio de processo eletrônico."
+        }),
+        ("Falhas ou eventos adversos", "bi-exclamation-triangle", new[]
+        {
+            "Se uma falha ou evento adverso impedir a conversão dos valores arrecadados em apostas, o montante não apostado será devolvido aos participantes ou reservado para um concurso futuro."
+        }),
+        ("Divisão do prêmio", "bi-pie-chart", new[]
+        {
+            "Em caso de premiação, o valor total do prêmio será dividido da seguinte forma: 85% (oitenta e cinco por cento) para os participantes; 10% (dez por cento) para o fundo de reserva, nos termos da cláusula 7; e 5% (cinco por cento) para o Administrador, nos termos da cláusula 8.",
+            "A parte de cada participante é proporcional ao valor que ele aportou, calculada sobre o total apostado no concurso, incluída a margem de que trata a cláusula 9."
+        }),
+        ("Fundo de reserva", "bi-shield-check", new[]
+        {
+            "O fundo de reserva corresponde a 10% (dez por cento) do valor total do prêmio e destina-se a custos inesperados relacionados ao prêmio, como impostos, honorários, processos e reclamações.",
+            "Quitadas as despesas e encerrado o prazo para reclamações previsto na cláusula 14, o saldo remanescente do fundo será somado à parte dos participantes e distribuído na mesma proporção da cláusula 6.2."
+        }),
+        ("Administrador", "bi-person-badge", new[]
+        {
+            "Em caso de premiação, 5% (cinco por cento) do valor total do prêmio pertencem ao Administrador, como remuneração pela organização do bolão.",
+            "O Administrador poderá participar também como jogador. Nesse caso, recebe a parte correspondente ao seu aporte, sem prejuízo do percentual de 5% (cinco por cento) previsto no item anterior."
+        }),
+        ("Margem", "bi-plus-slash-minus", new[]
+        {
+            "A margem é o valor antecipado pelo Administrador nas apostas do concurso e fica disponível para ser assumida pelos participantes.",
+            "A parte da margem que não tiver sido assumida por participantes até o momento do sorteio, bem como a parte do prêmio que lhe corresponder, será destinada ao Administrador."
+        }),
+        ("Previsão do prêmio", "bi-graph-up", new[]
+        {
+            "O prêmio estimado exibido no site considera o aporte de todos os participantes e serve apenas como referência.",
+            "A estimativa não garante nem serve de base para o valor real, que depende do prêmio efetivamente pago pela Caixa."
+        }),
+        ("Premiação máxima", "bi-trophy", new[]
+        {
+            "No caso de premiação máxima, será obrigatória a contratação de pelo menos 1 (um) advogado e 1 (um) contador para orientar a divisão do prêmio perante a Receita Federal.",
+            "Esses custos serão pagos com o fundo de reserva previsto na cláusula 7."
+        }),
+        ("Transparência e conferência", "bi-eye", new[]
+        {
+            "Os dados, relatórios e comprovantes de cada concurso ficam disponíveis no site para conferência dos participantes. Os acessos (login e senha) às contas utilizadas nas apostas poderão ser apresentados a qualquer participante que os solicitar ao Administrador.",
+            "Cabe a cada participante acompanhar e conferir os valores e percentuais pagos e comunicar ao Administrador qualquer inconsistência.",
+            "Ao participar, o participante autoriza a publicação, no site, do seu nome e do valor aportado, para fins de transparência. Números de documentos e dados bancários não são publicados."
+        }),
+        ("Auditoria e revisão de dados", "bi-search", new[]
+        {
+            "Os dados exibidos durante o concurso não são definitivos.",
+            "Em caso de premiação, todos os valores e informações serão auditados e revisados antes da divisão do prêmio e poderão ser corrigidos caso sejam identificadas inconsistências."
+        }),
+        ("Prazo para reclamações", "bi-calendar-check", new[]
+        {
+            "Os participantes terão até 30 (trinta) dias, contados da data do sorteio, para apresentar reclamações ou contestar valores e informações relacionados ao concurso.",
+            "Encerrado esse prazo sem contestação, os valores e informações do concurso serão considerados aceitos."
+        }),
+        ("Foro competente", "bi-bank", new[]
+        {
+            "Fica eleito o foro da comarca de Joinville, Santa Catarina, com renúncia de qualquer outro, por mais privilegiado que seja, para dirimir quaisquer dúvidas ou questões oriundas deste contrato."
+        })
+    };
+}
+
+<section class="bb-card bb-contrato">
+    <div class="bb-card__body">
+        @* Na impressão o cabeçalho da página some; este título o substitui. *@
+        <h1 class="h3 d-none d-print-block mb-3">Contrato de participação</h1>
+        <p class="bb-contrato__preambulo">
+            Este contrato reúne as regras do bolão: como contribuir, como o valor arrecadado
+            vira jogos e como o prêmio é dividido. Ao fazer o seu aporte, você concorda com
+            os termos abaixo.
+        </p>
+
+        <section class="bb-contrato__resumo" aria-labelledby="resumoTitulo">
+            <p class="bb-contrato__resumo-titulo" id="resumoTitulo">Em resumo</p>
+            <ul class="bb-contrato__destaques">
+                <li><strong>85%</strong> do prêmio para os participantes</li>
+                <li><strong>10%</strong> de fundo de reserva; a sobra volta aos participantes</li>
+                <li><strong>5%</strong> do prêmio para o Administrador</li>
+                <li>Até <strong>R$ 400</strong> por participante em cada concurso</li>
+                <li>Contribuições via <strong>PIX</strong></li>
+                <li><strong>30 dias</strong> para reclamações após o sorteio</li>
+            </ul>
+            <p class="bb-hint mb-0">O resumo ajuda na leitura, mas o que vale são as cláusulas abaixo.</p>
+        </section>
+
+        <nav class="bb-contrato__indice bb-nao-imprimir" aria-label="Cláusulas">
+            @for (var i = 0; i < clausulas.Length; i++)
+            {
+                <a href="#clausula-@(i + 1)">@(i + 1). @clausulas[i].Titulo</a>
+            }
+        </nav>
+
+        <ol class="bb-contrato__clausulas">
+            @for (var i = 0; i < clausulas.Length; i++)
+            {
+                var numero = i + 1;
+                var clausula = clausulas[i];
+                <li class="bb-contrato__clausula" id="clausula-@numero">
+                    <h2 class="bb-contrato__titulo">
+                        <span class="bb-contrato__numero" aria-hidden="true">@numero</span>
+                        <span><span class="visually-hidden">Cláusula @numero: </span>@clausula.Titulo</span>
+                        <i class="bi @clausula.Icone bb-contrato__icone" aria-hidden="true"></i>
+                    </h2>
+                    @for (var j = 0; j < clausula.Itens.Length; j++)
+                    {
+                        <p class="bb-contrato__item">
+                            <span class="bb-contrato__subnumero">@numero.@(j + 1).</span>
+                            <span>@clausula.Itens[j]</span>
+                        </p>
+                    }
+                </li>
+            }
+        </ol>
+
+        <div class="bb-contrato__fecho">
+            <p>Ao realizar o aporte, o participante declara ter lido e concordado com todos os termos deste contrato, comprometendo-se a cumpri-los integralmente.</p>
+            <div class="bb-contrato__assinatura">
+                <span class="bb-contrato__linha" aria-hidden="true"></span>
+                <strong>Rafael Sant Anna</strong>
+                <span class="text-body-secondary">Administrador</span>
+                <span class="bb-hint mt-2">Joinville (SC) · versão de @atualizadoEm</span>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mt-4 bb-nao-imprimir">
+            <a class="btn btn-sm btn-outline-primary" asp-action="Index">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                Voltar ao início
+            </a>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()">
+                <i class="bi bi-printer" aria-hidden="true"></i>
+                Imprimir
+            </button>
+        </div>
+    </div>
+</section>
