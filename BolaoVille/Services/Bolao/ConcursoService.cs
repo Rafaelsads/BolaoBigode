@@ -301,11 +301,21 @@ namespace BolaoVille.Services.Bolao
             WhatsApp is { Length: 13 }
                 ? $"({WhatsApp.Substring(2, 2)}) {WhatsApp.Substring(4, 5)}-{WhatsApp.Substring(9)}"
                 : WhatsApp;
+
+        /// <summary>Link do WhatsApp com mensagem pronta pedindo a chave PIX.</summary>
+        public string WhatsAppPedirPix =>
+            $"https://wa.me/{WhatsApp}?text={Uri.EscapeDataString($"Olá! Quero participar do {Nome}. Pode me enviar a chave PIX?")}";
     }
 
+    /// <summary>
+    /// Dados do PIX exibidos ao público. A chave verdadeira (CPF) nunca fica no
+    /// sistema: a tela mostra só a versão mascarada e pede que o interessado
+    /// chame no WhatsApp para receber a chave completa.
+    /// </summary>
     public class PixOptions
     {
-        public string Chave { get; set; }
+        /// <summary>Chave já mascarada para exibição (ex.: ***.291.209-**). Nunca a chave completa.</summary>
+        public string ChaveMascarada { get; set; }
 
         /// <summary>Tipo da chave exibido na tela (CPF, e-mail, telefone, aleatória).</summary>
         public string TipoChave { get; set; }
@@ -314,7 +324,7 @@ namespace BolaoVille.Services.Bolao
 
         public string Banco { get; set; }
 
-        public bool Configurado => !string.IsNullOrWhiteSpace(Chave);
+        public bool Configurado => !string.IsNullOrWhiteSpace(ChaveMascarada);
     }
 
     /// <summary>

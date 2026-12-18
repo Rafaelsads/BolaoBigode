@@ -7,31 +7,33 @@
     <div class="bb-pix__icone" aria-hidden="true"><i class="bi bi-qr-code"></i></div>
 
     <div class="bb-pix__conteudo">
-        <h2 class="bb-pix__titulo" id="pixTitulo">Quer participar? Faça um PIX</h2>
+        <h2 class="bb-pix__titulo" id="pixTitulo">Quer participar? Chame no WhatsApp</h2>
 
         @if (pix.Configurado)
         {
             <p class="mb-2 text-body-secondary">
-                Envie o valor que quiser apostar. Seu nome entra na planilha do próximo concurso
-                pelo extrato do PIX.
+                Mande uma mensagem no WhatsApp que enviamos a chave PIX completa.
+                Depois do PIX, seu nome entra na planilha do próximo concurso pelo extrato.
             </p>
 
             <div class="bb-pix__chave">
                 <div>
                     <span class="bb-pix__rotulo">Chave PIX @(string.IsNullOrWhiteSpace(pix.TipoChave) ? null : $"({pix.TipoChave})")</span>
-                    <strong id="chavePix" class="bb-pix__valor">@pix.Chave</strong>
+                    <strong class="bb-pix__valor">@pix.ChaveMascarada</strong>
                     @if (!string.IsNullOrWhiteSpace(pix.Favorecido))
                     {
                         <span class="bb-pix__rotulo">Favorecido: @pix.Favorecido@(string.IsNullOrWhiteSpace(pix.Banco) ? null : $" · {pix.Banco}")</span>
                     }
                 </div>
-                <div>
-                    <button type="button" class="btn btn-primary" data-bb-copiar="#chavePix">
-                        <i class="bi bi-clipboard" aria-hidden="true"></i>
-                        <span>Copiar chave</span>
-                    </button>
-                    <span class="bb-copiar-feedback d-block mt-1" hidden>Chave copiada!</span>
-                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.WhatsApp))
+                {
+                    <div>
+                        <a class="btn btn-success" href="@Model.WhatsAppPedirPix" target="_blank" rel="noopener">
+                            <i class="bi bi-whatsapp" aria-hidden="true"></i>
+                            <span>Pedir a chave no WhatsApp</span>
+                        </a>
+                    </div>
+                }
             </div>
 
             @if (!string.IsNullOrWhiteSpace(Model.WhatsApp))
