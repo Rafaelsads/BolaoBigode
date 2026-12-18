@@ -205,9 +205,10 @@ public class CarteiraRepositoryTests
         Assert.False(premio.Manual);
         Assert.Equal(21.25m, Extrato("Ana Exemplo").Saldo);
 
-        // Mudanças no concurso não mexem no prêmio já pago.
-        Concursos(r => r.ImportarPix("quina", new[] { Pix("Ana Exemplo", 5m, 3) }));
+        // Com o prêmio pago, o rateio fica travado: um PIX novo mudaria a parte de cada um.
+        Assert.Throws<InvalidOperationException>(() => Concursos(r => r.ImportarPix("quina", new[] { Pix("Ana Exemplo", 5m, 3) })));
         Assert.Equal(21.25m, Extrato("Ana Exemplo").Lancamentos.Single(l => l.Premio).Valor);
+        Assert.Equal(40m, Concursos(r => r.Obter("quina")).TotalRecebido);
 
         // Não paga duas vezes, nem pelo excluir de lançamento manual.
         Assert.Throws<InvalidOperationException>(() => Carteiras(r =>
@@ -330,5 +331,92 @@ public class CarteiraRepositoryTests
     public void Extrato_de_participante_inexistente_e_nulo()
     {
         Assert.Null(Carteiras(r => r.ObterExtrato(12345)));
+    }
+
+    [Fact]
+    public void Premio_pago_trava_o_que_define_o_rateio_ate_desfazer_o_pagamento()
+    {
+        NovoConcurso("quina");
+        Concursos(r => r.ImportarPix("quina", new[] { Pix("Ana Exemplo", 10m, 1), Pix("Bruno Teste", 30m, 2) }));
+        var anaId = Extrato("Ana Exemplo").ParticipanteId;
+        Carteiras(r => r.LancarPremios("quina", new Dictionary<string, decimal> { ["Ana Exemplo"] = 5m, ["Bruno Teste"] = 15m }, null));
+        var pixId = Concursos(r => r.Obter("quina")).Pix.First().Id;
+
+        Assert.Throws<InvalidOperationException>(() => Concursos(r => r.SalvarParticipante("quina", "Ana Exemplo", 3m)));
+        Assert.Throws<InvalidOperationException>(() => Concursos(r => r.SalvarParticipante("quina", "Carla Modelo", 3m)));
+        Assert.Throws<InvalidOperationException>(() => Concursos(r => r.RemoverParticipante("quina", "Ana Exemplo")));
+        Assert.Throws<InvalidOperationException>(() => Concursos(r => r.ExcluirPix("quina", pixId)));
+        Assert.Throws<InvalidOperationException>(() => Concursos(r => r.DefinirSaldosEmConta("quina", new Dictionary<int, decimal> { [anaId] = 1m })));
+        Assert.Throws<InvalidOperationException>(() => Concursos(r => r.DefinirPremiosFaixa("quina", new Dictionary<int, decimal> { [2] = 3m })));
+        Assert.Throws<InvalidOperationException>(() => Concursos(r => r.Excluir("quina")));
+        Assert.Throws<InvalidOperationException>(() => Concursos(r =>
+        {
+            var concurso = r.Obter("quina");
+            concurso.Premio = 999m;
+            r.Salvar(concurso);
+        }));
+
+        // O que não muda a divisão continua livre.
+        Concursos(r =>
+        {
+            var concurso = r.Obter("quina");
+            concurso.Titulo = "Quina de São João";
+            r.Salvar(concurso);
+        });
+
+        var lido = Concursos(r => r.Obter("quina"));
+        Assert.Equal("Quina de São João", lido.Titulo);
+        Assert.Equal(40m, lido.TotalRecebido);
+        Assert.Equal(2, lido.Pix.Count);
+        Assert.Equal(20m, Carteiras(r => r.ObterPagamentoPremio("quina")).Total);
+
+        // Desfeito o pagamento, as alterações voltam a valer.
+        Carteiras(r => r.DesfazerPremios("quina"));
+        Concursos(r => r.SalvarParticipante("quina", "Ana Exemplo", 3m));
+        Assert.Equal(43m, Concursos(r => r.Obter("quina")).TotalRecebido);
+    }
+
+    [Fact]
+    public void Nao_desfaz_premio_ja_usado_em_outro_concurso()
+    {
+        NovoConcurso("quina");
+        NovoConcurso("seguinte");
+        Concursos(r => r.ImportarPix("quina", new[] { Pix("Ana Exemplo", 10m, 1) }));
+        var anaId = Extrato("Ana Exemplo").ParticipanteId;
+        Carteiras(r => r.LancarPremios("quina", new Dictionary<string, decimal> { ["Ana Exemplo"] = 12m }, null));
+
+        // O prêmio vira saldo em conta no concurso seguinte.
+        Concursos(r => r.DefinirSaldosEmConta("seguinte", new Dictionary<int, decimal> { [anaId] = 12m }));
+        Assert.Equal(0m, Carteiras(r => r.ObterSaldo(anaId)));
+
+        var erro = Assert.Throws<InvalidOperationException>(() => Carteiras(r => r.DesfazerPremios("quina")));
+        Assert.Contains("Ana Exemplo", erro.Message);
+        Assert.NotNull(Carteiras(r => r.ObterPagamentoPremio("quina")));
+
+        // Tirando o saldo do concurso seguinte, o pagamento pode ser desfeito.
+        Concursos(r => r.DefinirSaldosEmConta("seguinte", new Dictionary<int, decimal>()));
+        Assert.Equal(1, Carteiras(r => r.DesfazerPremios("quina")));
+        Assert.Equal(0m, Carteiras(r => r.ObterSaldo(anaId)));
+    }
+
+    [Fact]
+    public void Nao_exclui_credito_manual_ja_usado()
+    {
+        NovoConcurso("mega");
+        NovoConcurso("outro");
+        Concursos(r => r.ImportarPix("outro", new[] { Pix("Ana Exemplo", 5m, 1) }));
+        var anaId = Extrato("Ana Exemplo").ParticipanteId;
+        Carteiras(r => r.LancarManual(anaId, new DateTime(2026, 12, 1, 10, 0, 0), "Crédito", 20m));
+        var credito = Extrato("Ana Exemplo").Lancamentos.Single(l => l.Manual);
+        Concursos(r => r.DefinirSaldosEmConta("mega", new Dictionary<int, decimal> { [anaId] = 15m }));
+
+        Assert.Throws<InvalidOperationException>(() => Carteiras(r => r.ExcluirManual(anaId, credito.Id)));
+        Assert.Equal(5m, Carteiras(r => r.ObterSaldo(anaId)));
+
+        // Débito pode ser excluído sempre (só aumenta o saldo).
+        Carteiras(r => r.LancarManual(anaId, new DateTime(2026, 12, 2, 10, 0, 0), "Débito", -5m));
+        var debito = Extrato("Ana Exemplo").Lancamentos.Single(l => l.Tipo == TipoLancamento.Debito);
+        Assert.True(Carteiras(r => r.ExcluirManual(anaId, debito.Id)));
+        Assert.Equal(5m, Carteiras(r => r.ObterSaldo(anaId)));
     }
 }

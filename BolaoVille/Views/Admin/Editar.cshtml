@@ -41,6 +41,15 @@
             </div>
             <div class="bb-card__body">
                 <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                @if (Model.PremioPago)
+                {
+                    <div class="alert alert-info small" role="status">
+                        <i class="bi bi-lock" aria-hidden="true"></i>
+                        O prêmio já foi lançado nas carteiras: prêmio, valor dos jogos, apostas, percentuais, situação,
+                        participantes e PIX ficam travados para o pagamento não ficar diferente da divisão.
+                        Para corrigir algo, use <a href="#pagamento-premio">Desfazer pagamento</a> e lance o prêmio de novo depois.
+                    </div>
+                }
                 <input type="hidden" asp-for="Id" />
 
                 <div class="row g-3">
@@ -329,6 +338,15 @@
                     </h2>
                 </div>
                 <div class="bb-card__body">
+                    @if (Model.PremioPago)
+                    {
+                        <p class="small text-body-secondary">
+                            <i class="bi bi-lock" aria-hidden="true"></i>
+                            O prêmio deste concurso já foi lançado nas carteiras: importe os PIX novos no concurso seguinte.
+                        </p>
+                    }
+                    else
+                    {
                     <form asp-controller="Admin" asp-action="LerExtrato" asp-route-id="@Model.Id"
                           method="post" enctype="multipart/form-data" data-bb-processar>
                         <label for="arquivoExtrato" class="form-label">Extrato da CAIXA (PDF)</label>
@@ -358,6 +376,7 @@
                             Ler extrato
                         </button>
                     </form>
+                    }
 
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top">
                         <span class="small">
@@ -459,7 +478,7 @@
                             @if (premios.Count > 0)
                             {
                                 <form asp-controller="Carteiras" asp-action="LancarPremios" asp-route-concursoId="@Model.Id" method="post"
-                                      class="row g-2 align-items-end"
+                                      class="row g-2 align-items-end" data-bb-processar
                                       data-bb-confirmar="Lançar @totalPremios.ToString("C", cultura) do prêmio na carteira de @premios.Count participante(s)?">
                                     @if (Model.PagamentoExigeConfirmacao)
                                     {
@@ -474,7 +493,8 @@
                                         <div class="col-sm-6">
                                             <label for="premioConfirmado" class="form-label small mb-1">Digite o prêmio recebido para confirmar (R$)</label>
                                             <input id="premioConfirmado" name="premioConfirmado" class="form-control form-control-sm"
-                                                   inputmode="decimal" required autocomplete="off" placeholder="0,00" />
+                                                   inputmode="decimal" required autocomplete="off" placeholder="0,00"
+                                                   pattern="@ValorDigitado.PadraoHtml" title="@ValorDigitado.DicaFormato" />
                                         </div>
                                     }
                                     <div class="col-sm-6">
@@ -563,10 +583,19 @@
 
             <section class="bb-card mt-4 border-danger-subtle">
                 <div class="bb-card__body d-flex flex-wrap align-items-center justify-content-between gap-2">
-                    <span class="small text-body-secondary">Excluir apaga o concurso, os participantes, os PIX e os PDFs.</span>
+                    <span class="small text-body-secondary">
+                        @if (Model.PremioPago)
+                        {
+                            <text>Com o prêmio lançado nas carteiras, o concurso não pode ser excluído (desfaça o pagamento antes).</text>
+                        }
+                        else
+                        {
+                            <text>Excluir apaga o concurso, os participantes, os PIX e os PDFs. Os PIX, o avulso e a aposta saem das carteiras.</text>
+                        }
+                    </span>
                     <form asp-controller="Admin" asp-action="Excluir" asp-route-id="@Model.Id" method="post"
-                          data-bb-confirmar="Excluir definitivamente o concurso @(atual.Titulo)?">
-                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                          data-bb-confirmar="Excluir definitivamente o concurso @(atual.Titulo)? Os PIX dele saem das carteiras dos participantes.">
+                        <button type="submit" class="btn btn-sm btn-outline-danger" disabled="@Model.PremioPago">
                             <i class="bi bi-trash" aria-hidden="true"></i>
                             Excluir concurso
                         </button>
@@ -620,6 +649,7 @@
                                     <td>
                                         <input id="premioFaixa@(faixa)" name="valores[@faixa]" class="form-control form-control-sm text-end"
                                                inputmode="decimal" autocomplete="off"
+                                               pattern="@ValorDigitado.PadraoHtml" title="@ValorDigitado.DicaFormato"
                                                value="@informado?.ToString("N2", cultura)"
                                                placeholder="@(sugerido.HasValue ? sugerido.Value.ToString("N2", cultura) : "Não informado")" />
                                     </td>
@@ -734,7 +764,8 @@
                                     <td class="text-end">@p.ValorPix.ToString("C", cultura)</td>
                                     <td class="text-end" style="max-width: 8rem">
                                         <input form="@formId" type="text" name="valorAvulso" value="@p.ValorAvulso.ToString("N2", cultura)"
-                                               class="form-control form-control-sm text-end" inputmode="decimal" aria-label="Valor avulso de @p.Nome" />
+                                               class="form-control form-control-sm text-end" inputmode="decimal" aria-label="Valor avulso de @p.Nome"
+                                               required pattern="@ValorDigitado.PadraoHtml" title="@ValorDigitado.DicaFormato" autocomplete="off" />
                                     </td>
                                     <td class="text-end">@p.SaldoEmConta.ToString("C", cultura)</td>
                                     <td class="text-end fw-semibold">@p.Apostado.ToString("C", cultura)</td>
@@ -784,7 +815,8 @@
                 </div>
                 <div class="col-6 col-md-3">
                     <label for="novoValor" class="form-label small mb-1">Valor (R$)</label>
-                    <input id="novoValor" name="valorAvulso" class="form-control form-control-sm" inputmode="decimal" value="0,00" />
+                    <input id="novoValor" name="valorAvulso" class="form-control form-control-sm" inputmode="decimal" value="0,00"
+                           required pattern="@ValorDigitado.PadraoHtml" title="@ValorDigitado.DicaFormato" autocomplete="off" />
                 </div>
                 <div class="col-6 col-md-3">
                     <button type="submit" class="btn btn-sm btn-outline-primary w-100">

@@ -27,8 +27,8 @@ namespace BolaoVille.Controllers
         /// <summary>Tela de entrada: PIX para participar e o concurso atual.</summary>
         public IActionResult Index()
         {
-            var lista = _concursos.Listar();
-            var atual = lista.Count > 0 ? lista[0] : null;
+            // Só o concurso em destaque é carregado por inteiro (jogos, PIX, fila).
+            var atual = _concursos.ObterAtual();
             var proximos = _resultados.ListarProximos().ToDictionary(p => p.Loteria);
             var hoje = ProximoConcursoViewModel.HojeNoBrasil();
 
@@ -36,7 +36,7 @@ namespace BolaoVille.Controllers
             {
                 Bolao = _bolao,
                 Atual = atual == null ? null : ConcursoViewModel.Criar(atual, _servico, _resultados),
-                TotalConcursos = lista.Count,
+                TotalConcursos = atual == null ? 0 : _concursos.Contar(),
                 UltimosResultados = CatalogoLoterias.Todas
                     .Select(l => (Loteria: l, Pagina: _resultados.Listar(l.Tipo, 1, 1)))
                     .Where(r => r.Pagina.Itens.Count > 0)

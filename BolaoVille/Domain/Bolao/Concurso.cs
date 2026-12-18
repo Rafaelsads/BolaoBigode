@@ -216,11 +216,15 @@ namespace BolaoVille.Domain.Bolao
     /// <summary>PIX lido do extrato e confirmado pelo administrador para importação.</summary>
     public record PixParaImportar(DateTime DataHora, string Documento, string Historico, string NomeExtrato, string Participante, decimal Valor)
     {
-        /// <summary>Identifica o lançamento no extrato (evita importar duas vezes).</summary>
-        public string Chave => ChavePix(DataHora, Documento, Valor);
+        /// <summary>
+        /// Identifica o lançamento no extrato (evita importar duas vezes). Não
+        /// inclui o valor: ele pode ser corrigido na revisão (erro do OCR), e o
+        /// mesmo extrato lido de novo traria o valor errado como se fosse outro PIX.
+        /// </summary>
+        public string Chave => ChavePix(DataHora, Documento);
 
-        public static string ChavePix(DateTime dataHora, string documento, decimal valor) =>
-            $"{dataHora:yyyyMMddHHmmss}|{documento}|{valor.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}";
+        public static string ChavePix(DateTime dataHora, string documento) =>
+            $"{dataHora:yyyyMMddHHmmss}|{documento?.Trim()}";
     }
 
     /// <summary>Jogo na fila para pagamento.</summary>

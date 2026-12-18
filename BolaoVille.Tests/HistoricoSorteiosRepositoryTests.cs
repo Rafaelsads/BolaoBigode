@@ -4,6 +4,7 @@ using System.Linq;
 using BolaoVille.Data;
 using BolaoVille.Domain.Loterias;
 using BolaoVille.Services.Bolao;
+using BolaoVille.Services.Resultados;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -24,7 +25,7 @@ public class HistoricoSorteiosRepositoryTests
     {
         _banco = banco;
         using var db = _banco.CriarContexto();
-        db.Database.ExecuteSqlRaw("TRUNCATE sorteios RESTART IDENTITY");
+        db.Database.ExecuteSqlRaw("TRUNCATE sorteios, rateios RESTART IDENTITY");
     }
 
     private static HistoricoArquivoRepository Arquivos() => new(DiretorioJogos);
@@ -110,6 +111,30 @@ public class HistoricoSorteiosRepositoryTests
         Assert.True(Executar(r => r.Contem(TipoConcurso.MegaSena, null, new[] { 3, 9, 27, 33, 48, 60 })));
         Assert.False(Executar(r => r.Contem(TipoConcurso.MegaSena, 2951, new[] { 1, 2, 3, 4, 5, 6 })));
         Assert.False(Executar(r => r.Contem(TipoConcurso.Quina, 2950, new[] { 3, 9, 27, 33, 48 })));
+    }
+
+    [Fact]
+    public void Remover_o_ultimo_sorteio_remove_tambem_o_rateio_dele()
+    {
+        Executar(r => r.Importar(TipoConcurso.MegaSena, new[]
+        {
+            new ResultadoOficial(2949, null, new[] { new[] { 1, 2, 3, 4, 5, 6 } })
+            {
+                Rateio = new[] { new RateioOficial(3, "4 acertos", 4, 1, 10, 1000m) }
+            },
+            new ResultadoOficial(2950, null, new[] { new[] { 3, 9, 27, 33, 48, 60 } })
+            {
+                Rateio = new[] { new RateioOficial(3, "4 acertos", 4, 1, 20, 500m) }
+            }
+        }));
+
+        Assert.True(Executar(r => r.RemoverUltimo(TipoConcurso.MegaSena)));
+        Assert.Equal(1, Executar(r => r.ContarComRateio(TipoConcurso.MegaSena)));
+
+        // Digitado de novo, o concurso não herda os prêmios do resultado removido.
+        Executar(r => r.Adicionar(TipoConcurso.MegaSena, new[] { new[] { 4, 10, 28, 34, 49, 59 } }, 2950, null));
+        Assert.Empty(Executar(r => r.ObterConcurso(TipoConcurso.MegaSena, 2950)).Rateio);
+        Assert.Single(Executar(r => r.ObterConcurso(TipoConcurso.MegaSena, 2949)).Rateio);
     }
 
     [Fact]

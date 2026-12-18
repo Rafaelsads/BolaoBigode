@@ -1,6 +1,7 @@
 using BolaoVille.Controllers;
 using BolaoVille.Data;
 using BolaoVille.Domain.Loterias;
+using BolaoVille.Infraestrutura;
 using BolaoVille.Services.Bolao;
 using BolaoVille.Services.Conferencia;
 using BolaoVille.Services.Comprovantes;
@@ -46,7 +47,28 @@ if (atrasDeProxy)
     });
 }
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(opcoes =>
+{
+    // Valores em reais lidos sempre do mesmo jeito no navegador e no servidor ("10.50" = 10,50).
+    opcoes.ModelBinderProviders.Insert(0, new ValorDigitadoBinderProvider());
+
+    // Mensagens de leitura dos formulários em português.
+    var mensagens = opcoes.ModelBindingMessageProvider;
+    mensagens.SetValueMustNotBeNullAccessor(_ => "Informe um valor.");
+    mensagens.SetMissingBindRequiredValueAccessor(campo => $"Informe {campo}.");
+    mensagens.SetMissingKeyOrValueAccessor(() => "Informe um valor.");
+    mensagens.SetMissingRequestBodyRequiredValueAccessor(() => "Os dados do formulário não foram enviados.");
+    mensagens.SetAttemptedValueIsInvalidAccessor((valor, campo) => $"\"{valor}\" não é um valor válido para {campo}.");
+    mensagens.SetNonPropertyAttemptedValueIsInvalidAccessor(valor => $"\"{valor}\" não é um valor válido.");
+    mensagens.SetUnknownValueIsInvalidAccessor(campo => $"O valor informado não é válido para {campo}.");
+    mensagens.SetNonPropertyUnknownValueIsInvalidAccessor(() => "O valor informado não é válido.");
+    mensagens.SetValueIsInvalidAccessor(valor => $"\"{valor}\" não é um valor válido.");
+    mensagens.SetValueMustBeANumberAccessor(campo => $"{campo}: informe um número.");
+    mensagens.SetNonPropertyValueMustBeANumberAccessor(() => "Informe um número.");
+
+    // Campos numéricos, de seleção e de marcar: mensagem de obrigatório em português.
+    opcoes.ModelMetadataDetailsProviders.Add(new CampoObrigatorioProvider());
+});
 
 // Sem isto o Razor escapa todo caractere acentuado (ex.: "&#xE3;" no lugar de "ã").
 builder.Services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(opcoes =>

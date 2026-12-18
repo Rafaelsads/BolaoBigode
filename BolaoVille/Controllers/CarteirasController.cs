@@ -1,4 +1,5 @@
 using BolaoVille.Data;
+using BolaoVille.Domain;
 using BolaoVille.Domain.Bolao;
 using BolaoVille.Services.Bolao;
 using BolaoVille.ViewModels;
@@ -17,7 +18,7 @@ namespace BolaoVille.Controllers
     [Authorize]
     public class CarteirasController : Controller
     {
-        private const decimal ValorMaximo = 9_999_999_999.99m;
+        private const decimal ValorMaximo = ValorDigitado.ValorMaximo;
 
         private readonly ICarteiraRepository _carteiras;
         private readonly IConcursoRepository _concursos;
@@ -60,14 +61,18 @@ namespace BolaoVille.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Lancar([Bind(Prefix = "Novo")] LancamentoManualViewModel modelo)
         {
-            if (modelo.Valor is not > 0 || modelo.Valor > ValorMaximo)
+            var valorInvalido = ModelState.TryGetValue("Novo.Valor", out var lido) && lido.Errors.Count > 0;
+
+            if (!valorInvalido && (modelo.Valor is not > 0 || modelo.Valor > ValorMaximo))
             {
                 ModelState.AddModelError(nameof(modelo.Valor), "Informe um valor maior que zero.");
             }
 
             if (!ModelState.IsValid)
             {
-                TempData["Erro"] = "Confira os dados do lançamento: valor maior que zero, data válida e descrição de até 200 caracteres.";
+                TempData["Erro"] = valorInvalido
+                    ? $"Lançamento não feito: {lido.Errors[0].ErrorMessage}"
+                    : "Confira os dados do lançamento: valor maior que zero, data válida e descrição de até 200 caracteres.";
                 return RedirectToAction(nameof(Participante), new { id = modelo.ParticipanteId });
             }
 
@@ -77,6 +82,12 @@ namespace BolaoVille.Controllers
             {
                 _carteiras.LancarManual(modelo.ParticipanteId, modelo.Data ?? CarteiraRepository.AgoraNoBrasil(), modelo.Descricao, valor);
                 TempData["Mensagem"] = (modelo.Entrada ? "Crédito" : "Débito") + $" de {Math.Abs(valor):C} lançado.";
+
+                var saldo = _carteiras.ObterSaldo(modelo.ParticipanteId);
+                if (valor < 0 && saldo < 0)
+                {
+                    TempData["Erro"] = $"Atenção: o débito deixou a carteira negativa ({saldo:C}). Se foi engano, exclua o lançamento.";
+                }
             }
             catch (InvalidOperationException ex)
             {
@@ -90,13 +101,20 @@ namespace BolaoVille.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult ExcluirLancamento(int id, long lancamentoId)
         {
-            if (_carteiras.ExcluirManual(id, lancamentoId))
+            try
             {
-                TempData["Mensagem"] = "Lançamento excluído.";
+                if (_carteiras.ExcluirManual(id, lancamentoId))
+                {
+                    TempData["Mensagem"] = "Lançamento excluído.";
+                }
+                else
+                {
+                    TempData["Erro"] = "Só os lançamentos manuais podem ser excluídos aqui. PIX, avulso e apostas acompanham o concurso; o prêmio sai pelo botão Desfazer pagamento.";
+                }
             }
-            else
+            catch (InvalidOperationException ex)
             {
-                TempData["Erro"] = "Só os lançamentos manuais podem ser excluídos aqui. PIX, avulso e apostas acompanham o concurso; o prêmio sai pelo botão Desfazer pagamento.";
+                TempData["Erro"] = ex.Message;
             }
 
             return RedirectToAction(nameof(Participante), new { id });
@@ -110,12 +128,12 @@ namespace BolaoVille.Controllers
         /// Credita na carteira de cada participante a parte dele no prêmio do
         /// concurso encerrado (proporcional à cota: aposta + saldo em conta).
         /// </summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
         /// <param name="premioConfirmado">
         /// Valor do prêmio digitado pelo administrador; obrigatório (e igual ao
         /// Prêmio do concurso) quando não há conferência completa dos jogos.
         /// </param>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult LancarPremios(string concursoId, decimal? premioConfirmado)
         {
             var concurso = _concursos.Obter(concursoId);
@@ -139,8 +157,10 @@ namespace BolaoVille.Controllers
 
             if (ConcursoService.PagamentoExigeConfirmacao(conferencia) && premioConfirmado != concurso.Premio)
             {
-                TempData["Erro"] = $"O valor digitado não confere com o Prêmio do concurso ({concurso.Premio:C}). " +
-                    "Se o bolão recebeu outro valor, corrija o campo Prêmio e salve o concurso antes de lançar.";
+                TempData["Erro"] = ModelState.TryGetValue(nameof(premioConfirmado), out var lido) && lido.Errors.Count > 0
+                    ? $"Pagamento não lançado: {lido.Errors[0].ErrorMessage}"
+                    : $"O valor digitado não confere com o Prêmio do concurso ({concurso.Premio:C}). " +
+                        "Se o bolão recebeu outro valor, corrija o campo Prêmio e salve o concurso antes de lançar.";
                 return VoltarAoConcurso(concurso.Id);
             }
 
@@ -170,15 +190,22 @@ namespace BolaoVille.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult DesfazerPremios(string concursoId, int? participanteId)
         {
-            var removidos = _carteiras.DesfazerPremios(concursoId);
+            try
+            {
+                var removidos = _carteiras.DesfazerPremios(concursoId);
 
-            if (removidos > 0)
-            {
-                TempData["Mensagem"] = $"Pagamento do prêmio desfeito: {removidos} lançamento(s) removido(s) das carteiras.";
+                if (removidos > 0)
+                {
+                    TempData["Mensagem"] = $"Pagamento do prêmio desfeito: {removidos} lançamento(s) removido(s) das carteiras.";
+                }
+                else
+                {
+                    TempData["Erro"] = "Não há pagamento de prêmio lançado para este concurso.";
+                }
             }
-            else
+            catch (InvalidOperationException ex)
             {
-                TempData["Erro"] = "Não há pagamento de prêmio lançado para este concurso.";
+                TempData["Erro"] = ex.Message;
             }
 
             return participanteId.HasValue

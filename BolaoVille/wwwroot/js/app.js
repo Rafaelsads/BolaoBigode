@@ -134,8 +134,16 @@
           return;
         }
 
-        botao.disabled = true;
-        botao.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Processando...';
+        // Evita o envio em dobro (ex.: duplo clique em "Lançar"). Fica para depois
+        // dos outros tratadores: se a confirmação for cancelada, o botão não trava.
+        window.setTimeout(function () {
+          if (evento.defaultPrevented) {
+            return;
+          }
+
+          botao.disabled = true;
+          botao.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Processando...';
+        }, 0);
       });
     });
   }

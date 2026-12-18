@@ -2,6 +2,7 @@ using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Conferencia;
 using BolaoVille.Domain.Loterias;
 using BolaoVille.Services.Bolao;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -176,6 +177,9 @@ namespace BolaoVille.ViewModels
         /// <summary>Sem conferência completa: o administrador digita o valor do prêmio para confirmar.</summary>
         public bool PagamentoExigeConfirmacao { get; set; }
 
+        /// <summary>Prêmio já lançado nas carteiras: valores, participantes e PIX ficam travados.</summary>
+        public bool PremioPago => PagamentoPremio != null;
+
         /// <summary>A área de pagamento do prêmio aparece nos concursos encerrados com prêmio.</summary>
         public bool ExibePagamentoPremio =>
             !Novo && Atual is { Situacao: SituacaoConcurso.Encerrado, Premio: > 0 } || PagamentoPremio != null;
@@ -295,10 +299,18 @@ namespace BolaoVille.ViewModels
 
         public List<string> LinhasNaoReconhecidas { get; set; } = new();
 
+        /// <summary>Motivo de a importação não ter sido feita (PIX marcados com problema).</summary>
+        [BindNever]
+        public string Erro { get; set; }
+
         public int ComDivergencia => Linhas.Count(l => l.SaldoConfere == false);
     }
 
-    /// <summary>Uma linha da revisão; os campos editáveis voltam no POST.</summary>
+    /// <summary>
+    /// Uma linha da revisão. Os dados do extrato vão em campos ocultos e voltam
+    /// no POST com o nome e o valor (editáveis), para a revisão poder ser
+    /// mostrada de novo quando algum PIX marcado tem problema.
+    /// </summary>
     public class LinhaPixRevisao
     {
         public bool Selecionado { get; set; }
@@ -319,7 +331,16 @@ namespace BolaoVille.ViewModels
         public bool? SaldoConfere { get; set; }
 
         /// <summary>Título do concurso em que este PIX já foi importado, se houver.</summary>
+        [BindNever]
         public string JaImportadoEm { get; set; }
+
+        /// <summary>O nome não é de nenhum participante cadastrado: a importação cria um novo.</summary>
+        [BindNever]
+        public bool ParticipanteNovo { get; set; }
+
+        /// <summary>Problema que impediu a importação (valor ou nome inválido).</summary>
+        [BindNever]
+        public string Problema { get; set; }
     }
 
     /// <summary>Planilha do concurso, no mesmo formato da que é enviada ao grupo.</summary>

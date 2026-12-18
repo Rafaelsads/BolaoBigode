@@ -216,8 +216,79 @@ public class ConcursoRepositoryTests
 
         var ja = Executar(r => r.PixJaImportados(new[] { Pix("Ana Exemplo", 30m, 1), Pix("Ana Exemplo", 30m, 2) }));
 
-        Assert.Single(ja);
-        Assert.Equal("Concurso mega", ja[Pix("Ana Exemplo", 30m, 1).Chave]);
+        Assert.Equal(new[] { "Concurso mega", null }, ja);
+    }
+
+    [Fact]
+    public void Pix_com_valor_corrigido_na_revisao_nao_e_importado_de_novo()
+    {
+        // O OCR leu 80,00; o administrador corrigiu para 50,00 e importou.
+        Executar(r => r.Salvar(NovoConcurso("mega")));
+        Executar(r => r.ImportarPix("mega", new[] { Pix("Ana Exemplo", 50m, 1) }));
+
+        // O mesmo extrato lido de novo traz o valor errado do OCR: é o mesmo lançamento.
+        Assert.Equal(new[] { "Concurso mega" }, Executar(r => r.PixJaImportados(new[] { Pix("Ana Exemplo", 80m, 1) })));
+        var resultado = Executar(r => r.ImportarPix("mega", new[] { Pix("Ana Exemplo", 80m, 1) }));
+
+        Assert.Equal(new ResultadoImportacaoPix(0, 1, 0m), resultado);
+        Assert.Equal(50m, Executar(r => r.Obter("mega")).TotalRecebido);
+    }
+
+    [Fact]
+    public void Dois_pix_no_mesmo_segundo_sao_reconhecidos_cada_um_pelo_valor()
+    {
+        // O nº do documento do extrato é dia/hora/minuto: dois PIX no mesmo segundo têm a mesma chave.
+        Executar(r => r.Salvar(NovoConcurso("mega")));
+        Executar(r => r.ImportarPix("mega", new[] { Pix("Ana Exemplo", 10m, 1) }));
+
+        var ja = Executar(r => r.PixJaImportados(new[] { Pix("Bruno Teste", 25m, 1), Pix("Ana Exemplo", 10m, 1) }));
+        Assert.Equal(new[] { null, "Concurso mega" }, ja);
+
+        Executar(r => r.ImportarPix("mega", new[] { Pix("Ana Exemplo", 10m, 1), Pix("Bruno Teste", 25m, 1) }));
+        Assert.Equal(35m, Executar(r => r.Obter("mega")).TotalRecebido);
+    }
+
+    [Fact]
+    public void Reconhece_o_participante_pelo_nome_cortado_do_extrato_e_pelos_pix_anteriores()
+    {
+        Executar(r => r.Salvar(NovoConcurso("mega")));
+        Executar(r => r.SalvarParticipante("mega", "Ana Exemplo da Silva", 10m));
+        Executar(r => r.SalvarParticipante("mega", "Ana Paula", 10m));
+        // PIX com o nome do extrato atribuído, na revisão, a outro nome.
+        Executar(r => r.ImportarPix("mega", new[]
+        {
+            new PixParaImportar(new DateTime(2026, 11, 27, 13, 5, 0), "270005", "CRED PIX CHAVE", "Bruno T Souza", "Bruno Teste", 5m)
+        }));
+
+        var reconhecidos = Executar(r => r.ReconhecerParticipantes(new[] { "Ana Exemplo da Sil", "Bruno T Souza", "ANA PAULA", "Ana", "Carla Nova" }));
+
+        Assert.Equal("Ana Exemplo da Silva", reconhecidos["Ana Exemplo da Sil"]);   // a Caixa corta em 18 letras
+        Assert.Equal("Bruno Teste", reconhecidos["Bruno T Souza"]);                 // como na importação anterior
+        Assert.Equal("Ana Paula", reconhecidos["ANA PAULA"]);
+        Assert.Null(reconhecidos["Ana"]);                                            // nome curto não é cortado
+        Assert.Null(reconhecidos["Carla Nova"]);
+
+        Assert.Equal(new HashSet<string> { "ana paula", "bruno teste" },
+            Executar(r => r.NomesCadastrados(new[] { "Ana Paula", "BRUNO TESTE", "Carla Nova" })).ToHashSet());
+    }
+
+    [Fact]
+    public void Mesma_compra_ou_mesmo_pdf_nao_entram_duas_vezes()
+    {
+        Executar(r => r.Salvar(NovoConcurso("mega")));
+        Executar(r => r.AdicionarComprovante("mega", "a.pdf", Pdf(), "111", new[] { "1,2,3,4,5,6" }));
+        Executar(r => r.AdicionarComprovante("mega", "sem-numero.pdf", new MemoryStream(new byte[] { 1, 2, 3 }), null, new[] { "7,8,9,10,11,12" }));
+
+        Assert.Throws<InvalidOperationException>(() =>
+            Executar(r => r.AdicionarComprovante("mega", "a-de-novo.pdf", Pdf(), "111", new[] { "1,2,3,4,5,6" })));
+        Assert.Throws<InvalidOperationException>(() =>
+            Executar(r => r.AdicionarComprovante("mega", "copia.pdf", new MemoryStream(new byte[] { 1, 2, 3 }), null, new[] { "7,8,9,10,11,12" })));
+
+        Assert.Equal(2, Executar(r => r.Obter("mega")).Jogos.Count);
+
+        // Outro arquivo sem número, do mesmo tamanho, entra normalmente.
+        Executar(r => r.AdicionarComprovante("mega", "outro.pdf", new MemoryStream(new byte[] { 1, 2, 4 }), null, new[] { "13,14,15,16,17,18" }));
+        Assert.Equal(3, Executar(r => r.Obter("mega")).Jogos.Count);
     }
 
     [Fact]

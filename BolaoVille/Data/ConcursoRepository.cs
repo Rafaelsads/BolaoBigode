@@ -1,4 +1,5 @@
 using BolaoVille.Domain.Bolao;
+using BolaoVille.Domain.Carteiras;
 using BolaoVille.Domain.Loterias;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -24,11 +25,24 @@ namespace BolaoVille.Data
     /// <param name="JaPagos">Jogos novos que já constavam em comprovante enviado (entraram pagos).</param>
     public record ResultadoFila(int Adicionados, int JaNaFila, int JaPagos);
 
-    /// <summary>Armazenamento dos concursos do bolão, participantes, PIX e comprovantes.</summary>
+    /// <summary>
+    /// Armazenamento dos concursos do bolão, participantes, PIX e comprovantes.
+    /// </summary>
+    /// <remarks>
+    /// Depois que o prêmio de um concurso é lançado nas carteiras, o rateio
+    /// fica travado: participantes, PIX, valores, percentuais e situação não
+    /// mudam mais (as operações lançam <see cref="InvalidOperationException"/>
+    /// com a mensagem para o usuário) até o pagamento ser desfeito.
+    /// </remarks>
     public interface IConcursoRepository
     {
         /// <summary>Concursos do sorteio mais recente para o mais antigo.</summary>
         IReadOnlyList<Concurso> Listar();
+
+        /// <summary>Identificadores (da URL) de todos os concursos.</summary>
+        IReadOnlyList<string> ListarIds();
+
+        int Contar();
 
         /// <summary>Retorna <c>null</c> quando o concurso não existe.</summary>
         Concurso Obter(string id);
@@ -40,17 +54,35 @@ namespace BolaoVille.Data
         /// Cria ou atualiza os dados do concurso. Participantes, PIX e
         /// comprovantes (com os jogos lidos deles) têm operações próprias.
         /// </summary>
+        /// <exception cref="InvalidOperationException">Prêmio já pago e mudança em valor, percentual, situação ou modalidade.</exception>
         void Salvar(Concurso concurso);
 
+        /// <exception cref="InvalidOperationException">Prêmio do concurso já pago nas carteiras.</exception>
         void Excluir(string id);
 
         // Participantes e PIX ------------------------------------------------
 
         /// <summary>
-        /// Dos PIX informados (por <see cref="PixParaImportar.Chave"/>), quais já
-        /// foram importados e em qual concurso (título).
+        /// Para cada PIX informado (na mesma ordem), o título do concurso em
+        /// que já foi importado, ou <c>null</c> se ainda não foi. O lançamento
+        /// do extrato é reconhecido pela data, hora e documento, mesmo que o
+        /// valor tenha sido corrigido na revisão.
         /// </summary>
-        IReadOnlyDictionary<string, string> PixJaImportados(IEnumerable<PixParaImportar> pix);
+        IReadOnlyList<string> PixJaImportados(IReadOnlyList<PixParaImportar> pix);
+
+        /// <summary>
+        /// Participante já cadastrado de cada nome lido do extrato (o mesmo
+        /// nome, o participante que recebeu PIX com esse nome antes ou o único
+        /// cujo nome começa por ele, já que a Caixa corta o nome em 18 letras);
+        /// <c>null</c> quando seria um participante novo.
+        /// </summary>
+        IReadOnlyDictionary<string, string> ReconhecerParticipantes(IEnumerable<string> nomes);
+
+        /// <summary>
+        /// Dos nomes informados, os já cadastrados como participante, na forma
+        /// de <see cref="ConcursoRepository.NormalizarNome"/> (sem acentos e em minúsculas).
+        /// </summary>
+        IReadOnlySet<string> NomesCadastrados(IEnumerable<string> nomes);
 
         /// <summary>Importa os PIX, ignorando os já importados, e atualiza o total de cada participante.</summary>
         ResultadoImportacaoPix ImportarPix(string id, IReadOnlyList<PixParaImportar> pix);
@@ -80,6 +112,10 @@ namespace BolaoVille.Data
         /// marca como pagos os jogos da fila com as mesmas dezenas e devolve os
         /// dados do comprovante criado.
         /// </summary>
+        /// <exception cref="InvalidOperationException">
+        /// A mesma compra (nº da compra) ou o mesmo arquivo já foi enviado ao concurso:
+        /// os jogos contariam em dobro na conferência.
+        /// </exception>
         Comprovante AdicionarComprovante(string id, string nomeOriginal, Stream conteudo,
             string numeroCompra = null, IReadOnlyList<string> jogos = null);
 
@@ -115,6 +151,7 @@ namespace BolaoVille.Data
         /// Substitui os valores de prêmio por faixa (acertos → valor). Faixas
         /// ausentes deixam de ter valor informado.
         /// </summary>
+        /// <exception cref="InvalidOperationException">Prêmio do concurso já pago nas carteiras.</exception>
         void DefinirPremiosFaixa(string id, IReadOnlyDictionary<int, decimal> valores);
     }
 
@@ -123,6 +160,12 @@ namespace BolaoVille.Data
     {
         private static readonly Regex IdValido = new("^[a-z0-9][a-z0-9-]{0,79}$", RegexOptions.Compiled);
         private static readonly Regex ArquivoValido = new("^([a-f0-9]{32})\\.pdf$", RegexOptions.Compiled);
+
+        /// <summary>
+        /// A Caixa corta o nome do pagador em 18 caracteres. A partir deste
+        /// tamanho, o nome do extrato pode ser o começo de um nome maior.
+        /// </summary>
+        private const int TamanhoNomeCortadoNoExtrato = 15;
 
         private readonly BolaoDbContext _db;
 
@@ -141,6 +184,10 @@ namespace BolaoVille.Data
                 .AsEnumerable()
                 .Select(ParaDominio)
                 .ToList();
+
+        public IReadOnlyList<string> ListarIds() => _db.Concursos.Select(c => c.Slug).ToList();
+
+        public int Contar() => _db.Concursos.Count();
 
         public Concurso Obter(string id)
         {
@@ -183,6 +230,10 @@ namespace BolaoVille.Data
                 entidade = new ConcursoEntidade { Slug = concurso.Id, CriadoEm = agora, LancaNaCarteira = true };
                 _db.Concursos.Add(entidade);
             }
+            else if (MudaORateio(entidade, concurso))
+            {
+                GarantirPremioNaoPago(entidade, "o prêmio, o valor de cada jogo, as apostas, os percentuais, a situação e a modalidade");
+            }
 
             entidade.Titulo = concurso.Titulo;
             entidade.Loteria = concurso.Loteria;
@@ -204,41 +255,211 @@ namespace BolaoVille.Data
             concurso.LancaNaCarteira = entidade.LancaNaCarteira;
         }
 
+        /// <summary>Campos que entram na divisão do prêmio (e no que já foi pago nas carteiras).</summary>
+        private static bool MudaORateio(ConcursoEntidade atual, Concurso novo) =>
+            atual.Loteria != novo.Loteria
+            || atual.Situacao != novo.Situacao
+            || atual.Premio != novo.Premio
+            || atual.ValorPorJogo != novo.ValorPorJogo
+            || atual.ApostasEfetivadas != novo.ApostasEfetivadas
+            || atual.PercentualAdministrador != novo.PercentualAdministrador
+            || atual.PercentualReserva != novo.PercentualReserva;
+
         public void Excluir(string id)
         {
-            if (IdEhValido(id))
+            var concurso = IdEhValido(id) ? _db.Concursos.FirstOrDefault(c => c.Slug == id) : null;
+
+            if (concurso == null)
             {
-                _db.Concursos.Where(c => c.Slug == id).ExecuteDelete();
+                return;
+            }
+
+            // Excluir apagaria das carteiras o prêmio já creditado (e talvez já usado em outro concurso).
+            GarantirPremioNaoPago(concurso, "o concurso");
+            _db.Concursos.Where(c => c.Id == concurso.Id).ExecuteDelete();
+        }
+
+        /// <summary>
+        /// Depois de o prêmio ser lançado nas carteiras, o que define a parte de
+        /// cada um não pode mudar: o pagamento ficaria diferente do rateio.
+        /// </summary>
+        /// <param name="oQue">O que seria alterado (para a mensagem).</param>
+        private void GarantirPremioNaoPago(ConcursoEntidade concurso, string oQue)
+        {
+            if (_db.LancamentosCarteira.Any(l => l.ConcursoId == concurso.Id && l.Tipo == TipoLancamento.PremioConcurso))
+            {
+                throw new InvalidOperationException(
+                    $"O prêmio de {concurso.Titulo} já foi lançado nas carteiras, então não dá para alterar {oQue}: " +
+                    "o pagamento ficaria diferente da divisão do prêmio. Se precisar corrigir, use \"Desfazer pagamento\" " +
+                    "(em Pagamento do prêmio), faça a correção e lance o prêmio de novo.");
             }
         }
+
+        /// <summary>
+        /// Executa as alterações em uma transação: tudo ou nada (PIX, aposta e
+        /// carteira nunca ficam pela metade). Usa a estratégia de repetição do
+        /// Npgsql, que exige transações dentro dela; o rastreamento é limpo a
+        /// cada tentativa para não gravar em dobro o que ficou da anterior.
+        /// </summary>
+        private T EmTransacao<T>(Func<T> acao)
+        {
+            return _db.Database.CreateExecutionStrategy().Execute(() =>
+            {
+                _db.ChangeTracker.Clear();
+                using var transacao = _db.Database.BeginTransaction();
+                var resultado = acao();
+                transacao.Commit();
+                return resultado;
+            });
+        }
+
+        private void EmTransacao(Action acao) => EmTransacao(() => { acao(); return 0; });
+
+        private static bool ViolouUnicidade(DbUpdateException ex) =>
+            ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 
         // ------------------------------------------------------------------
         // Participantes e PIX
         // ------------------------------------------------------------------
 
-        public IReadOnlyDictionary<string, string> PixJaImportados(IEnumerable<PixParaImportar> pix)
+        public IReadOnlyList<string> PixJaImportados(IReadOnlyList<PixParaImportar> pix)
         {
-            var datas = pix.Select(p => p.DataHora).Distinct().ToList();
+            ArgumentNullException.ThrowIfNull(pix);
 
-            return _db.PixRecebidos
+            var datas = pix.Select(p => DateTime.SpecifyKind(p.DataHora, DateTimeKind.Unspecified)).Distinct().ToList();
+            var gravados = _db.PixRecebidos
                 .AsNoTracking()
                 .Where(p => datas.Contains(p.DataHora))
                 .Select(p => new { p.DataHora, p.Documento, p.Valor, p.Concurso.Titulo })
                 .AsEnumerable()
-                .GroupBy(p => PixParaImportar.ChavePix(p.DataHora, p.Documento, p.Valor))
-                .ToDictionary(g => g.Key, g => g.First().Titulo);
+                .GroupBy(p => PixParaImportar.ChavePix(p.DataHora, p.Documento))
+                .ToDictionary(g => g.Key, g => g.Select(p => (p.Valor, p.Titulo)).ToList());
+
+            var resultado = new string[pix.Count];
+
+            // No extrato, o nº do documento é dia/hora/minuto: dois PIX no mesmo
+            // segundo têm a mesma chave. Cada PIX gravado reconhece um só do
+            // extrato: primeiro o de mesmo valor, depois (valor corrigido na
+            // revisão) o próximo da mesma chave.
+            foreach (var grupo in pix.Select((p, i) => (Pix: p, Indice: i)).GroupBy(x => x.Pix.Chave))
+            {
+                if (!gravados.TryGetValue(grupo.Key, out var livres))
+                {
+                    continue;
+                }
+
+                var semValorIgual = new List<int>();
+
+                foreach (var (item, indice) in grupo)
+                {
+                    var igual = livres.FindIndex(g => g.Valor == item.Valor);
+
+                    if (igual >= 0)
+                    {
+                        resultado[indice] = livres[igual].Titulo;
+                        livres.RemoveAt(igual);
+                    }
+                    else
+                    {
+                        semValorIgual.Add(indice);
+                    }
+                }
+
+                foreach (var indice in semValorIgual.Take(livres.Count))
+                {
+                    resultado[indice] = livres[0].Titulo;
+                    livres.RemoveAt(0);
+                }
+            }
+
+            return resultado;
+        }
+
+        public IReadOnlyDictionary<string, string> ReconhecerParticipantes(IEnumerable<string> nomes)
+        {
+            var pedidos = (nomes ?? Enumerable.Empty<string>()).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().ToList();
+            var resultado = new Dictionary<string, string>();
+
+            if (pedidos.Count == 0)
+            {
+                return resultado;
+            }
+
+            var participantes = _db.Participantes.AsNoTracking().Select(p => new { p.Id, p.Nome, p.NomeNormalizado }).ToList();
+            var porNormalizado = participantes.ToDictionary(p => p.NomeNormalizado, p => p.Nome);
+            var porId = participantes.ToDictionary(p => p.Id, p => p.Nome);
+
+            // Quem recebeu, por último, os PIX com cada nome do extrato (a correção feita na revisão vale de novo).
+            var anteriores = _db.PixRecebidos
+                .AsNoTracking()
+                .GroupBy(p => new { p.NomeExtrato, p.ParticipanteId })
+                .Select(g => new { g.Key.NomeExtrato, g.Key.ParticipanteId, Ultimo = g.Max(p => p.ImportadoEm) })
+                .AsEnumerable()
+                .GroupBy(p => NormalizarNome(p.NomeExtrato))
+                .ToDictionary(g => g.Key, g => porId[g.OrderByDescending(p => p.Ultimo).First().ParticipanteId]);
+
+            foreach (var nome in pedidos)
+            {
+                var normalizado = NormalizarNome(nome);
+
+                // Nome no limite do extrato pode ter sido cortado ("Ana Exemplo da Sil"); nome curto é o nome todo.
+                var comecaCom = normalizado.Length >= TamanhoNomeCortadoNoExtrato
+                    ? participantes.Where(p => p.NomeNormalizado.StartsWith(normalizado, StringComparison.Ordinal)).Take(2).ToList()
+                    : new();
+
+                resultado[nome] = anteriores.TryGetValue(normalizado, out var anterior) ? anterior
+                    : porNormalizado.TryGetValue(normalizado, out var mesmoNome) ? mesmoNome
+                    : comecaCom.Count == 1 ? comecaCom[0].Nome
+                    : null;
+            }
+
+            return resultado;
+        }
+
+        public IReadOnlySet<string> NomesCadastrados(IEnumerable<string> nomes)
+        {
+            var normalizados = (nomes ?? Enumerable.Empty<string>())
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Select(NormalizarNome)
+                .Distinct()
+                .ToList();
+
+            return _db.Participantes
+                .Where(p => normalizados.Contains(p.NomeNormalizado))
+                .Select(p => p.NomeNormalizado)
+                .AsEnumerable()
+                .ToHashSet();
         }
 
         public ResultadoImportacaoPix ImportarPix(string id, IReadOnlyList<PixParaImportar> pix)
         {
+            ArgumentNullException.ThrowIfNull(pix);
+
+            try
+            {
+                return EmTransacao(() => ImportarPixNaTransacao(id, pix));
+            }
+            catch (DbUpdateException ex) when (ViolouUnicidade(ex))
+            {
+                throw new InvalidOperationException(
+                    "Algum destes PIX foi importado ao mesmo tempo por outro envio. Nada foi importado agora: leia o extrato de novo.");
+            }
+        }
+
+        private ResultadoImportacaoPix ImportarPixNaTransacao(string id, IReadOnlyList<PixParaImportar> pix)
+        {
             var concurso = ObterEntidade(id);
-            var jaImportados = PixJaImportados(pix);
-            var agora = DateTime.UtcNow;
-            var novos = pix
-                .Where(p => p.Valor > 0 && !string.IsNullOrWhiteSpace(p.Participante) && !jaImportados.ContainsKey(p.Chave))
-                .GroupBy(p => p.Chave)
+            GarantirPremioNaoPago(concurso, "os PIX");
+
+            // A mesma linha do extrato enviada duas vezes conta uma vez só.
+            var validos = pix
+                .Where(p => p.Valor > 0 && !string.IsNullOrWhiteSpace(p.Participante) && !string.IsNullOrWhiteSpace(p.Documento))
+                .GroupBy(p => (p.Chave, p.Valor))
                 .Select(g => g.First())
                 .ToList();
+            var jaImportados = PixJaImportados(validos);
+            var novos = validos.Where((_, i) => jaImportados[i] == null).ToList();
+            var agora = DateTime.UtcNow;
 
             var participantes = ObterOuCriarParticipantes(novos.Select(p => p.Participante), agora);
 
@@ -249,9 +470,9 @@ namespace BolaoVille.Data
                     ConcursoId = concurso.Id,
                     Participante = participantes[NormalizarNome(item.Participante)],
                     DataHora = DateTime.SpecifyKind(item.DataHora, DateTimeKind.Unspecified),
-                    Documento = item.Documento,
-                    Historico = item.Historico ?? "PIX",
-                    NomeExtrato = string.IsNullOrWhiteSpace(item.NomeExtrato) ? item.Participante.Trim() : item.NomeExtrato.Trim(),
+                    Documento = Limitar(item.Documento.Trim(), 20),
+                    Historico = Limitar(string.IsNullOrWhiteSpace(item.Historico) ? "PIX" : item.Historico.Trim(), 60),
+                    NomeExtrato = Limitar(string.IsNullOrWhiteSpace(item.NomeExtrato) ? item.Participante.Trim() : item.NomeExtrato.Trim(), 120),
                     Valor = item.Valor,
                     ImportadoEm = agora
                 });
@@ -263,19 +484,20 @@ namespace BolaoVille.Data
             return new ResultadoImportacaoPix(novos.Count, pix.Count - novos.Count, novos.Sum(p => p.Valor));
         }
 
-        public void ExcluirPix(string id, long pixId)
+        public void ExcluirPix(string id, long pixId) => EmTransacao(() =>
         {
-            var pix = _db.PixRecebidos.FirstOrDefault(p => p.Id == pixId && p.Concurso.Slug == id);
+            var pix = IdEhValido(id) ? _db.PixRecebidos.Include(p => p.Concurso).FirstOrDefault(p => p.Id == pixId && p.Concurso.Slug == id) : null;
 
             if (pix == null)
             {
                 return;
             }
 
+            GarantirPremioNaoPago(pix.Concurso, "os PIX");
             _db.PixRecebidos.Remove(pix);
             _db.SaveChanges();
             RecalcularApostas(pix.ConcursoId, new[] { pix.ParticipanteId });
-        }
+        });
 
         public void SalvarParticipante(string id, string nome, decimal valorAvulso)
         {
@@ -284,67 +506,77 @@ namespace BolaoVille.Data
                 throw new ArgumentException("Informe o nome do participante.", nameof(nome));
             }
 
-            var concurso = ObterEntidade(id);
-            var participante = ObterOuCriarParticipantes(new[] { nome }, DateTime.UtcNow).Values.Single();
-            _db.SaveChanges();
-
-            var aposta = _db.Apostas.FirstOrDefault(a => a.ConcursoId == concurso.Id && a.ParticipanteId == participante.Id);
-
-            if (aposta == null)
+            EmTransacao(() =>
             {
-                aposta = new ApostaEntidade { ConcursoId = concurso.Id, ParticipanteId = participante.Id };
-                _db.Apostas.Add(aposta);
-            }
+                var concurso = ObterEntidade(id);
+                GarantirPremioNaoPago(concurso, "os participantes");
 
-            aposta.ValorAvulso = Math.Max(0, valorAvulso);
-            aposta.Valor = aposta.ValorAvulso + _db.PixRecebidos
-                .Where(p => p.ConcursoId == concurso.Id && p.ParticipanteId == participante.Id)
-                .Sum(p => p.Valor);
+                var participante = ObterOuCriarParticipantes(new[] { nome }, DateTime.UtcNow).Values.Single();
+                _db.SaveChanges();
 
-            if (aposta.Valor <= 0 && aposta.SaldoEmConta <= 0)
-            {
-                _db.Apostas.Remove(aposta);
-            }
+                var aposta = _db.Apostas.FirstOrDefault(a => a.ConcursoId == concurso.Id && a.ParticipanteId == participante.Id);
 
-            _db.SaveChanges();
-            AtualizarCarteiras(concurso.Id, new[] { participante.Id });
+                if (aposta == null)
+                {
+                    aposta = new ApostaEntidade { ConcursoId = concurso.Id, ParticipanteId = participante.Id };
+                    _db.Apostas.Add(aposta);
+                }
+
+                aposta.ValorAvulso = Math.Max(0, valorAvulso);
+                aposta.Valor = aposta.ValorAvulso + _db.PixRecebidos
+                    .Where(p => p.ConcursoId == concurso.Id && p.ParticipanteId == participante.Id)
+                    .Sum(p => p.Valor);
+
+                if (aposta.Valor <= 0 && aposta.SaldoEmConta <= 0)
+                {
+                    _db.Apostas.Remove(aposta);
+                }
+
+                _db.SaveChanges();
+                AtualizarCarteiras(concurso.Id, new[] { participante.Id });
+            });
         }
 
         public void DefinirSaldosEmConta(string id, IReadOnlyDictionary<int, decimal> saldos)
         {
             ArgumentNullException.ThrowIfNull(saldos);
 
-            var concurso = ObterEntidade(id);
-            var valores = saldos.Where(s => s.Value > 0).ToDictionary(s => s.Key, s => s.Value);
-            var ids = valores.Keys.ToList();
-
-            if (_db.Participantes.Count(p => ids.Contains(p.Id)) != ids.Count)
+            EmTransacao(() =>
             {
-                throw new InvalidOperationException("Participante não encontrado.");
-            }
+                var concurso = ObterEntidade(id);
+                GarantirPremioNaoPago(concurso, "os saldos em conta");
 
-            var apostas = _db.Apostas.Where(a => a.ConcursoId == concurso.Id).ToList();
+                var valores = saldos.Where(s => s.Value > 0).ToDictionary(s => s.Key, s => s.Value);
+                var ids = valores.Keys.ToList();
 
-            foreach (var aposta in apostas)
-            {
-                aposta.SaldoEmConta = valores.GetValueOrDefault(aposta.ParticipanteId);
-
-                if (aposta.Valor <= 0 && aposta.SaldoEmConta <= 0)
+                if (_db.Participantes.Count(p => ids.Contains(p.Id)) != ids.Count)
                 {
-                    _db.Apostas.Remove(aposta);
+                    throw new InvalidOperationException("Participante não encontrado.");
                 }
-            }
 
-            foreach (var (participanteId, valor) in valores.Where(v => apostas.All(a => a.ParticipanteId != v.Key)))
-            {
-                _db.Apostas.Add(new ApostaEntidade { ConcursoId = concurso.Id, ParticipanteId = participanteId, SaldoEmConta = valor });
-            }
+                var apostas = _db.Apostas.Where(a => a.ConcursoId == concurso.Id).ToList();
 
-            _db.SaveChanges();
-            AtualizarCarteiras(concurso.Id, apostas.Select(a => a.ParticipanteId).Concat(ids));
+                foreach (var aposta in apostas)
+                {
+                    aposta.SaldoEmConta = valores.GetValueOrDefault(aposta.ParticipanteId);
+
+                    if (aposta.Valor <= 0 && aposta.SaldoEmConta <= 0)
+                    {
+                        _db.Apostas.Remove(aposta);
+                    }
+                }
+
+                foreach (var (participanteId, valor) in valores.Where(v => apostas.All(a => a.ParticipanteId != v.Key)))
+                {
+                    _db.Apostas.Add(new ApostaEntidade { ConcursoId = concurso.Id, ParticipanteId = participanteId, SaldoEmConta = valor });
+                }
+
+                _db.SaveChanges();
+                AtualizarCarteiras(concurso.Id, apostas.Select(a => a.ParticipanteId).Concat(ids));
+            });
         }
 
-        public void RemoverParticipante(string id, string nome)
+        public void RemoverParticipante(string id, string nome) => EmTransacao(() =>
         {
             var normalizado = NormalizarNome(nome);
             var concurso = ObterEntidade(id);
@@ -355,11 +587,15 @@ namespace BolaoVille.Data
                 return;
             }
 
+            GarantirPremioNaoPago(concurso, "os participantes");
+
             // As entradas dos PIX saem junto (chave estrangeira em cascata).
             _db.PixRecebidos.Where(p => p.ConcursoId == concurso.Id && p.ParticipanteId == participanteId).ExecuteDelete();
             _db.Apostas.Where(a => a.ConcursoId == concurso.Id && a.ParticipanteId == participanteId).ExecuteDelete();
             AtualizarCarteiras(concurso.Id, new[] { participanteId.Value });
-        }
+        });
+
+        private static string Limitar(string texto, int tamanho) => texto.Length <= tamanho ? texto : texto[..tamanho];
 
         /// <summary>Acerta na carteira as entradas (PIX e avulso) e a saída (aposta) do concurso.</summary>
         private void AtualizarCarteiras(int concursoId, IEnumerable<int> participantesIds)
@@ -443,21 +679,40 @@ namespace BolaoVille.Data
         public Comprovante AdicionarComprovante(string id, string nomeOriginal, Stream conteudo,
             string numeroCompra = null, IReadOnlyList<string> jogos = null)
         {
+            ArgumentNullException.ThrowIfNull(conteudo);
+
             var concurso = ObterEntidade(id);
             var ordem = _db.Jogos.Where(j => j.ConcursoId == concurso.Id).Max(j => (int?)j.Ordem) ?? 0;
+            var numero = string.IsNullOrWhiteSpace(numeroCompra) ? null : numeroCompra.Trim();
 
             using var memoria = new MemoryStream();
             conteudo.CopyTo(memoria);
             var dados = memoria.ToArray();
 
+            // A mesma compra enviada de novo faria os jogos contarem em dobro na conferência.
+            if (numero != null && _db.Comprovantes.Any(c => c.ConcursoId == concurso.Id && c.NumeroCompra == numero))
+            {
+                throw new InvalidOperationException($"A compra nº {numero} já foi enviada neste concurso.");
+            }
+
+            // Sem o nº da compra, compara o arquivo com os já enviados de mesmo tamanho.
+            if (numero == null && _db.Comprovantes
+                    .Where(c => c.ConcursoId == concurso.Id && c.Tamanho == dados.LongLength)
+                    .Select(c => c.Conteudo.Dados)
+                    .AsEnumerable()
+                    .Any(d => d.AsSpan().SequenceEqual(dados)))
+            {
+                throw new InvalidOperationException("Este PDF já foi enviado neste concurso.");
+            }
+
             var entidade = new ComprovanteEntidade
             {
                 Id = Guid.NewGuid(),
                 ConcursoId = concurso.Id,
-                NomeOriginal = string.IsNullOrWhiteSpace(nomeOriginal) ? "comprovante.pdf" : Path.GetFileName(nomeOriginal),
+                NomeOriginal = string.IsNullOrWhiteSpace(nomeOriginal) ? "comprovante.pdf" : Limitar(Path.GetFileName(nomeOriginal), 255),
                 Tamanho = dados.LongLength,
                 EnviadoEm = DateTime.UtcNow,
-                NumeroCompra = string.IsNullOrWhiteSpace(numeroCompra) ? null : numeroCompra.Trim(),
+                NumeroCompra = numero == null ? null : Limitar(numero, 30),
                 Conteudo = new ComprovanteConteudoEntidade { Dados = dados },
                 Jogos = (jogos ?? Array.Empty<string>())
                     .Select(jogo => new JogoEntidade { ConcursoId = concurso.Id, Ordem = ++ordem, Dezenas = LerDezenas(jogo) })
@@ -643,6 +898,7 @@ namespace BolaoVille.Data
             ArgumentNullException.ThrowIfNull(valores);
 
             var concurso = ObterEntidade(id);
+            GarantirPremioNaoPago(concurso, "os valores dos prêmios por faixa");
             var existentes = _db.PremiosFaixa.Where(p => p.ConcursoId == concurso.Id).ToList();
 
             // Um único SaveChanges grava tudo em uma transação e é compatível

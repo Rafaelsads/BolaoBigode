@@ -24,7 +24,7 @@ namespace BolaoVille.Data
         /// <returns>A sequência atribuída ao concurso.</returns>
         int Adicionar(TipoConcurso tipo, IReadOnlyList<int[]> extracoes, int? numeroConcurso, DateOnly? data);
 
-        /// <summary>Remove o concurso mais recente (para corrigir um lançamento errado).</summary>
+        /// <summary>Remove o concurso mais recente e o rateio dele (para corrigir um lançamento errado).</summary>
         bool RemoverUltimo(TipoConcurso tipo);
 
         /// <summary>
@@ -189,7 +189,18 @@ namespace BolaoVille.Data
                 return false;
             }
 
+            var numeros = _db.Sorteios
+                .Where(s => s.Loteria == tipo && s.Sequencia == ultima)
+                .Select(s => s.NumeroConcurso ?? s.Sequencia)
+                .Distinct()
+                .ToList();
+
             _db.Sorteios.Where(s => s.Loteria == tipo && s.Sequencia == ultima).ExecuteDelete();
+
+            // O rateio do concurso removido não pode ficar valendo para um resultado
+            // digitado de novo (a conferência mostraria os prêmios antigos).
+            _db.Rateios.Where(r => r.Loteria == tipo && numeros.Contains(r.NumeroConcurso)).ExecuteDelete();
+
             LimparCache(tipo);
             return true;
         }

@@ -121,7 +121,7 @@
     </div>
 
     <div class="bb-card__body border-top">
-        <form asp-action="Lancar" method="post" class="row g-2 align-items-end">
+        <form asp-action="Lancar" method="post" class="row g-2 align-items-end" data-bb-processar>
             <input type="hidden" name="Novo.ParticipanteId" value="@extrato.ParticipanteId" />
             <div class="col-md-2">
                 <label for="novoTipo" class="form-label small mb-1">Tipo</label>
@@ -132,7 +132,8 @@
             </div>
             <div class="col-6 col-md-2">
                 <label for="novoValor" class="form-label small mb-1">Valor (R$)</label>
-                <input id="novoValor" name="Novo.Valor" class="form-control form-control-sm" inputmode="decimal" required placeholder="0,00" />
+                <input id="novoValor" name="Novo.Valor" class="form-control form-control-sm" inputmode="decimal" required placeholder="0,00"
+                       pattern="@ValorDigitado.PadraoHtml" title="@ValorDigitado.DicaFormato" autocomplete="off" />
             </div>
             <div class="col-6 col-md-3">
                 <label for="novaData" class="form-label small mb-1">Data</label>

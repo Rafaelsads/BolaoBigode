@@ -22,7 +22,11 @@ namespace BolaoVille.Data
         void LancarManual(int participanteId, DateTime data, string descricao, decimal valor);
 
         /// <summary>Exclui um lançamento manual; os automáticos seguem os concursos.</summary>
+        /// <exception cref="InvalidOperationException">Crédito já usado: a carteira ficaria negativa.</exception>
         bool ExcluirManual(int participanteId, long lancamentoId);
+
+        /// <summary>Saldo atual da carteira (zero sem lançamentos).</summary>
+        decimal ObterSaldo(int participanteId);
 
         /// <summary>
         /// Participantes com saldo para usar no concurso: o saldo atual da
@@ -41,6 +45,10 @@ namespace BolaoVille.Data
         PagamentoPremio LancarPremios(string concursoId, IReadOnlyDictionary<string, decimal> premios, string descricao);
 
         /// <summary>Desfaz o pagamento do prêmio do concurso em todas as carteiras; devolve quantos lançamentos saíram.</summary>
+        /// <exception cref="InvalidOperationException">
+        /// Algum participante já usou o prêmio (a carteira ficaria negativa): o
+        /// valor sustenta a aposta de outro concurso.
+        /// </exception>
         int DesfazerPremios(string concursoId);
     }
 
@@ -134,12 +142,35 @@ namespace BolaoVille.Data
             _db.SaveChanges();
         }
 
-        public bool ExcluirManual(int participanteId, long lancamentoId) =>
-            _db.LancamentosCarteira
+        public bool ExcluirManual(int participanteId, long lancamentoId)
+        {
+            var manual = _db.LancamentosCarteira
                 .Where(l => l.Id == lancamentoId
                     && l.ParticipanteId == participanteId
-                    && (l.Tipo == TipoLancamento.Credito || l.Tipo == TipoLancamento.Debito))
-                .ExecuteDelete() > 0;
+                    && (l.Tipo == TipoLancamento.Credito || l.Tipo == TipoLancamento.Debito));
+            var valor = manual.Select(l => (decimal?)l.Valor).FirstOrDefault();
+
+            if (valor == null)
+            {
+                return false;
+            }
+
+            var saldo = ObterSaldo(participanteId);
+
+            if (valor > 0 && saldo - valor < 0)
+            {
+                var cultura = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+                throw new InvalidOperationException(
+                    $"O crédito de {valor.Value.ToString("C", cultura)} já foi usado (saldo atual {saldo.ToString("C", cultura)}): " +
+                    "excluir deixaria a carteira negativa. Tire antes o saldo em conta do concurso em que ele foi usado, " +
+                    "ou lance um débito com o valor a corrigir.");
+            }
+
+            return manual.ExecuteDelete() > 0;
+        }
+
+        public decimal ObterSaldo(int participanteId) =>
+            _db.LancamentosCarteira.Where(l => l.ParticipanteId == participanteId).Sum(l => (decimal?)l.Valor) ?? 0m;
 
         public IReadOnlyList<SaldoParaConcurso> ListarSaldosParaConcurso(string concursoId)
         {
@@ -242,16 +273,62 @@ namespace BolaoVille.Data
                 });
             }
 
-            _db.SaveChanges();
+            try
+            {
+                _db.SaveChanges();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+            {
+                // Dois envios ao mesmo tempo (ex.: duplo clique): o índice único barrou o segundo pagamento.
+                _db.ChangeTracker.Clear();
+                throw new InvalidOperationException($"O prêmio de {concurso.Titulo} já foi lançado nas carteiras.");
+            }
+
             return new PagamentoPremio(porNormalizado.Count, porNormalizado.Values.Sum(), data);
         }
 
-        public int DesfazerPremios(string concursoId) =>
-            ConcursoRepository.IdEhValido(concursoId)
-                ? _db.LancamentosCarteira
-                    .Where(l => l.Tipo == TipoLancamento.PremioConcurso && l.Concurso.Slug == concursoId)
-                    .ExecuteDelete()
-                : 0;
+        public int DesfazerPremios(string concursoId)
+        {
+            if (!ConcursoRepository.IdEhValido(concursoId))
+            {
+                return 0;
+            }
+
+            var premios = _db.LancamentosCarteira
+                .Where(l => l.Tipo == TipoLancamento.PremioConcurso && l.Concurso.Slug == concursoId)
+                .Select(l => new { l.ParticipanteId, l.Participante.Nome, l.Valor })
+                .ToList();
+
+            if (premios.Count == 0)
+            {
+                return 0;
+            }
+
+            // Prêmio já usado (saldo em conta de outro concurso, débito): tirá-lo deixaria a carteira negativa.
+            var ids = premios.Select(p => p.ParticipanteId).ToList();
+            var saldos = _db.LancamentosCarteira
+                .Where(l => ids.Contains(l.ParticipanteId))
+                .GroupBy(l => l.ParticipanteId)
+                .Select(g => new { ParticipanteId = g.Key, Saldo = g.Sum(l => l.Valor) })
+                .ToDictionary(s => s.ParticipanteId, s => s.Saldo);
+            var cultura = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+            var usados = premios
+                .Where(p => saldos.GetValueOrDefault(p.ParticipanteId) < p.Valor)
+                .Select(p => $"{p.Nome} (prêmio {p.Valor.ToString("C", cultura)}, saldo {saldos.GetValueOrDefault(p.ParticipanteId).ToString("C", cultura)})")
+                .ToList();
+
+            if (usados.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    $"O prêmio já foi usado por {string.Join(", ", usados)}: desfazer deixaria a carteira negativa. " +
+                    "Tire antes o saldo em conta do concurso em que ele foi usado (Saldos em conta) ou, se esse concurso " +
+                    "já foi encerrado, corrija com um lançamento manual na carteira.");
+            }
+
+            return _db.LancamentosCarteira
+                .Where(l => l.Tipo == TipoLancamento.PremioConcurso && l.Concurso.Slug == concursoId)
+                .ExecuteDelete();
+        }
 
         // ------------------------------------------------------------------
         // Lançamentos automáticos (acompanham os concursos)
