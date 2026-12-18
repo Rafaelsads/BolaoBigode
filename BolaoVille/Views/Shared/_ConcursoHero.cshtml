@@ -2,7 +2,7 @@
 @*
     Destaque do concurso: modalidade, data do sorteio e o prêmio, nas cores
     da loteria. Com ViewData["HeroAcoes"] = true (tela inicial) mostra os
-    atalhos para participar e para os detalhes.
+    atalhos para participar, para os detalhes e para a planilha do concurso atual.
 *@
 @{
     var c = Model.Concurso;
@@ -92,7 +92,8 @@
                 <i class="bi bi-eye" aria-hidden="true"></i>
                 Detalhes do concurso
             </a>
-            <a class="btn btn-outline-light" asp-controller="Concursos" asp-action="Planilha" asp-route-id="@c.Id">
+            @* Só na tela inicial, que mostra o concurso atual: /planilha é sempre a dele. *@
+            <a class="btn btn-outline-light" asp-controller="Concursos" asp-action="SoPlanilha">
                 <i class="bi bi-table" aria-hidden="true"></i>
                 Planilha
             </a>

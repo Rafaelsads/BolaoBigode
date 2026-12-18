@@ -356,6 +356,9 @@ namespace BolaoVille.ViewModels
         public decimal PercentualConferencia => Concurso.PercentualParticipantes + Concurso.PercentualAdministrador;
 
         public decimal ValorConferencia => Concurso.Premio * PercentualConferencia / 100m;
+
+        /// <summary>Quando a planilha foi montada, no horário de Brasília (sem horário de verão desde 2019).</summary>
+        public DateTime GeradaEm { get; init; } = DateTime.UtcNow.AddHours(-3);
     }
 
     /// <summary>Saldos das carteiras que podem ser usados no concurso ("Saldo em conta").</summary>

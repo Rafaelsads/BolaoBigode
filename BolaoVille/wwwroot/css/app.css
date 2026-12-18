@@ -1550,8 +1550,13 @@ html[data-bs-theme="dark"] .bb-pix {
 }
 
 @media (max-width: 991.98px) {
+  /* minmax(0, …): a coluna não cresce até a largura da tabela; ela rola dentro da folha. */
   .bb-planilha__grade {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bb-planilha__resumo th {
+    white-space: normal;
   }
 }
 
@@ -1614,6 +1619,36 @@ html[data-bs-theme="dark"] .bb-pix {
 .bb-planilha__rodape {
   margin: 1rem 0 .25rem;
   text-align: center;
+  color: var(--bb-text-muted);
+}
+
+/* Tabela larga no celular: rola para o lado em vez de estourar a folha. */
+.bb-planilha__rolagem {
+  overflow-x: auto;
+}
+
+/* Página só com a planilha (/planilha): a folha, sem o menu do site. */
+body.bb-so-planilha {
+  min-height: 100dvh;
+  margin: 0;
+  padding: 1rem .75rem;
+  background-color: var(--bb-bg);
+  color: var(--bb-text);
+}
+
+.bb-so-planilha__folha {
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.bb-so-planilha__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem 1rem;
+  margin-top: 1rem;
+  font-size: .8125rem;
   color: var(--bb-text-muted);
 }
 
@@ -2275,10 +2310,19 @@ html[data-bs-theme="dark"] .bb-pix {
   }
 
   body.bb-app,
+  body.bb-so-planilha,
   .bb-main {
     background: #fff !important;
     padding: 0 !important;
     margin: 0 !important;
+  }
+
+  .bb-so-planilha__folha {
+    max-width: none;
+  }
+
+  .bb-planilha__rolagem {
+    overflow: visible;
   }
 
   .bb-shell {

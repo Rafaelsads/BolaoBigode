@@ -1,0 +1,123 @@
+@model BolaoVille.ViewModels.PlanilhaViewModel
+@*
+    A planilha do concurso no formato enviado ao grupo. Usada dentro do site
+    (Concursos/Planilha) e na página só com a planilha (/planilha), que a
+    mostram iguais. Com ViewData["PlanilhaComoTitulo"] = true o título é o h1.
+*@
+@{
+    var c = Model.Concurso;
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    string Moeda(decimal v) => v.ToString("C", cultura);
+    string Numero(decimal v) => v.ToString("N2", cultura);
+    string Pct(decimal v) => (v / 100m).ToString("P2", cultura);
+    var bolao = Model.Bolao;
+    var titulo = $"{bolao.Nome} · {c.Titulo}";
+}
+
+<div class="bb-planilha">
+    @if (ViewData["PlanilhaComoTitulo"] is true)
+    {
+        <h1 class="bb-planilha__titulo">@titulo</h1>
+    }
+    else
+    {
+        <h2 class="bb-planilha__titulo">@titulo</h2>
+    }
+
+    <div class="bb-planilha__grade">
+        <div class="bb-planilha__rolagem">
+            <table class="bb-planilha__tabela">
+                <caption class="visually-hidden">Participantes, valores apostados e prêmio estimado</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Nome</th>
+                        <th scope="col" class="text-end">Saldo em conta</th>
+                        <th scope="col" class="text-end">$Apostado</th>
+                        <th scope="col" class="text-end">% Relat.</th>
+                        <th scope="col" class="text-end">$ prêmio estimado**</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Dados.Participantes)
+                    {
+                        <tr>
+                            <td>@p.Nome</td>
+                            <td class="text-end">@Numero(p.SaldoEmConta)</td>
+                            <td class="text-end">@Moeda(p.Apostado)</td>
+                            <td class="text-end">@Pct(p.Percentual)</td>
+                            <td class="text-end">@Numero(p.PremioEstimado)</td>
+                        </tr>
+                    }
+                    @if (c.Margem > 0)
+                    {
+                        <tr class="bb-planilha__admin">
+                            <td>Margem</td>
+                            <td></td>
+                            <td class="text-end">@Moeda(c.Margem)</td>
+                            <td class="text-end">@Pct(c.PercentualMargem)</td>
+                            <td class="text-end">@Numero(c.PremioMargem)</td>
+                        </tr>
+                    }
+                    <tr class="bb-planilha__admin">
+                        <td>Administrador</td>
+                        <td></td>
+                        <td></td>
+                        <td class="text-end">@Pct(c.PercentualAdministrador)</td>
+                        <td class="text-end">@Numero(c.PremioAdministrador)</td>
+                    </tr>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th scope="row">Total (@Model.Dados.Participantes.Count participantes)</th>
+                        <td class="text-end">@Numero(c.TotalSaldoEmConta)</td>
+                        <td class="text-end">@Moeda(c.TotalRecebido + c.Margem)</td>
+                        <td class="text-end">@Pct(Model.Dados.Participantes.Sum(p => p.Percentual) + c.PercentualMargem + c.PercentualAdministrador)</td>
+                        <td class="text-end">@Numero(Model.Dados.Participantes.Sum(p => p.PremioEstimado) + c.PremioMargem + c.PremioAdministrador)</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <table class="bb-planilha__resumo">
+            <caption class="visually-hidden">Resumo do concurso</caption>
+            <tbody>
+                <tr><th scope="row">R$ Total arrecadado</th><td>@Moeda(c.TotalArrecadado)</td></tr>
+                @if (c.TotalSaldoEmConta > 0)
+                {
+                    <tr class="small"><th scope="row">&nbsp;&nbsp;Recebido (PIX + avulso)</th><td>@Moeda(c.TotalRecebido)</td></tr>
+                    <tr class="small"><th scope="row">&nbsp;&nbsp;Saldo em conta usado</th><td>@Moeda(c.TotalSaldoEmConta)</td></tr>
+                }
+                <tr><th scope="row">R$ Total aplicado em jogos</th><td>@Moeda(c.TotalAplicado)</td></tr>
+                <tr class="bb-planilha__destaque"><th scope="row">R$ À realizar</th><td>@Moeda(c.ARealizar)</td></tr>
+                <tr class="bb-planilha__destaque"><th scope="row">R$ Margem</th><td>@Moeda(c.Margem)</td></tr>
+                <tr class="bb-planilha__separador"><td colspan="2"></td></tr>
+                <tr class="bb-planilha__destaque bb-planilha__premio"><th scope="row">R$ Prêmio</th><td>@Numero(c.Premio)</td></tr>
+                <tr class="bb-planilha__separador"><td colspan="2"></td></tr>
+                <tr><th scope="row">Apostas efetivadas</th><td>@c.ApostasEfetivadas</td></tr>
+                <tr><th scope="row">R$ Valor de cada jogo</th><td>@Numero(c.ValorPorJogo)</td></tr>
+                <tr><th scope="row">% reserva prêmio ADM</th><td>@Pct(c.PercentualAdministrador)</td></tr>
+                <tr><th scope="row">% Fundo de reserva</th><td>@Pct(c.PercentualReserva)</td></tr>
+                <tr class="bb-planilha__separador"><td colspan="2"></td></tr>
+                <tr><th scope="row">% Geral para prêmio</th><td>@Pct(c.PercentualParticipantes)</td></tr>
+                <tr><th scope="row">% conferência total</th><td>@Pct(Model.PercentualConferencia)</td></tr>
+                <tr><th scope="row">R$ conferência participantes</th><td>@Numero(Model.ValorConferencia)</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p class="bb-planilha__rodape">
+        @bolao.Nome
+        @if (!string.IsNullOrWhiteSpace(bolao.WhatsApp))
+        {
+            <text> → WhatsApp @bolao.WhatsAppFormatado</text>
+        }
+        @if (bolao.Pix.Configurado)
+        {
+            <text> → @bolao.Pix.Favorecido → PIX @bolao.Pix.ChaveMascarada (peça a chave no WhatsApp)</text>
+        }
+    </p>
+    <p class="bb-hint bb-nao-imprimir">
+        ** Prêmio estimado = prêmio × % do participante. O % de cada um é (apostado + saldo em conta) × @Pct(c.PercentualParticipantes) ÷ (total arrecadado + margem).
+        Margem é o excedente: valor de jogos a mais que o administrador paga além do arrecadado. Entra no rateio como a cota dele e diminui quando chegam novos PIX.
+    </p>
+</div>

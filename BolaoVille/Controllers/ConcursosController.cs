@@ -1,4 +1,5 @@
 using BolaoVille.Data;
+using BolaoVille.Domain.Bolao;
 using BolaoVille.Services.Bolao;
 using BolaoVille.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -49,8 +50,28 @@ namespace BolaoVille.Controllers
                 return NotFound();
             }
 
-            return View(new PlanilhaViewModel { Dados = ConcursoViewModel.Criar(concurso, _servico, _resultados), Bolao = _bolao });
+            return View(ModeloPlanilha(concurso));
         }
+
+        /// <summary>
+        /// Só a planilha, sem o menu do site (como na impressão), para compartilhar
+        /// o link. Sem <paramref name="id"/>, a do concurso atual (o da página inicial).
+        /// </summary>
+        [HttpGet("planilha/{id?}")]
+        public IActionResult SoPlanilha(string id)
+        {
+            var concurso = string.IsNullOrEmpty(id) ? _concursos.ObterAtual() : _concursos.Obter(id);
+
+            if (concurso == null)
+            {
+                return NotFound();
+            }
+
+            return View(ModeloPlanilha(concurso));
+        }
+
+        private PlanilhaViewModel ModeloPlanilha(Concurso concurso) =>
+            new() { Dados = ConcursoViewModel.Criar(concurso, _servico, _resultados), Bolao = _bolao };
 
         /// <summary>Abre o PDF do comprovante no navegador.</summary>
         public IActionResult Comprovante(string id, string arquivo)
