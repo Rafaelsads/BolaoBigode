@@ -373,6 +373,33 @@ public sealed class PaginasTests : IDisposable
     }
 
     [Fact]
+    public async Task Planilha_e_concurso_compartilham_o_link_da_planilha_no_whatsapp()
+    {
+        using var cliente = NovoCliente();
+        var link = "href=\"https://wa.me/?text=";
+        var planilhaNatal = Uri.EscapeDataString($"http://localhost/planilha/{Encerrado}");
+
+        foreach (var endereco in new[] { $"/planilha/{Encerrado}", $"/Concursos/Planilha/{Encerrado}" })
+        {
+            var html = await cliente.GetStringAsync(endereco);
+            Assert.Contains(link, html);
+            Assert.Contains(planilhaNatal, html);
+            Assert.Contains("Compartilhar no WhatsApp", html);
+
+            // Só o resumo: nenhum nome de participante vai na mensagem.
+            var mensagem = html[html.IndexOf(link, StringComparison.Ordinal)..];
+            mensagem = mensagem[..mensagem.IndexOf('"', link.Length)];
+            Assert.DoesNotContain("Ana%20Exemplo", mensagem);
+            Assert.Contains(Uri.EscapeDataString("3 participante(s)"), mensagem);
+        }
+
+        await Entrar(cliente);
+        var editar = await cliente.GetStringAsync($"/Admin/Editar/{Aberto}");
+        Assert.Contains(link, editar);
+        Assert.Contains(Uri.EscapeDataString($"http://localhost/planilha/{Aberto}"), editar);
+    }
+
+    [Fact]
     public async Task Registro_de_alteracoes_de_concurso_que_nao_existe_nao_abre()
     {
         using var cliente = NovoCliente();

@@ -1,0 +1,14 @@
+@model Concurso
+@*
+    Botão "Compartilhar no WhatsApp": abre o aplicativo com o resumo do
+    concurso e o link da planilha. É só um link, sem API e sem nomes de
+    participantes; quem compartilha escolhe o grupo.
+*@
+@{
+    var planilha = Url.Action("SoPlanilha", "Concursos", new { id = Model.Id }, Context.Request.Scheme);
+}
+<a class="btn btn-sm btn-outline-secondary bb-nao-imprimir" href="@Compartilhamento.WhatsApp(Compartilhamento.Mensagem(Model, planilha))"
+   target="_blank" rel="noopener">
+    <i class="bi bi-whatsapp" aria-hidden="true"></i>
+    Compartilhar no WhatsApp
+</a>
