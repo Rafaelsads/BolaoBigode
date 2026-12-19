@@ -2358,6 +2358,103 @@ body.bb-so-planilha {
   color: var(--bb-primary);
 }
 
+/* 5.y Registro de alterações ---------------------------------------------- */
+.bb-alteracoes__filtro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.bb-alteracoes__filtro .form-select {
+  width: auto;
+  max-width: 100%;
+}
+
+.bb-alteracoes__acao {
+  min-width: 12rem;
+}
+
+.bb-alteracoes__detalhe {
+  min-width: 16rem;
+  max-width: 40rem;
+  overflow-wrap: anywhere;
+}
+
+.bb-alteracoes__detalhe summary {
+  cursor: pointer;
+}
+
+.bb-alteracoes__ver {
+  color: var(--bb-primary);
+  white-space: nowrap;
+  text-decoration: underline;
+}
+
+/* Celular: cada alteração vira um bloco (o que mudou e o valor, o detalhe, a data e o IP). */
+@media (max-width: 767.98px) {
+  .bb-alteracoes thead {
+    display: none;
+  }
+
+  .bb-alteracoes,
+  .bb-alteracoes tbody {
+    display: block;
+  }
+
+  .bb-alteracoes tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "acao valor"
+      "detalhe detalhe"
+      "quando quando";
+    gap: .375rem .75rem;
+    padding: .875rem var(--bb-pad-painel);
+    border-bottom: 1px solid var(--bb-border);
+  }
+
+  .bb-alteracoes tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .bb-alteracoes.bb-tabela td {
+    display: block;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .bb-alteracoes__acao {
+    grid-area: acao;
+  }
+
+  .bb-alteracoes__valor {
+    grid-area: valor;
+    font-weight: 600;
+  }
+
+  .bb-alteracoes.bb-tabela .bb-alteracoes__valor--vazio {
+    display: none;
+  }
+
+  .bb-alteracoes__detalhe {
+    grid-area: detalhe;
+  }
+
+  .bb-alteracoes__quando {
+    grid-area: quando;
+    font-size: .8125rem;
+    color: var(--bb-text-muted);
+  }
+
+  .bb-alteracoes__quando .bb-alteracoes__ip {
+    display: inline !important;
+    margin-left: .5rem;
+    font-size: inherit;
+  }
+}
+
 /* Impressão: só a planilha, em preto e branco, sem menu nem botões. */
 @media print {
   @page {

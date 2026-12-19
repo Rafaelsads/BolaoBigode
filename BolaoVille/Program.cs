@@ -138,6 +138,10 @@ builder.Services.AddDbContext<BolaoDbContext>(opcoes => opcoes
 builder.Services.AddScoped<IConcursoRepository, ConcursoRepository>();
 builder.Services.AddScoped<ICarteiraRepository, CarteiraRepository>();
 builder.Services.AddScoped<IParticipanteRepository, ParticipanteRepository>();
+// Registro de alterações: os repositórios gravam o IP de quem fez cada alteração.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<IOrigemAlteracao, OrigemAlteracaoHttp>();
+builder.Services.AddScoped<IAlteracaoRepository, AlteracaoRepository>();
 builder.Services.AddMemoryCache();
 
 // Chaves do cookie de login e do antiforgery no banco: sobrevivem a cada nova

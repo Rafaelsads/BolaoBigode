@@ -1,0 +1,146 @@
+@model AlteracoesViewModel
+@{
+    ViewData["Title"] = "Registro de alterações";
+    ViewData["Subtitulo"] = "O que foi alterado em concursos, PIX, participantes, saldos, prêmios e carteiras, com data, hora e o IP de quem alterou.";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var pagina = Model.Pagina;
+    var filtro = Model.Concurso?.Id;
+    const int LimiteDetalhe = 160;
+}
+
+@section PageActions {
+    @if (Model.Concurso is { Existe: true } concurso)
+    {
+        <a class="btn btn-sm btn-outline-secondary" asp-controller="Admin" asp-action="Editar" asp-route-id="@concurso.Id">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i>
+            Voltar ao concurso
+        </a>
+    }
+}
+
+<section class="bb-card">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-journal-text" aria-hidden="true"></i>
+            @(Model.Concurso?.Titulo ?? "Todas as alterações")
+            <span class="text-body-secondary small fw-normal">(@pagina.Total)</span>
+        </h2>
+        @if (Model.Concursos.Count > 0)
+        {
+            <form method="get" asp-action="Index" class="bb-alteracoes__filtro">
+                <label for="filtroConcurso" class="visually-hidden">Concurso</label>
+                <select id="filtroConcurso" name="concurso" class="form-select form-select-sm">
+                    <option value="">Todos os concursos</option>
+                    @foreach (var c in Model.Concursos)
+                    {
+                        <option value="@c.Id" selected="@(c.Id == filtro)">@c.Titulo@(c.Existe ? "" : " (excluído)")</option>
+                    }
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-primary">Filtrar</button>
+            </form>
+        }
+    </div>
+    <div class="bb-card__body p-0">
+        @if (pagina.Itens.Count == 0)
+        {
+            <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                {
+                    Icone = "bi-journal-text",
+                    Titulo = Model.Concurso == null ? "Nenhuma alteração registrada" : "Nenhuma alteração registrada neste concurso",
+                    Descricao = "O registro começou nesta versão do sistema: o que foi alterado antes dela não aparece aqui."
+                })" />
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table bb-tabela align-middle mb-0 bb-alteracoes" id="tabelaAlteracoes">
+                    <caption class="visually-hidden">Alterações, da mais recente para a mais antiga</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Quando</th>
+                            <th scope="col">Alteração</th>
+                            <th scope="col" class="text-end">Valor</th>
+                            <th scope="col">Detalhe</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in pagina.Itens)
+                        {
+                            <tr>
+                                <td class="text-nowrap bb-alteracoes__quando">
+                                    @a.NoBrasil.ToString("dd/MM/yyyy HH:mm", cultura)
+                                    @if (a.Ip != null)
+                                    {
+                                        <span class="d-block small text-body-secondary bb-alteracoes__ip">IP @a.Ip</span>
+                                    }
+                                </td>
+                                <td class="bb-alteracoes__acao">
+                                    <span class="fw-semibold @(AcoesAdmin.Remove(a.Acao) ? "text-danger" : null)">
+                                        <i class="bi @AcoesAdmin.Icone(a.Acao)" aria-hidden="true"></i>
+                                        @AcoesAdmin.Nome(a.Acao)
+                                    </span>
+                                    @if (a.ConcursoId != null && Model.Concurso == null)
+                                    {
+                                        <span class="d-block small">
+                                            @if (a.ConcursoExiste)
+                                            {
+                                                <a asp-action="Index" asp-route-concurso="@a.ConcursoId" title="Só as alterações deste concurso">@a.ConcursoTitulo</a>
+                                            }
+                                            else
+                                            {
+                                                @a.ConcursoTitulo <span class="text-body-secondary">(excluído)</span>
+                                            }
+                                        </span>
+                                    }
+                                    @if (a.Participante != null)
+                                    {
+                                        <span class="d-block small text-body-secondary">@a.Participante</span>
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap bb-alteracoes__valor @(a.Valor == null ? "bb-alteracoes__valor--vazio" : null)">@(a.Valor?.ToString("C", cultura) ?? "—")</td>
+                                <td class="small bb-alteracoes__detalhe">
+                                    @if (a.Detalhe is { Length: > LimiteDetalhe } longo)
+                                    {
+                                        <details class="bb-detalhes">
+                                            <summary>
+                                                <span class="bb-detalhes__abrir">@(longo[..LimiteDetalhe])… <span class="bb-alteracoes__ver">ver tudo</span></span>
+                                                <span class="bb-detalhes__fechar bb-alteracoes__ver">ocultar</span>
+                                            </summary>
+                                            @longo
+                                        </details>
+                                    }
+                                    else
+                                    {
+                                        @a.Detalhe
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+    @if (pagina.Paginas > 1)
+    {
+        <div class="bb-card__body border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span class="small text-body-secondary">Página @pagina.Pagina de @pagina.Paginas</span>
+            <nav aria-label="Páginas do registro">
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(pagina.Pagina == 1 ? "disabled" : null)">
+                        <a class="page-link" asp-action="Index" asp-route-concurso="@filtro" asp-route-pagina="1">« Mais recentes</a>
+                    </li>
+                    <li class="page-item @(pagina.Pagina == 1 ? "disabled" : null)">
+                        <a class="page-link" asp-action="Index" asp-route-concurso="@filtro" asp-route-pagina="@(pagina.Pagina - 1)" aria-label="Página anterior">‹</a>
+                    </li>
+                    <li class="page-item @(pagina.Pagina == pagina.Paginas ? "disabled" : null)">
+                        <a class="page-link" asp-action="Index" asp-route-concurso="@filtro" asp-route-pagina="@(pagina.Pagina + 1)" aria-label="Próxima página">›</a>
+                    </li>
+                    <li class="page-item @(pagina.Pagina == pagina.Paginas ? "disabled" : null)">
+                        <a class="page-link" asp-action="Index" asp-route-concurso="@filtro" asp-route-pagina="@pagina.Paginas">Mais antigos »</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
+</section>

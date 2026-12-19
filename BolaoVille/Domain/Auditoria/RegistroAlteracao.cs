@@ -1,0 +1,110 @@
+using System;
+
+namespace BolaoVille.Domain.Auditoria
+{
+    /// <summary>
+    /// Operação do administrador guardada no registro de alterações: as que
+    /// mexem com dinheiro, com a divisão do prêmio ou com os cadastros.
+    /// Gravada como texto no banco: os nomes não podem mudar.
+    /// </summary>
+    public enum AcaoAdmin
+    {
+        CriarConcurso = 0,
+        AlterarConcurso = 1,
+        ExcluirConcurso = 2,
+        ImportarPix = 3,
+        ExcluirPix = 4,
+        SalvarParticipante = 5,
+        RemoverParticipante = 6,
+        DefinirSaldosEmConta = 7,
+        DefinirPremiosFaixa = 8,
+        EnviarComprovante = 9,
+        ExcluirComprovante = 10,
+        LancarPremio = 11,
+        DesfazerPremio = 12,
+        LancarManual = 13,
+        ExcluirLancamento = 14,
+        RenomearParticipante = 15,
+        UnificarParticipantes = 16
+    }
+
+    public static class AcoesAdmin
+    {
+        public static string Nome(AcaoAdmin acao) => acao switch
+        {
+            AcaoAdmin.CriarConcurso => "Concurso criado",
+            AcaoAdmin.AlterarConcurso => "Concurso alterado",
+            AcaoAdmin.ExcluirConcurso => "Concurso excluído",
+            AcaoAdmin.ImportarPix => "PIX importados",
+            AcaoAdmin.ExcluirPix => "PIX excluído",
+            AcaoAdmin.SalvarParticipante => "Participante salvo",
+            AcaoAdmin.RemoverParticipante => "Participante removido",
+            AcaoAdmin.DefinirSaldosEmConta => "Saldos em conta",
+            AcaoAdmin.DefinirPremiosFaixa => "Prêmios por faixa",
+            AcaoAdmin.EnviarComprovante => "Comprovante enviado",
+            AcaoAdmin.ExcluirComprovante => "Comprovante excluído",
+            AcaoAdmin.LancarPremio => "Prêmio lançado nas carteiras",
+            AcaoAdmin.DesfazerPremio => "Pagamento do prêmio desfeito",
+            AcaoAdmin.LancarManual => "Lançamento manual",
+            AcaoAdmin.ExcluirLancamento => "Lançamento manual excluído",
+            AcaoAdmin.RenomearParticipante => "Participante renomeado",
+            AcaoAdmin.UnificarParticipantes => "Cadastros unificados",
+            _ => acao.ToString()
+        };
+
+        /// <summary>Ícone (Bootstrap Icons) da operação na lista.</summary>
+        public static string Icone(AcaoAdmin acao) => acao switch
+        {
+            AcaoAdmin.CriarConcurso or AcaoAdmin.AlterarConcurso or AcaoAdmin.ExcluirConcurso => "bi-trophy",
+            AcaoAdmin.ImportarPix or AcaoAdmin.ExcluirPix => "bi-cash-coin",
+            AcaoAdmin.SalvarParticipante or AcaoAdmin.RemoverParticipante
+                or AcaoAdmin.RenomearParticipante or AcaoAdmin.UnificarParticipantes => "bi-people",
+            AcaoAdmin.DefinirSaldosEmConta or AcaoAdmin.LancarManual or AcaoAdmin.ExcluirLancamento => "bi-wallet2",
+            AcaoAdmin.DefinirPremiosFaixa or AcaoAdmin.LancarPremio or AcaoAdmin.DesfazerPremio => "bi-award",
+            AcaoAdmin.EnviarComprovante or AcaoAdmin.ExcluirComprovante => "bi-file-earmark-pdf",
+            _ => "bi-pencil"
+        };
+
+        /// <summary>Exclusões e desfazer, destacadas na lista.</summary>
+        public static bool Remove(AcaoAdmin acao) =>
+            acao is AcaoAdmin.ExcluirConcurso or AcaoAdmin.ExcluirPix or AcaoAdmin.RemoverParticipante
+                or AcaoAdmin.ExcluirComprovante or AcaoAdmin.DesfazerPremio or AcaoAdmin.ExcluirLancamento;
+    }
+
+    /// <summary>
+    /// Uma alteração feita pelo administrador. Concurso e participante são
+    /// guardados por nome, como eram na hora: o registro continua depois de o
+    /// concurso ser excluído ou o participante renomeado ou unificado.
+    /// </summary>
+    public class RegistroAlteracao
+    {
+        public long Id { get; set; }
+
+        /// <summary>Momento da alteração (UTC).</summary>
+        public DateTime RegistradoEm { get; set; }
+
+        public AcaoAdmin Acao { get; set; }
+
+        /// <summary>Identificador (da URL) do concurso; <c>null</c> nas alterações da carteira e dos cadastros.</summary>
+        public string ConcursoId { get; set; }
+
+        public string ConcursoTitulo { get; set; }
+
+        /// <summary>O concurso ainda existe (para o link).</summary>
+        public bool ConcursoExiste { get; set; }
+
+        public string Participante { get; set; }
+
+        /// <summary>Valor principal da operação (total importado, valor do PIX, prêmio lançado...).</summary>
+        public decimal? Valor { get; set; }
+
+        /// <summary>O que mudou, em texto (valores antes → depois, nomes, arquivos).</summary>
+        public string Detalhe { get; set; }
+
+        /// <summary>IP de quem fez a alteração.</summary>
+        public string Ip { get; set; }
+
+        /// <summary>Data e hora no horário de Brasília.</summary>
+        public DateTime NoBrasil => RegistradoEm.AddHours(-3);
+    }
+}

@@ -1,3 +1,4 @@
+using BolaoVille.Domain.Auditoria;
 using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Carteiras;
 using BolaoVille.Domain.Loterias;
@@ -10,6 +11,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using static BolaoVille.Data.RegistroDeAlteracoes;
 
 namespace BolaoVille.Data
 {
@@ -168,10 +170,12 @@ namespace BolaoVille.Data
         internal const int TamanhoNomeCortadoNoExtrato = 15;
 
         private readonly BolaoDbContext _db;
+        private readonly IOrigemAlteracao _origem;
 
-        public ConcursoRepository(BolaoDbContext db)
+        public ConcursoRepository(BolaoDbContext db, IOrigemAlteracao origem = null)
         {
             _db = db;
+            _origem = origem;
         }
 
         public static bool IdEhValido(string id) => id != null && IdValido.IsMatch(id);
@@ -223,16 +227,23 @@ namespace BolaoVille.Data
 
             var agora = DateTime.UtcNow;
             var entidade = _db.Concursos.FirstOrDefault(c => c.Slug == concurso.Id);
+            var novo = entidade == null;
+            var mudancas = string.Empty;
 
-            if (entidade == null)
+            if (novo)
             {
                 // Todo concurso novo entra na carteira dos participantes.
                 entidade = new ConcursoEntidade { Slug = concurso.Id, CriadoEm = agora, LancaNaCarteira = true };
                 _db.Concursos.Add(entidade);
             }
-            else if (MudaORateio(entidade, concurso))
+            else
             {
-                GarantirPremioNaoPago(entidade, "o prêmio, o valor de cada jogo, as apostas, os percentuais, a situação e a modalidade");
+                if (MudaORateio(entidade, concurso))
+                {
+                    GarantirPremioNaoPago(entidade, "o prêmio, o valor de cada jogo, as apostas, os percentuais, a situação e a modalidade");
+                }
+
+                mudancas = DescreverMudancas(entidade, concurso);
             }
 
             entidade.Titulo = concurso.Titulo;
@@ -247,6 +258,15 @@ namespace BolaoVille.Data
             entidade.PercentualReserva = concurso.PercentualReserva;
             entidade.Resultado = LerDezenas(concurso.Resultado);
             entidade.AtualizadoEm = agora;
+
+            if (novo)
+            {
+                _db.Registrar(_origem, AcaoAdmin.CriarConcurso, entidade, detalhe: DescreverConcurso(entidade));
+            }
+            else if (mudancas.Length > 0)
+            {
+                _db.Registrar(_origem, AcaoAdmin.AlterarConcurso, entidade, detalhe: mudancas);
+            }
 
             _db.SaveChanges();
 
@@ -265,18 +285,71 @@ namespace BolaoVille.Data
             || atual.PercentualAdministrador != novo.PercentualAdministrador
             || atual.PercentualReserva != novo.PercentualReserva;
 
+        /// <summary>Para o registro de alterações: "Prêmio: R$ 1.000,00 → R$ 2.000,00; Situação: Apostado → Encerrado".</summary>
+        private static string DescreverMudancas(ConcursoEntidade atual, Concurso novo)
+        {
+            var mudancas = new List<string>();
+
+            void Comparar<T>(string campo, T antes, T depois, Func<T, string> texto)
+            {
+                if (!EqualityComparer<T>.Default.Equals(antes, depois))
+                {
+                    mudancas.Add($"{campo}: {texto(antes)} → {texto(depois)}");
+                }
+            }
+
+            Comparar("Título", atual.Titulo, novo.Titulo, t => t);
+            Comparar("Modalidade", atual.Loteria, novo.Loteria, NomeLoteria);
+            Comparar("Nº do concurso", atual.NumeroConcurso, novo.NumeroConcurso, n => n?.ToString(Cultura) ?? "—");
+            Comparar("Data do sorteio", atual.DataSorteio, novo.DataSorteio, Dia);
+            Comparar("Situação", atual.Situacao, novo.Situacao, s => s.ToString());
+            Comparar("Prêmio", atual.Premio, novo.Premio, Reais);
+            Comparar("Valor do jogo", atual.ValorPorJogo, novo.ValorPorJogo, Reais);
+            Comparar("Apostas efetivadas", atual.ApostasEfetivadas, novo.ApostasEfetivadas, n => n.ToString(Cultura));
+            Comparar("% do administrador", atual.PercentualAdministrador, novo.PercentualAdministrador, Percentual);
+            Comparar("% da reserva", atual.PercentualReserva, novo.PercentualReserva, Percentual);
+            Comparar("Resultado", Dezenas(atual.Resultado), Dezenas(LerDezenas(novo.Resultado)), d => d);
+
+            return string.Join("; ", mudancas);
+        }
+
+        private static string DescreverConcurso(ConcursoEntidade c) =>
+            $"{NomeLoteria(c.Loteria)}{(c.NumeroConcurso is int numero ? $" nº {numero}" : "")}, sorteio {Dia(c.DataSorteio)}, " +
+            $"situação {c.Situacao}, prêmio {Reais(c.Premio)}, jogo {Reais(c.ValorPorJogo)}, " +
+            $"administrador {Percentual(c.PercentualAdministrador)}, reserva {Percentual(c.PercentualReserva)}";
+
         public void Excluir(string id)
         {
-            var concurso = IdEhValido(id) ? _db.Concursos.FirstOrDefault(c => c.Slug == id) : null;
-
-            if (concurso == null)
+            if (!IdEhValido(id))
             {
                 return;
             }
 
-            // Excluir apagaria das carteiras o prêmio já creditado (e talvez já usado em outro concurso).
-            GarantirPremioNaoPago(concurso, "o concurso");
-            _db.Concursos.Where(c => c.Id == concurso.Id).ExecuteDelete();
+            EmTransacao(() =>
+            {
+                var concurso = _db.Concursos.FirstOrDefault(c => c.Slug == id);
+
+                if (concurso == null)
+                {
+                    return;
+                }
+
+                // Excluir apagaria das carteiras o prêmio já creditado (e talvez já usado em outro concurso).
+                GarantirPremioNaoPago(concurso, "o concurso");
+
+                var apostas = _db.Apostas.Where(a => a.ConcursoId == concurso.Id);
+                var participantes = apostas.Count();
+                var recebido = apostas.Sum(a => a.Valor);
+                var saldoEmConta = apostas.Sum(a => a.SaldoEmConta);
+                var pix = _db.PixRecebidos.Count(p => p.ConcursoId == concurso.Id);
+                var comprovantes = _db.Comprovantes.Count(c => c.ConcursoId == concurso.Id);
+
+                _db.Concursos.Where(c => c.Id == concurso.Id).ExecuteDelete();
+                _db.Registrar(_origem, AcaoAdmin.ExcluirConcurso, concurso, valor: recebido,
+                    detalhe: $"{Quantos(participantes, "participante")}, {Quantos(pix, "PIX", "PIX")}, recebido {Reais(recebido)} (PIX e avulso), " +
+                        $"saldo em conta {Reais(saldoEmConta)}, {Quantos(comprovantes, "comprovante")}, situação {concurso.Situacao}");
+                _db.SaveChanges();
+            });
         }
 
         /// <summary>
@@ -463,6 +536,18 @@ namespace BolaoVille.Data
                 });
             }
 
+            if (novos.Count > 0)
+            {
+                var nomes = novos.Select(p => participantes[NormalizarNome(p.Participante)].Nome).ToList();
+                var ignorados = pix.Count - novos.Count;
+
+                _db.Registrar(_origem, AcaoAdmin.ImportarPix, concurso,
+                    participante: nomes.Distinct().Count() == 1 ? nomes[0] : null,
+                    valor: novos.Sum(p => p.Valor),
+                    detalhe: $"{Quantos(novos.Count, "PIX", "PIX")}: {Valores(novos.Select((p, i) => (nomes[i], p.Valor)))}" +
+                        (ignorados == 0 ? "" : ignorados == 1 ? ". 1 ignorado (já importado ou repetido)" : $". {ignorados} ignorados (já importados ou repetidos)"));
+            }
+
             _db.SaveChanges();
             RecalcularApostas(concurso.Id, participantes.Values.Select(p => p.Id));
 
@@ -471,7 +556,9 @@ namespace BolaoVille.Data
 
         public void ExcluirPix(string id, long pixId) => EmTransacao(() =>
         {
-            var pix = IdEhValido(id) ? _db.PixRecebidos.Include(p => p.Concurso).FirstOrDefault(p => p.Id == pixId && p.Concurso.Slug == id) : null;
+            var pix = IdEhValido(id)
+                ? _db.PixRecebidos.Include(p => p.Concurso).Include(p => p.Participante).FirstOrDefault(p => p.Id == pixId && p.Concurso.Slug == id)
+                : null;
 
             if (pix == null)
             {
@@ -480,6 +567,8 @@ namespace BolaoVille.Data
 
             GarantirPremioNaoPago(pix.Concurso, "os PIX");
             _db.PixRecebidos.Remove(pix);
+            _db.Registrar(_origem, AcaoAdmin.ExcluirPix, pix.Concurso, pix.Participante.Nome, pix.Valor,
+                $"PIX de {DiaHora(pix.DataHora)}, doc. {pix.Documento}, nome no extrato: {pix.NomeExtrato}");
             _db.SaveChanges();
             RecalcularApostas(pix.ConcursoId, new[] { pix.ParticipanteId });
         });
@@ -500,6 +589,7 @@ namespace BolaoVille.Data
                 _db.SaveChanges();
 
                 var aposta = _db.Apostas.FirstOrDefault(a => a.ConcursoId == concurso.Id && a.ParticipanteId == participante.Id);
+                var avulsoAntes = aposta?.ValorAvulso;
 
                 if (aposta == null)
                 {
@@ -512,9 +602,20 @@ namespace BolaoVille.Data
                     .Where(p => p.ConcursoId == concurso.Id && p.ParticipanteId == participante.Id)
                     .Sum(p => p.Valor);
 
-                if (aposta.Valor <= 0 && aposta.SaldoEmConta <= 0)
+                var saiu = aposta.Valor <= 0 && aposta.SaldoEmConta <= 0;
+
+                if (saiu)
                 {
                     _db.Apostas.Remove(aposta);
+                }
+
+                // Sem aposta antes e sem valor agora, nada mudou no concurso.
+                if (avulsoAntes != aposta.ValorAvulso && !(avulsoAntes == null && saiu))
+                {
+                    _db.Registrar(_origem, AcaoAdmin.SalvarParticipante, concurso, participante.Nome, aposta.ValorAvulso,
+                        avulsoAntes == null
+                            ? $"Entrou no concurso com {Reais(aposta.ValorAvulso)} de valor avulso"
+                            : $"Valor avulso: {Reais(avulsoAntes.Value)} → {Reais(aposta.ValorAvulso)}" + (saiu ? " (saiu do concurso)" : ""));
                 }
 
                 _db.SaveChanges();
@@ -540,6 +641,7 @@ namespace BolaoVille.Data
                 }
 
                 var apostas = _db.Apostas.Where(a => a.ConcursoId == concurso.Id).ToList();
+                var antes = apostas.ToDictionary(a => a.ParticipanteId, a => a.SaldoEmConta);
 
                 foreach (var aposta in apostas)
                 {
@@ -556,28 +658,67 @@ namespace BolaoVille.Data
                     _db.Apostas.Add(new ApostaEntidade { ConcursoId = concurso.Id, ParticipanteId = participanteId, SaldoEmConta = valor });
                 }
 
+                RegistrarSaldosEmConta(concurso, antes, valores);
                 _db.SaveChanges();
                 AtualizarCarteiras(concurso.Id, apostas.Select(a => a.ParticipanteId).Concat(ids));
             });
+        }
+
+        /// <summary>Saldo em conta de cada um que mudou: "Nome: R$ 0,00 → R$ 2,00".</summary>
+        private void RegistrarSaldosEmConta(ConcursoEntidade concurso, IReadOnlyDictionary<int, decimal> antes, IReadOnlyDictionary<int, decimal> depois)
+        {
+            var mudaram = antes.Keys.Union(depois.Keys)
+                .Where(id => antes.GetValueOrDefault(id) != depois.GetValueOrDefault(id))
+                .ToList();
+
+            if (mudaram.Count == 0)
+            {
+                return;
+            }
+
+            var nomes = _db.Participantes
+                .Where(p => mudaram.Contains(p.Id))
+                .Select(p => new { p.Id, p.Nome })
+                .ToDictionary(p => p.Id, p => p.Nome);
+            var detalhe = string.Join("; ", mudaram
+                .OrderBy(id => nomes[id], StringComparer.Create(Cultura, true))
+                .Select(id => $"{nomes[id]}: {Reais(antes.GetValueOrDefault(id))} → {Reais(depois.GetValueOrDefault(id))}"));
+
+            _db.Registrar(_origem, AcaoAdmin.DefinirSaldosEmConta, concurso,
+                participante: mudaram.Count == 1 ? nomes[mudaram[0]] : null,
+                valor: depois.Values.Sum(),
+                detalhe: detalhe);
         }
 
         public void RemoverParticipante(string id, string nome) => EmTransacao(() =>
         {
             var normalizado = NormalizarNome(nome);
             var concurso = ObterEntidade(id);
-            var participanteId = _db.Participantes.Where(p => p.NomeNormalizado == normalizado).Select(p => (int?)p.Id).FirstOrDefault();
+            var participante = _db.Participantes.Where(p => p.NomeNormalizado == normalizado).Select(p => new { p.Id, p.Nome }).FirstOrDefault();
 
-            if (participanteId == null)
+            if (participante == null)
             {
                 return;
             }
 
             GarantirPremioNaoPago(concurso, "os participantes");
 
+            var aposta = _db.Apostas.AsNoTracking().FirstOrDefault(a => a.ConcursoId == concurso.Id && a.ParticipanteId == participante.Id);
+            var pix = _db.PixRecebidos.Where(p => p.ConcursoId == concurso.Id && p.ParticipanteId == participante.Id).Select(p => p.Valor).ToList();
+
             // As entradas dos PIX saem junto (chave estrangeira em cascata).
-            _db.PixRecebidos.Where(p => p.ConcursoId == concurso.Id && p.ParticipanteId == participanteId).ExecuteDelete();
-            _db.Apostas.Where(a => a.ConcursoId == concurso.Id && a.ParticipanteId == participanteId).ExecuteDelete();
-            AtualizarCarteiras(concurso.Id, new[] { participanteId.Value });
+            _db.PixRecebidos.Where(p => p.ConcursoId == concurso.Id && p.ParticipanteId == participante.Id).ExecuteDelete();
+            _db.Apostas.Where(a => a.ConcursoId == concurso.Id && a.ParticipanteId == participante.Id).ExecuteDelete();
+
+            if (aposta != null || pix.Count > 0)
+            {
+                _db.Registrar(_origem, AcaoAdmin.RemoverParticipante, concurso, participante.Nome,
+                    (aposta?.Valor ?? 0) + (aposta?.SaldoEmConta ?? 0),
+                    $"Tinha {Quantos(pix.Count, "PIX", "PIX")} ({Reais(pix.Sum())}), avulso de {Reais(aposta?.ValorAvulso ?? 0)} " +
+                    $"e saldo em conta de {Reais(aposta?.SaldoEmConta ?? 0)}");
+            }
+
+            AtualizarCarteiras(concurso.Id, new[] { participante.Id });
         });
 
         private static string Limitar(string texto, int tamanho) => texto.Length <= tamanho ? texto : texto[..tamanho];
@@ -717,6 +858,8 @@ namespace BolaoVille.Data
             };
 
             _db.Comprovantes.Add(entidade);
+            _db.Registrar(_origem, AcaoAdmin.EnviarComprovante, concurso,
+                detalhe: DescreverComprovante(entidade.NomeOriginal, entidade.NumeroCompra, entidade.Jogos.Count));
             _db.SaveChanges();
 
             var comprovante = ParaDominio(entidade, entidade.Jogos.Count);
@@ -745,20 +888,39 @@ namespace BolaoVille.Data
         {
             var comprovanteId = LerArquivo(arquivo);
 
-            if (IdEhValido(id) && comprovanteId != null)
+            if (!IdEhValido(id) || comprovanteId == null)
             {
-                // A chave estrangeira remove em cascata o conteúdo e os jogos lidos do PDF;
-                // os jogos da fila pagos por ele voltam a "não pago".
-                var removidos = _db.Comprovantes.Where(c => c.Id == comprovanteId && c.Concurso.Slug == id).ExecuteDelete();
-
-                if (removidos > 0)
-                {
-                    // Outro comprovante com o mesmo jogo continua pagando o jogo da fila.
-                    _db.ChangeTracker.Clear();
-                    ConciliarFila(_db.Concursos.Where(c => c.Slug == id).Select(c => c.Id).Single());
-                }
+                return;
             }
+
+            EmTransacao(() =>
+            {
+                var comprovante = _db.Comprovantes
+                    .Where(c => c.Id == comprovanteId && c.Concurso.Slug == id)
+                    .Select(c => new { c.NomeOriginal, c.NumeroCompra, Jogos = c.Jogos.Count })
+                    .FirstOrDefault();
+
+                if (comprovante == null)
+                {
+                    return;
+                }
+
+                var concurso = ObterEntidade(id);
+
+                // A chave estrangeira remove em cascata o conteúdo e os jogos lidos do PDF;
+                // os jogos da fila pagos por ele voltam a "não pago". Outro comprovante
+                // com o mesmo jogo continua pagando o jogo da fila.
+                _db.Comprovantes.Where(c => c.Id == comprovanteId).ExecuteDelete();
+                ConciliarFila(concurso.Id);
+
+                _db.Registrar(_origem, AcaoAdmin.ExcluirComprovante, concurso,
+                    detalhe: DescreverComprovante(comprovante.NomeOriginal, comprovante.NumeroCompra, comprovante.Jogos));
+                _db.SaveChanges();
+            });
         }
+
+        private static string DescreverComprovante(string arquivo, string numeroCompra, int jogos) =>
+            $"{arquivo}{(numeroCompra == null ? "" : $", compra nº {numeroCompra}")}, {Quantos(jogos, "jogo")}";
 
         public int RemoverJogosSemComprovante(string id) =>
             IdEhValido(id)
@@ -898,6 +1060,16 @@ namespace BolaoVille.Data
             GarantirPremioNaoPago(concurso, "os valores dos prêmios por faixa");
             var existentes = _db.PremiosFaixa.Where(p => p.ConcursoId == concurso.Id).ToList();
 
+            string Valor(decimal? valor) => valor is decimal v ? Reais(v) : "sem valor";
+            var mudancas = existentes.Select(p => p.Acertos).Union(valores.Keys)
+                .OrderByDescending(acertos => acertos)
+                .Select(acertos => (Acertos: acertos,
+                    Antes: existentes.FirstOrDefault(p => p.Acertos == acertos)?.Valor,
+                    Depois: valores.TryGetValue(acertos, out var valor) ? valor : (decimal?)null))
+                .Where(m => m.Antes != m.Depois)
+                .Select(m => $"{m.Acertos} acertos: {Valor(m.Antes)} → {Valor(m.Depois)}")
+                .ToList();
+
             // Um único SaveChanges grava tudo em uma transação e é compatível
             // com a estratégia de repetição do Npgsql (EnableRetryOnFailure).
             _db.PremiosFaixa.RemoveRange(existentes.Where(p => !valores.ContainsKey(p.Acertos)));
@@ -917,6 +1089,12 @@ namespace BolaoVille.Data
             }
 
             concurso.AtualizadoEm = DateTime.UtcNow;
+
+            if (mudancas.Count > 0)
+            {
+                _db.Registrar(_origem, AcaoAdmin.DefinirPremiosFaixa, concurso, detalhe: string.Join("; ", mudancas));
+            }
+
             _db.SaveChanges();
         }
 

@@ -22,6 +22,67 @@ namespace BolaoVille.Data.Migracoes
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BolaoVille.Data.AlteracaoEntidade", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Acao")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("acao");
+
+                    b.Property<string>("ConcursoSlug")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("concurso_slug");
+
+                    b.Property<string>("ConcursoTitulo")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("concurso_titulo");
+
+                    b.Property<string>("Detalhe")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("detalhe");
+
+                    b.Property<string>("Ip")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)")
+                        .HasColumnName("ip");
+
+                    b.Property<string>("Participante")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("participante");
+
+                    b.Property<DateTime>("RegistradoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_em");
+
+                    b.Property<decimal?>("Valor")
+                        .HasPrecision(16, 2)
+                        .HasColumnType("numeric(16,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Id")
+                        .HasName("pk_alteracoes");
+
+                    b.HasIndex("RegistradoEm")
+                        .HasDatabaseName("ix_alteracoes_registrado_em");
+
+                    b.HasIndex("ConcursoSlug", "RegistradoEm")
+                        .HasDatabaseName("ix_alteracoes_concurso_slug_registrado_em");
+
+                    b.ToTable("alteracoes", (string)null);
+                });
+
             modelBuilder.Entity("BolaoVille.Data.ApostaEntidade", b =>
                 {
                     b.Property<int>("Id")

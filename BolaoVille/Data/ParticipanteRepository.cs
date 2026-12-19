@@ -1,3 +1,4 @@
+using BolaoVille.Domain.Auditoria;
 using BolaoVille.Domain.Bolao;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -5,6 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using static BolaoVille.Data.RegistroDeAlteracoes;
 
 namespace BolaoVille.Data
 {
@@ -60,10 +62,12 @@ namespace BolaoVille.Data
         private static readonly StringComparer OrdemAlfabetica = StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true);
 
         private readonly BolaoDbContext _db;
+        private readonly IOrigemAlteracao _origem;
 
-        public ParticipanteRepository(BolaoDbContext db)
+        public ParticipanteRepository(BolaoDbContext db, IOrigemAlteracao origem = null)
         {
             _db = db;
+            _origem = origem;
         }
 
         public IReadOnlyList<ResumoParticipante> Listar() => Resumos(null);
@@ -195,8 +199,15 @@ namespace BolaoVille.Data
             }
 
             // Nome novo, ou o mesmo com outras maiúsculas e acentos (o normalizado não muda).
+            var anterior = participante.Nome;
             participante.Nome = nome;
             participante.NomeNormalizado = normalizado;
+
+            if (anterior != nome)
+            {
+                _db.Registrar(_origem, AcaoAdmin.RenomearParticipante, participante: nome, detalhe: $"Nome anterior: {anterior}");
+            }
+
             _db.SaveChanges();
             return new ResultadoRenomear(nome, null);
         }
@@ -253,7 +264,13 @@ namespace BolaoVille.Data
                     .ExecuteUpdate(s => s.SetProperty(l => l.ParticipanteId, manterId));
                 _db.Participantes.Where(p => remover.Contains(p.Id)).ExecuteDelete();
 
-                return new ResultadoUnificacao(nomes[manterId], remover.Select(id => nomes[id]).ToList(), apostas, pix, lancamentos);
+                var removidos = remover.Select(id => nomes[id]).ToList();
+                _db.Registrar(_origem, AcaoAdmin.UnificarParticipantes, participante: nomes[manterId],
+                    detalhe: $"{Quantos(removidos.Count, "cadastro juntado", "cadastros juntados")} a {nomes[manterId]}: {Lista(removidos)}. " +
+                        $"Passaram {Quantos(apostas, "aposta")}, {Quantos(pix, "PIX", "PIX")} e {Quantos(lancamentos, "lançamento")} da carteira");
+                _db.SaveChanges();
+
+                return new ResultadoUnificacao(nomes[manterId], removidos, apostas, pix, lancamentos);
             });
         }
 

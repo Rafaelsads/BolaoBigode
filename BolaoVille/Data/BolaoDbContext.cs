@@ -1,3 +1,4 @@
+using BolaoVille.Domain.Auditoria;
 using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Carteiras;
 using BolaoVille.Domain.Loterias;
@@ -49,6 +50,9 @@ namespace BolaoVille.Data
 
         /// <summary>Próximo concurso de cada modalidade, segundo a Caixa.</summary>
         public DbSet<ProximoConcursoEntidade> ProximosConcursos => Set<ProximoConcursoEntidade>();
+
+        /// <summary>Registro das alterações feitas pelo administrador (auditoria).</summary>
+        public DbSet<AlteracaoEntidade> Alteracoes => Set<AlteracaoEntidade>();
 
         /// <summary>Chaves do ASP.NET Core Data Protection (tabela data_protection_keys).</summary>
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
@@ -223,6 +227,19 @@ namespace BolaoVille.Data
                 e.Property(p => p.Loteria).HasConversion<string>().HasMaxLength(30);
                 e.Property(p => p.ValorEstimado).HasPrecision(16, 2);
                 e.ToTable(t => t.HasCheckConstraint("ck_proximos_concursos_numero", "numero > 0"));
+            });
+
+            modelo.Entity<AlteracaoEntidade>(e =>
+            {
+                e.Property(a => a.Acao).HasConversion<string>().HasMaxLength(40);
+                e.Property(a => a.ConcursoSlug).HasMaxLength(80);
+                e.Property(a => a.ConcursoTitulo).HasMaxLength(80);
+                e.Property(a => a.Participante).HasMaxLength(ParticipanteRepository.TamanhoMaximoNome);
+                e.Property(a => a.Valor).HasPrecision(16, 2);
+                e.Property(a => a.Detalhe).HasMaxLength(RegistroDeAlteracoes.TamanhoDetalhe);
+                e.Property(a => a.Ip).HasMaxLength(45);
+                e.HasIndex(a => a.RegistradoEm);
+                e.HasIndex(a => new { a.ConcursoSlug, a.RegistradoEm });
             });
         }
     }
@@ -534,6 +551,33 @@ namespace BolaoVille.Data
         public int UltimoConcurso { get; set; }
 
         public DateTime AtualizadoEm { get; set; }
+    }
+
+    /// <summary>
+    /// Uma alteração feita pelo administrador. Sem chave estrangeira: o registro
+    /// continua depois de o concurso ser excluído ou o participante unificado.
+    /// </summary>
+    public class AlteracaoEntidade
+    {
+        public long Id { get; set; }
+
+        /// <summary>Momento da alteração (UTC).</summary>
+        public DateTime RegistradoEm { get; set; }
+
+        public AcaoAdmin Acao { get; set; }
+
+        /// <summary>Identificador do concurso na URL (o slug, não a chave do banco).</summary>
+        public string ConcursoSlug { get; set; }
+
+        public string ConcursoTitulo { get; set; }
+
+        public string Participante { get; set; }
+
+        public decimal? Valor { get; set; }
+
+        public string Detalhe { get; set; }
+
+        public string Ip { get; set; }
     }
 
     /// <summary>Bytes do PDF, em tabela própria para não pesar nas consultas.</summary>

@@ -1,8 +1,10 @@
+using BolaoVille.Domain.Auditoria;
 using BolaoVille.Domain.Carteiras;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using static BolaoVille.Data.RegistroDeAlteracoes;
 
 namespace BolaoVille.Data
 {
@@ -58,10 +60,12 @@ namespace BolaoVille.Data
         public const string DescricaoAposta = "Aposta no concurso";
 
         private readonly BolaoDbContext _db;
+        private readonly IOrigemAlteracao _origem;
 
-        public CarteiraRepository(BolaoDbContext db)
+        public CarteiraRepository(BolaoDbContext db, IOrigemAlteracao origem = null)
         {
             _db = db;
+            _origem = origem;
         }
 
         /// <summary>Agora no horário de Brasília (mesma referência dos PIX do extrato), em segundos inteiros.</summary>
@@ -122,14 +126,11 @@ namespace BolaoVille.Data
                 throw new InvalidOperationException("Informe um valor diferente de zero.");
             }
 
-            if (!_db.Participantes.Any(p => p.Id == participanteId))
-            {
-                throw new InvalidOperationException("Participante não encontrado.");
-            }
+            var nome = _db.Participantes.Where(p => p.Id == participanteId).Select(p => p.Nome).FirstOrDefault()
+                ?? throw new InvalidOperationException("Participante não encontrado.");
 
             var tipo = valor > 0 ? TipoLancamento.Credito : TipoLancamento.Debito;
-
-            _db.LancamentosCarteira.Add(new LancamentoCarteiraEntidade
+            var lancamento = new LancamentoCarteiraEntidade
             {
                 ParticipanteId = participanteId,
                 Tipo = tipo,
@@ -137,37 +138,47 @@ namespace BolaoVille.Data
                 Descricao = string.IsNullOrWhiteSpace(descricao) ? TiposLancamento.Nome(tipo) : descricao.Trim(),
                 Valor = valor,
                 CriadoEm = DateTime.UtcNow
-            });
+            };
 
+            _db.LancamentosCarteira.Add(lancamento);
+            _db.Registrar(_origem, AcaoAdmin.LancarManual, participante: nome, valor: valor,
+                detalhe: $"{TiposLancamento.Nome(tipo)} de {DiaHora(lancamento.Data)}: {lancamento.Descricao}");
             _db.SaveChanges();
         }
 
-        public bool ExcluirManual(int participanteId, long lancamentoId)
+        public bool ExcluirManual(int participanteId, long lancamentoId) => _db.EmTransacao(() =>
         {
             var manual = _db.LancamentosCarteira
                 .Where(l => l.Id == lancamentoId
                     && l.ParticipanteId == participanteId
                     && (l.Tipo == TipoLancamento.Credito || l.Tipo == TipoLancamento.Debito));
-            var valor = manual.Select(l => (decimal?)l.Valor).FirstOrDefault();
+            var lancamento = manual.Select(l => new { l.Valor, l.Tipo, l.Data, l.Descricao, l.Participante.Nome }).FirstOrDefault();
 
-            if (valor == null)
+            if (lancamento == null)
             {
                 return false;
             }
 
             var saldo = ObterSaldo(participanteId);
 
-            if (valor > 0 && saldo - valor < 0)
+            if (lancamento.Valor > 0 && saldo - lancamento.Valor < 0)
             {
-                var cultura = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
                 throw new InvalidOperationException(
-                    $"O crédito de {valor.Value.ToString("C", cultura)} já foi usado (saldo atual {saldo.ToString("C", cultura)}): " +
+                    $"O crédito de {Reais(lancamento.Valor)} já foi usado (saldo atual {Reais(saldo)}): " +
                     "excluir deixaria a carteira negativa. Tire antes o saldo em conta do concurso em que ele foi usado, " +
                     "ou lance um débito com o valor a corrigir.");
             }
 
-            return manual.ExecuteDelete() > 0;
-        }
+            if (manual.ExecuteDelete() == 0)
+            {
+                return false;
+            }
+
+            _db.Registrar(_origem, AcaoAdmin.ExcluirLancamento, participante: lancamento.Nome, valor: lancamento.Valor,
+                detalhe: $"{TiposLancamento.Nome(lancamento.Tipo)} de {DiaHora(lancamento.Data)}: {lancamento.Descricao}");
+            _db.SaveChanges();
+            return true;
+        });
 
         public decimal ObterSaldo(int participanteId) =>
             _db.LancamentosCarteira.Where(l => l.ParticipanteId == participanteId).Sum(l => (decimal?)l.Valor) ?? 0m;
@@ -246,7 +257,10 @@ namespace BolaoVille.Data
             }
 
             var chaves = porNormalizado.Keys.ToList();
-            var participantes = _db.Participantes.Where(p => chaves.Contains(p.NomeNormalizado)).ToDictionary(p => p.NomeNormalizado, p => p.Id);
+            var participantes = _db.Participantes
+                .Where(p => chaves.Contains(p.NomeNormalizado))
+                .Select(p => new { p.NomeNormalizado, p.Id, p.Nome })
+                .ToDictionary(p => p.NomeNormalizado);
             var desconhecido = chaves.FirstOrDefault(n => !participantes.ContainsKey(n));
 
             if (desconhecido != null)
@@ -263,7 +277,7 @@ namespace BolaoVille.Data
             {
                 _db.LancamentosCarteira.Add(new LancamentoCarteiraEntidade
                 {
-                    ParticipanteId = participantes[normalizado],
+                    ParticipanteId = participantes[normalizado].Id,
                     ConcursoId = concurso.Id,
                     Tipo = TipoLancamento.PremioConcurso,
                     Data = data,
@@ -272,6 +286,10 @@ namespace BolaoVille.Data
                     CriadoEm = agora
                 });
             }
+
+            _db.Registrar(_origem, AcaoAdmin.LancarPremio, concurso, valor: porNormalizado.Values.Sum(),
+                detalhe: $"{texto}. {Quantos(porNormalizado.Count, "participante")}: " +
+                    Valores(porNormalizado.Select(p => (participantes[p.Key].Nome, p.Value))));
 
             try
             {
@@ -294,8 +312,20 @@ namespace BolaoVille.Data
                 return 0;
             }
 
+            return _db.EmTransacao(() => DesfazerPremiosNaTransacao(concursoId));
+        }
+
+        private int DesfazerPremiosNaTransacao(string concursoId)
+        {
+            var concurso = _db.Concursos.FirstOrDefault(c => c.Slug == concursoId);
+
+            if (concurso == null)
+            {
+                return 0;
+            }
+
             var premios = _db.LancamentosCarteira
-                .Where(l => l.Tipo == TipoLancamento.PremioConcurso && l.Concurso.Slug == concursoId)
+                .Where(l => l.Tipo == TipoLancamento.PremioConcurso && l.ConcursoId == concurso.Id)
                 .Select(l => new { l.ParticipanteId, l.Participante.Nome, l.Valor })
                 .ToList();
 
@@ -311,10 +341,9 @@ namespace BolaoVille.Data
                 .GroupBy(l => l.ParticipanteId)
                 .Select(g => new { ParticipanteId = g.Key, Saldo = g.Sum(l => l.Valor) })
                 .ToDictionary(s => s.ParticipanteId, s => s.Saldo);
-            var cultura = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
             var usados = premios
                 .Where(p => saldos.GetValueOrDefault(p.ParticipanteId) < p.Valor)
-                .Select(p => $"{p.Nome} (prêmio {p.Valor.ToString("C", cultura)}, saldo {saldos.GetValueOrDefault(p.ParticipanteId).ToString("C", cultura)})")
+                .Select(p => $"{p.Nome} (prêmio {Reais(p.Valor)}, saldo {Reais(saldos.GetValueOrDefault(p.ParticipanteId))})")
                 .ToList();
 
             if (usados.Count > 0)
@@ -325,9 +354,15 @@ namespace BolaoVille.Data
                     "já foi encerrado, corrija com um lançamento manual na carteira.");
             }
 
-            return _db.LancamentosCarteira
-                .Where(l => l.Tipo == TipoLancamento.PremioConcurso && l.Concurso.Slug == concursoId)
+            var removidos = _db.LancamentosCarteira
+                .Where(l => l.Tipo == TipoLancamento.PremioConcurso && l.ConcursoId == concurso.Id)
                 .ExecuteDelete();
+
+            _db.Registrar(_origem, AcaoAdmin.DesfazerPremio, concurso, valor: premios.Sum(p => p.Valor),
+                detalhe: $"{Quantos(removidos, "lançamento")} de prêmio {(removidos == 1 ? "retirado" : "retirados")} das carteiras: " +
+                    Valores(premios.Select(p => (p.Nome, p.Valor))));
+            _db.SaveChanges();
+            return removidos;
         }
 
         // ------------------------------------------------------------------

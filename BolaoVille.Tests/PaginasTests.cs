@@ -79,6 +79,8 @@ public sealed class PaginasTests : IDisposable
         new("/Participantes", "Eva Exemplo de Sou"),
         new($"/Participantes/Editar/{_ana}", "Ana Exemplo"),
         new($"/Carteiras/Participante/{_ana}", "Ana Exemplo"),
+        new("/Alteracoes", "Prêmio lançado nas carteiras"),
+        new($"/Alteracoes?concurso={Aberto}", "Saldos em conta"),
         new("/Ferramentas/TransformarString"),
         new("/Jogos/Animais"),
     }
@@ -199,6 +201,22 @@ public sealed class PaginasTests : IDisposable
         Assert.Contains($"Cadastros unificados: 1 aposta, 1 PIX e 2 lançamentos da carteira de {EvaCortada} passaram para {EvaCompleta}.", depois);
         Assert.Contains("Nenhum duplicado encontrado", depois);
         Assert.DoesNotContain(Participantes(r => r.Listar()), p => p.Id == cortada);
+
+        // A unificação feita pelo site fica no registro de alterações.
+        var registro = await cliente.GetStringAsync("/Alteracoes");
+        Assert.Contains("Cadastros unificados", registro);
+        Assert.Contains($"1 cadastro juntado a {EvaCompleta}: {EvaCortada}.", registro);
+    }
+
+    [Fact]
+    public async Task Registro_de_alteracoes_de_concurso_que_nao_existe_nao_abre()
+    {
+        using var cliente = NovoCliente();
+        await Entrar(cliente);
+
+        using var resposta = await cliente.GetAsync("/Alteracoes?concurso=nao-existe");
+
+        Assert.Equal(HttpStatusCode.NotFound, resposta.StatusCode);
     }
 
     // Site ------------------------------------------------------------------
