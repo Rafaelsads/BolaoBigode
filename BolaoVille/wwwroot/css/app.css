@@ -1166,6 +1166,13 @@ html[data-bs-theme="dark"] .bb-footer {
 }
 
 /* 5.6 Tabelas ------------------------------------------------------------- */
+/* A tabela só rola para os lados. A legenda escondida (caption.visually-hidden,
+   com margens negativas) passava 1px da altura e criava uma barra de rolagem
+   vertical dentro do cartão. */
+.table-responsive {
+  overflow-y: hidden;
+}
+
 .bb-tabela {
   margin-bottom: 0;
   font-variant-numeric: tabular-nums;
