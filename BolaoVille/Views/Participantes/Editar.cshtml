@@ -1,0 +1,132 @@
+@model ParticipanteEditarViewModel
+@using BolaoVille.Data
+@{
+    var p = Model.Participante;
+    ViewData["Title"] = p.Nome;
+    ViewData["Subtitulo"] = "O nome vale para todos os concursos, a planilha e a carteira.";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+}
+
+@section PageActions {
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Index" asp-fragment="p@(p.Id)">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Todos os participantes
+    </a>
+}
+
+@if (Model.Sugestao is { } sugestao)
+{
+    <div class="alert alert-warning" role="alert" id="sugestao">
+        <p class="fw-semibold mb-1">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            O nome @sugestao.Cadastros[0].Nome já é de outro participante: nada foi alterado.
+        </p>
+        <p class="small mb-3">
+            Se @p.Nome é a mesma pessoa, unifique os dois cadastros. Se não for, escolha outro nome.
+        </p>
+        <partial name="_UnificarCadastros" model="sugestao" />
+    </div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        <article class="bb-kpi bb-kpi--destaque">
+            <p class="bb-kpi__topo"><i class="bi bi-collection" aria-hidden="true"></i><span>Concursos</span></p>
+            <p class="bb-kpi__valor">@p.Concursos.Count</p>
+            <p class="bb-kpi__detalhe">Com aposta, PIX ou lançamento na carteira</p>
+        </article>
+    </div>
+    <div class="col-sm-4">
+        <article class="bb-kpi">
+            <p class="bb-kpi__topo"><i class="bi bi-cash-coin" aria-hidden="true"></i><span>Apostado</span></p>
+            <p class="bb-kpi__valor">@p.Apostado.ToString("C", cultura)</p>
+            <p class="bb-kpi__detalhe">PIX e valores avulsos, somados</p>
+        </article>
+    </div>
+    <div class="col-sm-4">
+        <article class="bb-kpi">
+            <p class="bb-kpi__topo"><i class="bi bi-wallet2" aria-hidden="true"></i><span>Carteira</span></p>
+            @if (p.TemCarteira)
+            {
+                <p class="bb-kpi__valor">@p.SaldoCarteira.ToString("C", cultura)</p>
+                <p class="bb-kpi__detalhe"><a asp-controller="Carteiras" asp-action="Participante" asp-route-id="@p.Id">Ver o extrato</a></p>
+            }
+            else
+            {
+                <p class="bb-kpi__valor">—</p>
+                <p class="bb-kpi__detalhe">Só concursos anteriores à carteira</p>
+            }
+        </article>
+    </div>
+</div>
+
+<section class="bb-card mb-4">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-pencil" aria-hidden="true"></i>
+            Renomear
+        </h2>
+    </div>
+    <div class="bb-card__body">
+        <form asp-action="Renomear" method="post" class="row g-2 align-items-end" data-bb-processar>
+            <input type="hidden" name="id" value="@p.Id" />
+            <div class="col-md-8 col-lg-6">
+                <label for="novoNome" class="form-label small mb-1">Nome</label>
+                <input id="novoNome" name="nome" value="@p.Nome" class="form-control" required autocomplete="off"
+                       maxlength="@ParticipanteRepository.TamanhoMaximoNome" />
+            </div>
+            <div class="col-md-auto">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-check-lg" aria-hidden="true"></i>
+                    Salvar nome
+                </button>
+            </div>
+        </form>
+        <p class="bb-hint mb-0">
+            Por exemplo, troque o nome cortado no extrato pelo nome completo. Se o novo nome já for de outro participante,
+            a tela pede a confirmação para unificar os dois cadastros.
+        </p>
+    </div>
+</section>
+
+<section class="bb-card">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-collection" aria-hidden="true"></i>
+            Concursos
+        </h2>
+    </div>
+    <div class="bb-card__body p-0">
+        @if (p.Concursos.Count == 0)
+        {
+            <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                {
+                    Icone = "bi-collection",
+                    Titulo = "Nenhum concurso",
+                    Descricao = "Este cadastro não tem aposta, PIX nem lançamento na carteira."
+                })" />
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover bb-tabela align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Concurso</th>
+                            <th scope="col" class="text-end">Sorteio</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in p.Concursos)
+                        {
+                            <tr>
+                                <th scope="row"><a asp-controller="Admin" asp-action="Editar" asp-route-id="@c.Id">@c.Titulo</a></th>
+                                <td class="text-end text-nowrap">@c.DataSorteio?.ToString("dd/MM/yyyy", cultura)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</section>

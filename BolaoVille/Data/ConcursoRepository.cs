@@ -165,7 +165,7 @@ namespace BolaoVille.Data
         /// A Caixa corta o nome do pagador em 18 caracteres. A partir deste
         /// tamanho, o nome do extrato pode ser o começo de um nome maior.
         /// </summary>
-        private const int TamanhoNomeCortadoNoExtrato = 15;
+        internal const int TamanhoNomeCortadoNoExtrato = 15;
 
         private readonly BolaoDbContext _db;
 
@@ -295,25 +295,10 @@ namespace BolaoVille.Data
             }
         }
 
-        /// <summary>
-        /// Executa as alterações em uma transação: tudo ou nada (PIX, aposta e
-        /// carteira nunca ficam pela metade). Usa a estratégia de repetição do
-        /// Npgsql, que exige transações dentro dela; o rastreamento é limpo a
-        /// cada tentativa para não gravar em dobro o que ficou da anterior.
-        /// </summary>
-        private T EmTransacao<T>(Func<T> acao)
-        {
-            return _db.Database.CreateExecutionStrategy().Execute(() =>
-            {
-                _db.ChangeTracker.Clear();
-                using var transacao = _db.Database.BeginTransaction();
-                var resultado = acao();
-                transacao.Commit();
-                return resultado;
-            });
-        }
+        /// <summary>Tudo ou nada: veja <see cref="Transacoes.EmTransacao{T}"/>.</summary>
+        private T EmTransacao<T>(Func<T> acao) => _db.EmTransacao(acao);
 
-        private void EmTransacao(Action acao) => EmTransacao(() => { acao(); return 0; });
+        private void EmTransacao(Action acao) => _db.EmTransacao(acao);
 
         private static bool ViolouUnicidade(DbUpdateException ex) =>
             ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };

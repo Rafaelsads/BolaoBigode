@@ -24,6 +24,10 @@ public sealed class PaginasTests : IDisposable
     private const string Aberto = "mega-da-virada";
     private const string Encerrado = "quina-de-natal";
 
+    /// <summary>A mesma pessoa em dois cadastros: o nome cortado no extrato e o completo.</summary>
+    private const string EvaCortada = "Eva Exemplo de Sou";
+    private const string EvaCompleta = "Eva Exemplo de Souza";
+
     /// <summary>CPF completo (000.000.000-00): a chave PIX só aparece mascarada.</summary>
     private static readonly Regex CpfCompleto = new(@"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b");
 
@@ -72,6 +76,8 @@ public sealed class PaginasTests : IDisposable
         new($"/Admin/Editar/{Encerrado}", "Bruno Teste"),
         new($"/Admin/SaldosEmConta/{Aberto}", "Ana Exemplo"),
         new("/Carteiras", "Ana Exemplo"),
+        new("/Participantes", "Eva Exemplo de Sou"),
+        new($"/Participantes/Editar/{_ana}", "Ana Exemplo"),
         new($"/Carteiras/Participante/{_ana}", "Ana Exemplo"),
         new("/Ferramentas/TransformarString"),
         new("/Jogos/Animais"),
@@ -144,6 +150,57 @@ public sealed class PaginasTests : IDisposable
         Assert.True(falhas.Count == 0, Relatorio(falhas));
     }
 
+    [Fact]
+    public async Task Participantes_renomear_para_nome_existente_pede_confirmacao_e_unifica()
+    {
+        using var cliente = NovoCliente();
+        await Entrar(cliente);
+        var cadastros = Participantes(r => r.Listar());
+        var cortada = cadastros.Single(p => p.Nome == EvaCortada).Id;
+        var completa = cadastros.Single(p => p.Nome == EvaCompleta).Id;
+
+        using (var renomear = await Enviar(cliente, "/Participantes/Renomear", new List<KeyValuePair<string, string>>
+        {
+            new("id", $"{cortada}"),
+            new("nome", EvaCompleta)
+        }))
+        {
+            Assert.Equal($"/Participantes/Editar/{cortada}#sugestao", renomear.Headers.Location?.OriginalString);
+        }
+
+        var sugestao = await cliente.GetStringAsync($"/Participantes/Editar/{cortada}");
+        Assert.Contains($"O nome {EvaCompleta} já é de outro participante", sugestao);
+        Assert.Equal(cadastros.Count, Participantes(r => r.Listar()).Count);
+
+        // Sem nenhum cadastro marcado para juntar: nada muda.
+        using (var nenhum = await Enviar(cliente, "/Participantes/Unificar", new List<KeyValuePair<string, string>>
+            {
+                new("manterId", $"{completa}"),
+                new("ids", $"{completa}")
+            }))
+        {
+            Assert.Equal("/Participantes#duplicados", nenhum.Headers.Location?.OriginalString);
+        }
+
+        Assert.Contains("marque os cadastros da mesma pessoa", await cliente.GetStringAsync("/Participantes"));
+        Assert.Equal(cadastros.Count, Participantes(r => r.Listar()).Count);
+
+        using (var unificar = await Enviar(cliente, "/Participantes/Unificar", new List<KeyValuePair<string, string>>
+            {
+                new("manterId", $"{completa}"),
+                new("ids", $"{completa}"),
+                new("ids", $"{cortada}")
+            }))
+        {
+            Assert.Equal($"/Participantes#p{completa}", unificar.Headers.Location?.OriginalString);
+        }
+
+        var depois = await cliente.GetStringAsync("/Participantes");
+        Assert.Contains($"Cadastros unificados: 1 aposta, 1 PIX e 2 lançamentos da carteira de {EvaCortada} passaram para {EvaCompleta}.", depois);
+        Assert.Contains("Nenhum duplicado encontrado", depois);
+        Assert.DoesNotContain(Participantes(r => r.Listar()), p => p.Id == cortada);
+    }
+
     // Site ------------------------------------------------------------------
 
     /// <summary>Sem seguir redirecionamentos: um 302 para o login não passa por página aberta.</summary>
@@ -164,6 +221,18 @@ public sealed class PaginasTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Redirect, resposta.StatusCode);
         Assert.Equal("/Admin", resposta.Headers.Location?.OriginalString);
+    }
+
+    /// <summary>Envia um formulário da administração com o token antiforgery de uma tela de participante.</summary>
+    private async Task<HttpResponseMessage> Enviar(HttpClient cliente, string endereco, List<KeyValuePair<string, string>> campos)
+    {
+        var token = TokenAntiforgery.Match(await cliente.GetStringAsync($"/Participantes/Editar/{_ana}"));
+        Assert.True(token.Success, "A tela do participante não trouxe o token antiforgery.");
+        campos.Add(new("__RequestVerificationToken", WebUtility.HtmlDecode(token.Groups[1].Value)));
+
+        var resposta = await cliente.PostAsync(endereco, new FormUrlEncodedContent(campos));
+        Assert.Equal(HttpStatusCode.Redirect, resposta.StatusCode);
+        return resposta;
     }
 
     /// <summary>Abre a página; anota em <paramref name="falhas"/> o que não veio certo, com o erro registrado pelo site.</summary>
@@ -214,7 +283,7 @@ public sealed class PaginasTests : IDisposable
             ApostasEfetivadas = 10,
             Resultado = "5,12,23,44,61"
         }));
-        Concursos(r => r.ImportarPix(Encerrado, new[] { Pix("Ana Exemplo", 20m, 1), Pix("Bruno Teste", 10m, 2) }));
+        Concursos(r => r.ImportarPix(Encerrado, new[] { Pix("Ana Exemplo", 20m, 1), Pix("Bruno Teste", 10m, 2), Pix(EvaCortada, 5m, 5) }));
         var comprovante = Concursos(r => r.AdicionarComprovante(Encerrado, "recibo-quina.pdf", Pdf("quina"), "1001",
             new[] { "5,12,30,40,50", "1,2,3,4,6" })).Arquivo;
         Concursos(r => r.DefinirPremiosFaixa(Encerrado, new Dictionary<int, decimal> { [2] = 4.5m }));
@@ -235,6 +304,7 @@ public sealed class PaginasTests : IDisposable
         }));
         Concursos(r => r.ImportarPix(Aberto, new[] { Pix("Ana Exemplo", 12m, 3), Pix("Carla Modelo", 6m, 4) }));
         Concursos(r => r.SalvarParticipante(Aberto, "Davi Avulso", 6m));
+        Concursos(r => r.SalvarParticipante(Aberto, EvaCompleta, 6m));
         var ana = Carteiras(r => r.ListarSaldos()).Single(s => s.Nome == "Ana Exemplo").ParticipanteId;
         Concursos(r => r.DefinirSaldosEmConta(Aberto, new Dictionary<int, decimal> { [ana] = 2m }));
         Concursos(r => r.AdicionarComprovante(Aberto, "recibo-mega.pdf", Pdf("mega"), "2001",
@@ -267,6 +337,12 @@ public sealed class PaginasTests : IDisposable
     }
 
     private void Carteiras(Action<CarteiraRepository> acao) => Carteiras(r => { acao(r); return 0; });
+
+    private T Participantes<T>(Func<ParticipanteRepository, T> acao)
+    {
+        using var db = _banco.CriarContexto();
+        return acao(new ParticipanteRepository(db));
+    }
 
     private void Historico(Action<HistoricoSorteiosRepository> acao)
     {

@@ -1,0 +1,107 @@
+@model ParticipantesViewModel
+@{
+    ViewData["Title"] = "Participantes";
+    ViewData["Subtitulo"] = "A mesma pessoa em todos os concursos. Corrija nomes e junte cadastros duplicados: o extrato da Caixa corta o nome do pagador em 18 letras.";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+}
+
+<section class="bb-card mb-4" id="duplicados">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-intersect" aria-hidden="true"></i>
+            Possíveis duplicados
+        </h2>
+        @if (Model.Duplicados.Count > 0)
+        {
+            <span class="text-body-secondary small">@(Model.Duplicados.Count == 1 ? "1 grupo" : $"{Model.Duplicados.Count} grupos")</span>
+        }
+    </div>
+    @if (Model.Duplicados.Count == 0)
+    {
+        <div class="bb-card__body p-0">
+            <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                {
+                    Icone = "bi-check2-circle",
+                    Titulo = "Nenhum duplicado encontrado",
+                    Descricao = "Nenhum nome é o começo de outro. Para juntar dois cadastros com nomes diferentes, renomeie um deles com o nome do outro."
+                })" />
+        </div>
+    }
+    else
+    {
+        <div class="bb-card__body">
+            <p class="bb-hint mt-0 mb-3">
+                Em cada grupo, o nome de um é o começo do nome de outro. Escolha o nome que fica: as apostas, os PIX e a
+                carteira dos outros passam para ele, e os valores dos concursos não mudam. Nos grupos com três nomes ou mais,
+                marque em "Juntar" só os cadastros da mesma pessoa (cotas divididas, como "Fulano / Beltrano", ficam de fora).
+            </p>
+            <ul class="list-unstyled mb-0 bb-duplicados">
+                @foreach (var grupo in Model.Duplicados)
+                {
+                    <li><partial name="_UnificarCadastros" model="grupo" /></li>
+                }
+            </ul>
+        </div>
+    }
+</section>
+
+<section class="bb-card">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-people" aria-hidden="true"></i>
+            Todos os participantes
+            <span class="text-body-secondary small fw-normal">(@Model.Participantes.Count)</span>
+        </h2>
+        @if (Model.Participantes.Count > 0)
+        {
+            <div class="bb-busca">
+                <label for="buscaCadastro" class="visually-hidden">Procurar participante</label>
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" id="buscaCadastro" class="form-control form-control-sm"
+                       placeholder="Procurar nome" autocomplete="off" data-bb-filtro="#tabelaCadastro" />
+            </div>
+        }
+    </div>
+    <div class="bb-card__body p-0">
+        @if (Model.Participantes.Count == 0)
+        {
+            <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                {
+                    Icone = "bi-people",
+                    Titulo = "Nenhum participante ainda",
+                    Descricao = "Os participantes são cadastrados ao importar os PIX do extrato ou ao incluir alguém em um concurso."
+                })" />
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover bb-tabela align-middle mb-0" id="tabelaCadastro">
+                    <caption class="visually-hidden">Participantes; o nome abre a tela para renomear</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Participante</th>
+                            <th scope="col">Último concurso</th>
+                            <th scope="col" class="text-end">Concursos</th>
+                            <th scope="col" class="text-end">Apostado</th>
+                            <th scope="col" class="text-end">Carteira</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Model.Participantes)
+                        {
+                            var ultimo = p.Concursos.Count > 0 ? p.Concursos[0] : null;
+                            <tr id="p@(p.Id)" data-bb-filtro-texto="@p.Nome">
+                                <th scope="row"><a asp-action="Editar" asp-route-id="@p.Id">@p.Nome</a></th>
+                                <td>@if (ultimo != null) {<a asp-controller="Admin" asp-action="Editar" asp-route-id="@ultimo.Id">@ultimo.Titulo</a>}</td>
+                                <td class="text-end">@p.Concursos.Count</td>
+                                <td class="text-end">@p.Apostado.ToString("C", cultura)</td>
+                                <td class="text-end">@(p.TemCarteira ? p.SaldoCarteira.ToString("C", cultura) : "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="bb-hint bb-card__nota" data-bb-filtro-vazio hidden>Nenhum participante com esse nome.</p>
+        }
+    </div>
+</section>

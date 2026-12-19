@@ -2291,6 +2291,73 @@ body.bb-so-planilha {
   text-decoration: underline;
 }
 
+/* 5.y Participantes: cadastros duplicados --------------------------------- */
+.bb-duplicados > li + li {
+  margin-top: .75rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--bb-border);
+}
+
+.bb-unificar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1.5rem;
+}
+
+.bb-unificar__opcoes {
+  display: flex;
+  flex: 1 1 32rem;
+  flex-wrap: wrap;
+  gap: .5rem 1.5rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.bb-unificar__opcoes .form-check {
+  flex: 1 1 15rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.bb-unificar__acao {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.bb-unificar--grupo .bb-unificar__opcoes {
+  flex-basis: 100%;
+}
+
+.bb-unificar--grupo .bb-unificar__acao {
+  margin-left: auto;
+}
+
+.bb-unificar__tabela {
+  --bs-table-bg: transparent;
+}
+
+.bb-unificar__tabela th:nth-child(-n + 2),
+.bb-unificar__tabela td:nth-child(-n + 2) {
+  width: 3.75rem;
+}
+
+.bb-unificar__tabela thead th {
+  font-size: .75rem;
+  font-weight: 600;
+  color: var(--bb-text-muted);
+}
+
+.bb-unificar__abrir {
+  margin-left: .25rem;
+  font-size: .8125rem;
+  color: var(--bb-text-muted);
+}
+
+.bb-unificar__abrir:hover {
+  color: var(--bb-primary);
+}
+
 /* Impressão: só a planilha, em preto e branco, sem menu nem botões. */
 @media print {
   @page {

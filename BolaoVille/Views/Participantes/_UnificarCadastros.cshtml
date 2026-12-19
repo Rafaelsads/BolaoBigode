@@ -1,0 +1,115 @@
+@model GrupoDeCadastros
+@*
+    Cadastros que podem ser da mesma pessoa. Par: o administrador escolhe o
+    nome que fica e unifica os dois. Grupo maior: além do nome que fica, marca
+    quais cadastros são da mesma pessoa (nenhum vem marcado: num grupo grande
+    costuma haver cotas divididas ou outra pessoa com o mesmo começo de nome).
+*@
+@{
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var grupo = "grupo" + string.Join("-", Model.Cadastros.Select(c => c.Id));
+    var par = Model.Cadastros.Count == 2;
+    var confirmar = par
+        ? "Unificar os dois cadastros? O nome escolhido fica com as apostas, os PIX e a carteira do outro, e o outro cadastro é apagado."
+        : "Unificar os cadastros marcados? O nome escolhido fica com as apostas, os PIX e a carteira deles, e esses cadastros são apagados.";
+}
+
+@functions {
+    // Concursos, último concurso, valor apostado e carteira de um cadastro.
+    private static string Resumo(ResumoParticipante p, CultureInfo cultura)
+    {
+        var partes = new List<string> { p.Concursos.Count == 1 ? "1 concurso" : $"{p.Concursos.Count} concursos" };
+
+        if (p.Concursos.Count > 0)
+        {
+            partes.Add("último: " + p.Concursos[0].Titulo);
+        }
+
+        partes.Add("apostou " + p.Apostado.ToString("C", cultura));
+
+        if (p.TemCarteira)
+        {
+            partes.Add("carteira " + p.SaldoCarteira.ToString("C", cultura));
+        }
+
+        return string.Join(" · ", partes);
+    }
+}
+
+<form asp-controller="Participantes" asp-action="Unificar" method="post"
+      class="bb-unificar@(par ? null : " bb-unificar--grupo")" data-bb-confirmar="@confirmar">
+    @if (par)
+    {
+        <fieldset class="bb-unificar__opcoes">
+            <legend class="visually-hidden">Nome que fica</legend>
+            @for (var i = 0; i < Model.Cadastros.Count; i++)
+            {
+                var p = Model.Cadastros[i];
+                <input type="hidden" name="ids" value="@p.Id" />
+                <div class="form-check">
+                    <input class="form-check-input" type="radio" name="manterId" id="@grupo-@p.Id" value="@p.Id" checked="@(i == 0)" />
+                    <label class="form-check-label" for="@grupo-@p.Id">
+                        <span class="fw-semibold">@p.Nome</span>
+                        <a class="bb-unificar__abrir" asp-controller="Participantes" asp-action="Editar" asp-route-id="@p.Id"
+                           title="Abrir o cadastro de @p.Nome"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="visually-hidden">Abrir o cadastro de @p.Nome</span></a>
+                        <span class="d-block small text-body-secondary">@Resumo(p, cultura)</span>
+                    </label>
+                </div>
+            }
+        </fieldset>
+    }
+    else
+    {
+        <div class="bb-unificar__opcoes table-responsive">
+            <table class="table table-sm align-middle mb-0 bb-unificar__tabela">
+                <caption class="visually-hidden">Escolha o nome que fica e marque os cadastros da mesma pessoa</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" class="text-center">Fica</th>
+                        <th scope="col" class="text-center">Juntar</th>
+                        <th scope="col">Cadastro</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < Model.Cadastros.Count; i++)
+                    {
+                        var p = Model.Cadastros[i];
+                        <tr>
+                            <td class="text-center">
+                                <input class="form-check-input" type="radio" name="manterId" value="@p.Id" checked="@(i == 0)"
+                                       aria-label="Fica o nome @p.Nome" />
+                            </td>
+                            <td class="text-center">
+                                <input class="form-check-input" type="checkbox" name="ids" value="@p.Id" aria-label="Juntar @p.Nome" />
+                            </td>
+                            <td>
+                                <span class="fw-semibold">@p.Nome</span>
+                                <a class="bb-unificar__abrir" asp-controller="Participantes" asp-action="Editar" asp-route-id="@p.Id"
+                                   title="Abrir o cadastro de @p.Nome"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="visually-hidden">Abrir o cadastro de @p.Nome</span></a>
+                                <span class="d-block small text-body-secondary">@Resumo(p, cultura)</span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <div class="bb-unificar__acao">
+        @foreach (var conflito in Model.NoMesmoConcurso)
+        {
+            <p class="small text-danger mb-1">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                @conflito.Um.Nome e @conflito.Outro.Nome estão em
+                <a asp-controller="Admin" asp-action="Editar" asp-route-id="@conflito.Concurso.Id">@conflito.Concurso.Titulo</a>:
+                @(par ? "tire um deles desse concurso antes de unificar." : "não dá para juntar esses dois.")
+            </p>
+        }
+        @if (!par || Model.NoMesmoConcurso.Count == 0)
+        {
+            <button type="submit" class="btn btn-sm btn-primary">
+                <i class="bi bi-intersect" aria-hidden="true"></i>
+                @(par ? "Unificar" : "Unificar os marcados")
+            </button>
+        }
+    </div>
+</form>

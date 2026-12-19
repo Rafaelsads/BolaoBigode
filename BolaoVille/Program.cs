@@ -137,6 +137,7 @@ builder.Services.AddDbContext<BolaoDbContext>(opcoes => opcoes
     .UseSnakeCaseNamingConvention());
 builder.Services.AddScoped<IConcursoRepository, ConcursoRepository>();
 builder.Services.AddScoped<ICarteiraRepository, CarteiraRepository>();
+builder.Services.AddScoped<IParticipanteRepository, ParticipanteRepository>();
 builder.Services.AddMemoryCache();
 
 // Chaves do cookie de login e do antiforgery no banco: sobrevivem a cada nova
