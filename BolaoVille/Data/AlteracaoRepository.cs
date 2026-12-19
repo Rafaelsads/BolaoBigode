@@ -59,6 +59,13 @@ namespace BolaoVille.Data
         /// não tiver alterações registradas (concurso anterior ao registro).
         /// </summary>
         IReadOnlyList<ConcursoNoRegistro> Concursos(string incluir = null);
+
+        /// <summary>
+        /// Registra uma tentativa de entrar na administração, com o IP. Na entrada
+        /// aceita, devolve as tentativas com senha incorreta desde a entrada anterior
+        /// (as mais recentes primeiro); na recusada, uma lista vazia.
+        /// </summary>
+        IReadOnlyList<RegistroAlteracao> RegistrarEntrada(bool aceita, IOrigemAlteracao origem);
     }
 
     public class AlteracaoRepository : IAlteracaoRepository
@@ -68,6 +75,31 @@ namespace BolaoVille.Data
         public AlteracaoRepository(BolaoDbContext db)
         {
             _db = db;
+        }
+
+        public IReadOnlyList<RegistroAlteracao> RegistrarEntrada(bool aceita, IOrigemAlteracao origem)
+        {
+            IReadOnlyList<RegistroAlteracao> recusadas = Array.Empty<RegistroAlteracao>();
+
+            if (aceita)
+            {
+                var ultimaEntrada = _db.Alteracoes
+                    .Where(a => a.Acao == AcaoAdmin.EntradaAdmin)
+                    .OrderByDescending(a => a.Id)
+                    .Select(a => (long?)a.Id)
+                    .FirstOrDefault() ?? 0;
+
+                recusadas = _db.Alteracoes
+                    .AsNoTracking()
+                    .Where(a => a.Acao == AcaoAdmin.SenhaIncorreta && a.Id > ultimaEntrada)
+                    .OrderByDescending(a => a.Id)
+                    .Select(a => new RegistroAlteracao { Id = a.Id, RegistradoEm = a.RegistradoEm, Acao = a.Acao, Ip = a.Ip })
+                    .ToList();
+            }
+
+            _db.Registrar(origem, aceita ? AcaoAdmin.EntradaAdmin : AcaoAdmin.SenhaIncorreta);
+            _db.SaveChanges();
+            return recusadas;
         }
 
         public PaginaAlteracoes Listar(string concursoId, int pagina, int porPagina)

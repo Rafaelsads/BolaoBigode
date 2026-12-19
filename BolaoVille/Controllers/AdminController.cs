@@ -1,5 +1,6 @@
 using BolaoVille.Data;
 using BolaoVille.Domain;
+using BolaoVille.Domain.Auditoria;
 using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Loterias;
 using BolaoVille.Services.Bolao;
@@ -45,6 +46,8 @@ namespace BolaoVille.Controllers
         private readonly AdminOptions _admin;
         private readonly decimal _limiteAporte;
         private readonly ILogger<AdminController> _logger;
+        private readonly IAlteracaoRepository _alteracoes;
+        private readonly IOrigemAlteracao _origem;
 
         public AdminController(
             IConcursoRepository concursos,
@@ -56,8 +59,12 @@ namespace BolaoVille.Controllers
             ConcursoService servico,
             IOptions<AdminOptions> admin,
             IOptions<BolaoOptions> bolao,
-            ILogger<AdminController> logger)
+            ILogger<AdminController> logger,
+            IAlteracaoRepository alteracoes,
+            IOrigemAlteracao origem)
         {
+            _alteracoes = alteracoes;
+            _origem = origem;
             _concursos = concursos;
             _carteiras = carteiras;
             _historico = historico;
@@ -97,6 +104,7 @@ namespace BolaoVille.Controllers
             if (!SenhaConfere(modelo.Senha, _admin.Senha))
             {
                 _logger.LogWarning("Tentativa de acesso à administração com senha incorreta de {Ip}", HttpContext.Connection.RemoteIpAddress);
+                _alteracoes.RegistrarEntrada(aceita: false, _origem);
                 ModelState.AddModelError(string.Empty, "Senha incorreta.");
                 return View(modelo);
             }
@@ -107,7 +115,32 @@ namespace BolaoVille.Controllers
 
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identidade));
 
+            var recusadas = _alteracoes.RegistrarEntrada(aceita: true, _origem);
+
+            if (recusadas.Count > 0)
+            {
+                TempData["Erro"] = AvisoSenhasIncorretas(recusadas);
+            }
+
             return Url.IsLocalUrl(modelo.ReturnUrl) ? LocalRedirect(modelo.ReturnUrl) : RedirectToAction(nameof(Index));
+        }
+
+        /// <summary>"3 tentativas com senha incorreta desde a última entrada (a mais recente em 19/12/2026 08:30, do IP 1.2.3.4)."</summary>
+        public static string AvisoSenhasIncorretas(IReadOnlyList<RegistroAlteracao> recusadas)
+        {
+            var ultima = recusadas[0];
+            var quando = ultima.RegistradoEm.AddHours(-3).ToString("dd/MM/yyyy HH:mm", CultureInfo.GetCultureInfo("pt-BR"));
+            var ips = recusadas.Select(r => r.Ip).Where(ip => !string.IsNullOrEmpty(ip)).Distinct().ToList();
+            var origem = ips.Count switch
+            {
+                0 => string.Empty,
+                1 => $", do IP {ips[0]}",
+                _ => $", de {ips.Count} IPs diferentes"
+            };
+            var quantas = recusadas.Count == 1 ? "1 tentativa" : $"{recusadas.Count} tentativas";
+
+            return $"{quantas} de entrar com senha incorreta desde a última entrada (a mais recente em {quando}{origem}). " +
+                "Veja no registro de alterações. Se não foi você, troque a senha.";
         }
 
         [HttpPost]

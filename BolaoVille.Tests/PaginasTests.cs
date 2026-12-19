@@ -509,6 +509,36 @@ public sealed class PaginasTests : IDisposable
     }
 
     [Fact]
+    public async Task Senha_incorreta_fica_no_registro_e_avisa_na_entrada_seguinte()
+    {
+        using var cliente = NovoCliente();
+
+        for (var i = 0; i < 2; i++)
+        {
+            var token = TokenAntiforgery.Match(await cliente.GetStringAsync("/Admin/Entrar"));
+            using var errada = await cliente.PostAsync("/Admin/Entrar", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Senha"] = "senha-errada",
+                ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token.Groups[1].Value)
+            }));
+            Assert.Equal(HttpStatusCode.OK, errada.StatusCode);
+            Assert.Contains("Senha incorreta.", await errada.Content.ReadAsStringAsync());
+        }
+
+        await Entrar(cliente);
+        var painel = Texto(await cliente.GetStringAsync("/Admin"));
+        Assert.Contains("2 tentativas de entrar com senha incorreta desde a última entrada", painel);
+
+        var registro = await cliente.GetStringAsync("/Alteracoes");
+        Assert.Equal(2, Regex.Matches(registro, "Senha incorreta no login").Count);
+        Assert.Contains("Entrada na administração", registro);
+
+        // Na entrada seguinte, o aviso não volta.
+        await Entrar(cliente);
+        Assert.DoesNotContain("senha incorreta desde a última entrada", Texto(await cliente.GetStringAsync("/Admin")));
+    }
+
+    [Fact]
     public async Task Lista_de_concursos_filtra_por_modalidade_situacao_e_ano()
     {
         using var cliente = NovoCliente();
