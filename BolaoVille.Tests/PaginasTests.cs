@@ -1,0 +1,335 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text.RegularExpressions;
+using BolaoVille.Data;
+using BolaoVille.Domain.Bolao;
+using BolaoVille.Domain.Loterias;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
+
+namespace BolaoVille.Tests;
+
+/// <summary>
+/// O site inteiro em memória, com o banco temporário dos testes e dados de
+/// exemplo: cada página pública e de administração tem que abrir. Pega erro
+/// de tela (view quebrada, consulta que falha) antes da publicação.
+/// </summary>
+[Collection(BancoCollection.Nome)]
+[Trait("Categoria", "Integracao")]
+public sealed class PaginasTests : IDisposable
+{
+    private const string SenhaAdmin = "senha-dos-testes";
+    private const string Aberto = "mega-da-virada";
+    private const string Encerrado = "quina-de-natal";
+
+    /// <summary>CPF completo (000.000.000-00): a chave PIX só aparece mascarada.</summary>
+    private static readonly Regex CpfCompleto = new(@"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b");
+
+    private static readonly Regex TokenAntiforgery = new("<input[^>]*name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"");
+
+    private readonly PostgresFixture _banco;
+    private readonly SiteDeTeste _site;
+    private readonly string _comprovante;
+    private readonly int _ana;
+
+    public PaginasTests(PostgresFixture banco)
+    {
+        _banco = banco;
+        _banco.Limpar();
+        (_comprovante, _ana) = Semear();
+        _site = new SiteDeTeste(banco.Conexao, SenhaAdmin);
+    }
+
+    public void Dispose() => _site.Dispose();
+
+    private sealed record Pagina(string Endereco, string? DeveMostrar = null);
+
+    private static IEnumerable<Pagina> PaginasPublicas() => new Pagina[]
+    {
+        new("/", "Mega da Virada"),
+        new("/Concursos", "Quina de Natal"),
+        new($"/Concursos/Detalhe/{Aberto}", "Carla Modelo"),
+        new($"/Concursos/Detalhe/{Encerrado}", "Bruno Teste"),
+        new($"/Concursos/Planilha/{Aberto}", "Davi Avulso"),
+        new($"/Concursos/Planilha/{Encerrado}", "Bruno Teste"),
+        new("/planilha", "Mega da Virada"),
+        new($"/planilha/{Encerrado}", "Quina de Natal"),
+        new("/Ferramentas/ConferirResultado"),
+        new($"/Ferramentas/ConferirResultado/{Encerrado}", "Quina de Natal"),
+        new("/Home/Contrato"),
+        new("/Home/Privacy"),
+        new("/Admin/Entrar"),
+        new("/saude", "ok"),
+    }.Concat(CatalogoLoterias.Todas.Select(l => new Pagina($"/Resultados?loteria={l.Tipo}")));
+
+    private IEnumerable<Pagina> PaginasAdmin() => new Pagina[]
+    {
+        new("/Admin", "Quina de Natal"),
+        new("/Admin/Novo"),
+        new($"/Admin/Editar/{Aberto}", "Davi Avulso"),
+        new($"/Admin/Editar/{Encerrado}", "Bruno Teste"),
+        new($"/Admin/SaldosEmConta/{Aberto}", "Ana Exemplo"),
+        new("/Carteiras", "Ana Exemplo"),
+        new($"/Carteiras/Participante/{_ana}", "Ana Exemplo"),
+        new("/Ferramentas/TransformarString"),
+        new("/Jogos/Animais"),
+    }
+    .Concat(CatalogoLoterias.Todas.Select(l => new Pagina($"/Admin/Historico?loteria={l.Tipo}")))
+    .Concat(CatalogoLoterias.Todas
+        .Where(l => l.Tipo != TipoConcurso.JogoDosAnimais)
+        .Select(l => new Pagina($"/Jogos/Gerar?TipoConcurso={(int)l.Tipo}")));
+
+    [Fact]
+    public async Task Paginas_publicas_abrem_sem_login()
+    {
+        using var cliente = NovoCliente();
+        var falhas = new List<string>();
+
+        foreach (var pagina in PaginasPublicas())
+        {
+            var html = await Abrir(cliente, pagina, falhas);
+
+            if (html != null && CpfCompleto.IsMatch(html))
+            {
+                falhas.Add($"{pagina.Endereco}: mostra um CPF completo");
+            }
+        }
+
+        // O PDF do comprovante é público (link na página do concurso).
+        var endereco = $"/Concursos/Comprovante/{Encerrado}?arquivo={Uri.EscapeDataString(_comprovante)}";
+        using var pdf = await cliente.GetAsync(endereco);
+
+        if (pdf.StatusCode != HttpStatusCode.OK || pdf.Content.Headers.ContentType?.MediaType != "application/pdf")
+        {
+            falhas.Add($"{endereco}: {(int)pdf.StatusCode} {pdf.Content.Headers.ContentType}");
+        }
+
+        Assert.True(falhas.Count == 0, Relatorio(falhas));
+    }
+
+    [Fact]
+    public async Task Paginas_da_administracao_pedem_login()
+    {
+        using var cliente = NovoCliente();
+        var falhas = new List<string>();
+
+        foreach (var pagina in PaginasAdmin())
+        {
+            using var resposta = await cliente.GetAsync(pagina.Endereco);
+            var destino = resposta.Headers.Location?.OriginalString ?? string.Empty;
+
+            if (resposta.StatusCode != HttpStatusCode.Redirect || !destino.Contains("/Admin/Entrar"))
+            {
+                falhas.Add($"{pagina.Endereco}: {(int)resposta.StatusCode} {resposta.StatusCode} sem pedir a senha");
+            }
+        }
+
+        Assert.True(falhas.Count == 0, Relatorio(falhas));
+    }
+
+    [Fact]
+    public async Task Paginas_da_administracao_abrem_depois_do_login()
+    {
+        using var cliente = NovoCliente();
+        await Entrar(cliente);
+        var falhas = new List<string>();
+
+        foreach (var pagina in PaginasAdmin())
+        {
+            await Abrir(cliente, pagina, falhas);
+        }
+
+        Assert.True(falhas.Count == 0, Relatorio(falhas));
+    }
+
+    // Site ------------------------------------------------------------------
+
+    /// <summary>Sem seguir redirecionamentos: um 302 para o login não passa por página aberta.</summary>
+    private HttpClient NovoCliente() =>
+        _site.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+    private static async Task Entrar(HttpClient cliente)
+    {
+        var formulario = await cliente.GetStringAsync("/Admin/Entrar");
+        var token = TokenAntiforgery.Match(formulario);
+        Assert.True(token.Success, "A tela de login não trouxe o token antiforgery.");
+
+        using var resposta = await cliente.PostAsync("/Admin/Entrar", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Senha"] = SenhaAdmin,
+            ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token.Groups[1].Value)
+        }));
+
+        Assert.Equal(HttpStatusCode.Redirect, resposta.StatusCode);
+        Assert.Equal("/Admin", resposta.Headers.Location?.OriginalString);
+    }
+
+    /// <summary>Abre a página; anota em <paramref name="falhas"/> o que não veio certo, com o erro registrado pelo site.</summary>
+    private async Task<string?> Abrir(HttpClient cliente, Pagina pagina, List<string> falhas)
+    {
+        using var resposta = await cliente.GetAsync(pagina.Endereco);
+        var html = await resposta.Content.ReadAsStringAsync();
+        var erros = _site.TirarErros();
+
+        if (resposta.StatusCode != HttpStatusCode.OK)
+        {
+            var destino = resposta.Headers.Location is { } local ? $" → {local}" : string.Empty;
+            falhas.Add($"{pagina.Endereco}: {(int)resposta.StatusCode} {resposta.StatusCode}{destino}"
+                + string.Concat(erros.Select(e => Environment.NewLine + e)));
+            return null;
+        }
+
+        if (pagina.DeveMostrar != null && !html.Contains(pagina.DeveMostrar))
+        {
+            falhas.Add($"{pagina.Endereco}: não mostra \"{pagina.DeveMostrar}\"");
+        }
+
+        return html;
+    }
+
+    private static string Relatorio(List<string> falhas) =>
+        $"{falhas.Count} página(s) com problema:{Environment.NewLine}{string.Join(Environment.NewLine, falhas)}";
+
+    // Dados de exemplo --------------------------------------------------------
+
+    /// <summary>
+    /// Um concurso encerrado, com o prêmio pago nas carteiras, e o concurso em
+    /// aberto da página inicial, com PIX, valor avulso, saldo da carteira,
+    /// comprovante e jogos na fila.
+    /// </summary>
+    private (string Comprovante, int Ana) Semear()
+    {
+        Concursos(r => r.Salvar(new Concurso
+        {
+            Id = Encerrado,
+            Titulo = "Quina de Natal",
+            Loteria = TipoConcurso.Quina,
+            NumeroConcurso = 6900,
+            DataSorteio = new DateOnly(2026, 12, 1),
+            Situacao = SituacaoConcurso.Encerrado,
+            Premio = 1_000_000m,
+            ValorPorJogo = 3m,
+            ApostasEfetivadas = 10,
+            Resultado = "5,12,23,44,61"
+        }));
+        Concursos(r => r.ImportarPix(Encerrado, new[] { Pix("Ana Exemplo", 20m, 1), Pix("Bruno Teste", 10m, 2) }));
+        var comprovante = Concursos(r => r.AdicionarComprovante(Encerrado, "recibo-quina.pdf", Pdf("quina"), "1001",
+            new[] { "5,12,30,40,50", "1,2,3,4,6" })).Arquivo;
+        Concursos(r => r.DefinirPremiosFaixa(Encerrado, new Dictionary<int, decimal> { [2] = 4.5m }));
+        Carteiras(r => r.LancarPremios(Encerrado,
+            new Dictionary<string, decimal> { ["Ana Exemplo"] = 2.55m, ["Bruno Teste"] = 1.27m }, null));
+
+        Concursos(r => r.Salvar(new Concurso
+        {
+            Id = Aberto,
+            Titulo = "Mega da Virada",
+            Loteria = TipoConcurso.MegaSena,
+            NumeroConcurso = 2955,
+            DataSorteio = new DateOnly(2026, 12, 31),
+            Situacao = SituacaoConcurso.Arrecadando,
+            Premio = 600_000_000m,
+            ValorPorJogo = 6m,
+            ApostasEfetivadas = 5
+        }));
+        Concursos(r => r.ImportarPix(Aberto, new[] { Pix("Ana Exemplo", 12m, 3), Pix("Carla Modelo", 6m, 4) }));
+        Concursos(r => r.SalvarParticipante(Aberto, "Davi Avulso", 6m));
+        var ana = Carteiras(r => r.ListarSaldos()).Single(s => s.Nome == "Ana Exemplo").ParticipanteId;
+        Concursos(r => r.DefinirSaldosEmConta(Aberto, new Dictionary<int, decimal> { [ana] = 2m }));
+        Concursos(r => r.AdicionarComprovante(Aberto, "recibo-mega.pdf", Pdf("mega"), "2001",
+            new[] { "1,2,3,4,5,6", "7,8,9,10,11,12" }));
+        Concursos(r => r.AdicionarNaFila(Aberto, new[] { "1,2,3,4,5,6", "13,14,15,16,17,18" }));
+
+        Historico(r => r.Adicionar(TipoConcurso.Quina, new[] { new[] { 5, 12, 23, 44, 61 } }, 6900, new DateOnly(2026, 12, 1)));
+        Historico(r => r.Adicionar(TipoConcurso.MegaSena, new[] { new[] { 4, 10, 28, 34, 49, 59 } }, 2954, new DateOnly(2026, 12, 13)));
+
+        return (comprovante, ana);
+    }
+
+    private static PixParaImportar Pix(string nome, decimal valor, int minuto) =>
+        new(new DateTime(2026, 11, 27, 13, minuto, 0), $"27{minuto:0000}", "CRED PIX CHAVE", nome, nome, valor);
+
+    private static MemoryStream Pdf(string texto) => new(System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 " + texto));
+
+    private T Concursos<T>(Func<ConcursoRepository, T> acao)
+    {
+        using var db = _banco.CriarContexto();
+        return acao(new ConcursoRepository(db));
+    }
+
+    private void Concursos(Action<ConcursoRepository> acao) => Concursos(r => { acao(r); return 0; });
+
+    private T Carteiras<T>(Func<CarteiraRepository, T> acao)
+    {
+        using var db = _banco.CriarContexto();
+        return acao(new CarteiraRepository(db));
+    }
+
+    private void Carteiras(Action<CarteiraRepository> acao) => Carteiras(r => { acao(r); return 0; });
+
+    private void Historico(Action<HistoricoSorteiosRepository> acao)
+    {
+        using var db = _banco.CriarContexto();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        acao(new HistoricoSorteiosRepository(db, cache));
+    }
+
+    /// <summary>
+    /// O site com o banco temporário dos testes. Ambiente "Testes": não lê o
+    /// appsettings.Development.json (banco de desenvolvimento) nem os
+    /// user-secrets; sem a conexão daqui, o site nem sobe.
+    /// </summary>
+    private sealed class SiteDeTeste(string conexao, string senhaAdmin) : WebApplicationFactory<Program>
+    {
+        private readonly ConcurrentQueue<string> _erros = new();
+
+        /// <summary>Erros registrados pelo site desde a última chamada (exceções resumidas).</summary>
+        public IReadOnlyList<string> TirarErros()
+        {
+            var erros = new List<string>();
+
+            while (_erros.TryDequeue(out var erro))
+            {
+                erros.Add(erro);
+            }
+
+            return erros;
+        }
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            // Lidas pelo Program.cs antes do Build: UseSetting chega como argumento de linha de comando.
+            builder.UseEnvironment("Testes");
+            builder.UseSetting("ConnectionStrings:Bolao", conexao);
+            builder.UseSetting("Admin:Senha", senhaAdmin);
+            builder.UseSetting("ResultadosApi:Habilitada", "false");
+            builder.ConfigureLogging(log => log.AddProvider(new ColetorDeErros(_erros)));
+        }
+    }
+
+    /// <summary>Guarda as mensagens de erro do site (com as primeiras linhas da exceção) para o relatório do teste.</summary>
+    private sealed class ColetorDeErros(ConcurrentQueue<string> erros) : ILoggerProvider, ILogger
+    {
+        public ILogger CreateLogger(string categoria) => this;
+
+        public void Dispose()
+        {
+        }
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel nivel) => nivel >= LogLevel.Error;
+
+        public void Log<TState>(LogLevel nivel, EventId evento, TState estado, Exception? excecao, Func<TState, Exception?, string> formatar)
+        {
+            if (!IsEnabled(nivel))
+            {
+                return;
+            }
+
+            var texto = excecao?.ToString() ?? formatar(estado, excecao);
+            erros.Enqueue("    " + string.Join(Environment.NewLine + "    ", texto.Split('\n').Take(12).Select(l => l.TrimEnd())));
+        }
+    }
+}
