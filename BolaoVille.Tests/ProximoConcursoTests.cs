@@ -14,6 +14,11 @@ public class ProximoConcursoTests
         new(TipoConcurso.MegaSena, numero, data, 130_000_000m, true, numero - 1, DateTime.UtcNow);
 
     [Theory]
+    [InlineData(3_200_000_000, "R$ 3,2 bilhões")]
+    [InlineData(1_500_000_000, "R$ 1,5 bilhão")]
+    [InlineData(1_000_000_000, "R$ 1 bilhão")]
+    [InlineData(999_999_999, "R$ 1 bilhão")]
+    [InlineData(999_499_999, "R$ 999 milhões")]
     [InlineData(130_000_000, "R$ 130 milhões")]
     [InlineData(3_200_000, "R$ 3,2 milhões")]
     [InlineData(2_000_000, "R$ 2 milhões")]
@@ -22,7 +27,7 @@ public class ProximoConcursoTests
     [InlineData(600_000, "R$ 600 mil")]
     [InlineData(999_499, "R$ 999 mil")]
     [InlineData(1_200, "R$ 1,2 mil")]
-    public void Estimativa_resumida_como_a_caixa_divulga(int valor, string esperado)
+    public void Estimativa_resumida_como_a_caixa_divulga(long valor, string esperado)
     {
         Assert.Equal(esperado, ProximoConcursoViewModel.Resumir(valor));
     }

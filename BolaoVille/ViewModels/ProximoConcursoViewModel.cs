@@ -44,11 +44,18 @@ namespace BolaoVille.ViewModels
         public static DateOnly HojeNoBrasil(TimeProvider relogio = null) =>
             DateOnly.FromDateTime((relogio ?? TimeProvider.System).GetUtcNow().UtcDateTime.AddHours(-3));
 
-        /// <summary>Estimativa resumida, como a Caixa divulga: "R$ 130 milhões", "R$ 1,5 milhão", "R$ 600 mil".</summary>
+        /// <summary>Estimativa resumida, como a Caixa divulga: "R$ 1 bilhão", "R$ 130 milhões", "R$ 1,5 milhão", "R$ 600 mil".</summary>
         public string ValorEstimadoTexto => Resumir(Proximo.ValorEstimado);
 
         public static string Resumir(decimal valor)
         {
+            // 999.999.999 arredonda para "1 bilhão", não "1.000 milhões".
+            if (valor >= 999_500_000m)
+            {
+                var bilhoes = Arredondar(valor / 1_000_000_000m);
+                return $"R$ {Numero(bilhoes)} {(bilhoes < 2 ? "bilhão" : "bilhões")}";
+            }
+
             // 999.999 arredonda para "1 milhão", não "1.000 mil".
             if (valor >= 999_500m)
             {
