@@ -5,6 +5,8 @@
     ViewData["Subtitulo"] = $"Participantes com saldo na carteira para usar em {concurso.Titulo}. Ao carregar, o saldo entra na cota de cada um e sai da carteira.";
     var cultura = CultureInfo.GetCultureInfo("pt-BR");
     var aCarregar = Model.Saldos.Where(s => s.Disponivel > 0).ToList();
+    // Limite de aporte por concurso (cláusula 3): só avisa, o saldo é carregado inteiro.
+    var acimaDoLimite = Model.Saldos.Where(s => Model.Excedente(s) > 0).ToList();
 }
 
 @section PageActions {
@@ -46,6 +48,24 @@
     </div>
 }
 
+@if (Model.Erro == null && acimaDoLimite.Count > 0)
+{
+    <div class="alert alert-warning" role="status" id="limite-aporte">
+        <p class="fw-semibold mb-1">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            Com o saldo em conta, @(acimaDoLimite.Count == 1 ? "1 participante passa" : $"{acimaDoLimite.Count} participantes passam")
+            do limite de @Model.LimiteAporte.ToString("C", cultura) por concurso (cláusula 3 do contrato):
+        </p>
+        <ul class="small mb-1">
+            @foreach (var s in acimaDoLimite)
+            {
+                <li>@s.Nome fica com @Model.CotaAoCarregar(s).ToString("C", cultura) no concurso (@Model.Excedente(s).ToString("C", cultura) acima do limite)</li>
+            }
+        </ul>
+        <p class="small mb-0">É só um aviso: o saldo é carregado inteiro. Combine com a pessoa quanto usar neste concurso.</p>
+    </div>
+}
+
 <section class="bb-card">
     <div class="bb-card__header">
         <h2 class="bb-card__titulo">
@@ -84,6 +104,12 @@
                             <tr>
                                 <th scope="row">
                                     <a asp-controller="Carteiras" asp-action="Participante" asp-route-id="@s.ParticipanteId">@s.Nome</a>
+                                    @if (Model.Erro == null && Model.Excedente(s) is var excedente && excedente > 0)
+                                    {
+                                        <span class="d-block small fw-normal text-warning-emphasis" title="Limite de @Model.LimiteAporte.ToString("C", cultura) por participante em cada concurso (cláusula 3 do contrato)">
+                                            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @excedente.ToString("C", cultura) acima do limite ao carregar
+                                        </span>
+                                    }
                                 </th>
                                 <td class="text-end @(s.SaldoCarteira < 0 ? "text-danger" : null)">@s.SaldoCarteira.ToString("C", cultura)</td>
                                 <td class="text-end">@s.JaCarregado.ToString("C", cultura)</td>

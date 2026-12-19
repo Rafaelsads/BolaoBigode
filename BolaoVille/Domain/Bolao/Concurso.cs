@@ -179,6 +179,17 @@ namespace BolaoVille.Domain.Bolao
         public decimal PremioEstimado(ParticipanteConcurso participante) =>
             Premio * PercentualRelativo(participante) / 100m;
 
+        /// <summary>
+        /// Participantes cuja cota (apostado + saldo em conta) passa do limite de
+        /// aporte por concurso (cláusula 3), em ordem alfabética. O administrador
+        /// é isento. Só avisa: os valores e o rateio não mudam.
+        /// </summary>
+        public IReadOnlyList<ParticipanteConcurso> AcimaDoLimite(decimal limite) =>
+            Participantes
+                .Where(p => p.Excedente(limite) > 0)
+                .OrderBy(p => p.Nome, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true))
+                .ToList();
+
         [JsonIgnore]
         public string Nome => CatalogoLoterias.Existe(Loteria) ? CatalogoLoterias.Obter(Loteria).Nome : Loteria.ToString();
     }
@@ -206,6 +217,15 @@ namespace BolaoVille.Domain.Bolao
         /// <summary>Participação no rateio: apostado + saldo em conta.</summary>
         [JsonIgnore]
         public decimal Cota => Apostado + SaldoEmConta;
+
+        /// <summary>
+        /// Cadastro marcado como do administrador: isento do limite de aporte por
+        /// concurso (cláusula 3 do contrato).
+        /// </summary>
+        public bool Administrador { get; set; }
+
+        /// <summary>Quanto a cota passa do limite de aporte por concurso; zero dentro do limite ou para o administrador.</summary>
+        public decimal Excedente(decimal limite) => LimiteAporte.Excedente(Cota, limite, Administrador);
     }
 
     /// <summary>PIX recebido de um participante, lido do extrato.</summary>

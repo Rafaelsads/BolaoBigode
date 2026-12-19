@@ -324,6 +324,9 @@ namespace BolaoVille.Data
 
         public DateTime CriadoEm { get; set; }
 
+        /// <summary>Cadastro do administrador: isento do limite de aporte por concurso (cláusula 3 do contrato).</summary>
+        public bool Administrador { get; set; }
+
         public List<ApostaEntidade> Apostas { get; set; } = new();
     }
 

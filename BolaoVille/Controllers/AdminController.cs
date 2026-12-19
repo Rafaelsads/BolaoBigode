@@ -43,6 +43,7 @@ namespace BolaoVille.Controllers
         private readonly IResultadosOficiais _resultadosOficiais;
         private readonly ConcursoService _servico;
         private readonly AdminOptions _admin;
+        private readonly decimal _limiteAporte;
         private readonly ILogger<AdminController> _logger;
 
         public AdminController(
@@ -54,6 +55,7 @@ namespace BolaoVille.Controllers
             IResultadosOficiais resultadosOficiais,
             ConcursoService servico,
             IOptions<AdminOptions> admin,
+            IOptions<BolaoOptions> bolao,
             ILogger<AdminController> logger)
         {
             _concursos = concursos;
@@ -64,6 +66,7 @@ namespace BolaoVille.Controllers
             _resultadosOficiais = resultadosOficiais;
             _servico = servico;
             _admin = admin.Value;
+            _limiteAporte = bolao.Value.LimiteAportePorConcurso;
             _logger = logger;
         }
 
@@ -372,7 +375,8 @@ namespace BolaoVille.Controllers
             {
                 Concurso = concurso,
                 Saldos = _carteiras.ListarSaldosParaConcurso(concurso.Id),
-                Erro = ImpedimentoSaldosEmConta(concurso)
+                Erro = ImpedimentoSaldosEmConta(concurso),
+                LimiteAporte = _limiteAporte
             });
         }
 
@@ -652,6 +656,52 @@ namespace BolaoVille.Controllers
                 linha.ParticipanteNovo = !string.IsNullOrWhiteSpace(linha.Participante)
                     && !cadastrados.Contains(ConcursoRepository.NormalizarNome(linha.Participante));
             }
+
+            modelo.LimiteAporte = _limiteAporte;
+            modelo.AcimaDoLimite = AcimaDoLimiteNaRevisao(linhas, concurso);
+        }
+
+        /// <summary>
+        /// Participantes que, com os PIX marcados, passam do limite de aporte no
+        /// concurso (cláusula 3): a cota de hoje no concurso mais os PIX marcados
+        /// com o mesmo nome. Só avisa, a importação continua permitida. Cada linha
+        /// desses participantes guarda o total com que ele fica.
+        /// </summary>
+        private List<ParticipanteAcimaDoLimite> AcimaDoLimiteNaRevisao(List<LinhaPixRevisao> linhas, Concurso concurso)
+        {
+            var marcadas = linhas
+                .Where(l => l.Selecionado && l.Valor > 0 && !string.IsNullOrWhiteSpace(l.Participante))
+                .GroupBy(l => ConcursoRepository.NormalizarNome(l.Participante))
+                .ToList();
+
+            if (_limiteAporte <= 0 || marcadas.Count == 0)
+            {
+                return new List<ParticipanteAcimaDoLimite>();
+            }
+
+            var cotas = concurso.Participantes
+                .Where(p => !string.IsNullOrWhiteSpace(p.Nome))
+                .GroupBy(p => ConcursoRepository.NormalizarNome(p.Nome))
+                .ToDictionary(g => g.Key, g => g.Sum(p => p.Cota));
+            var administradores = _concursos.NomesDeAdministradores(marcadas.Select(g => g.First().Participante));
+            var acima = new List<ParticipanteAcimaDoLimite>();
+
+            foreach (var grupo in marcadas)
+            {
+                var total = cotas.GetValueOrDefault(grupo.Key) + grupo.Sum(l => l.Valor);
+
+                if (LimiteAporte.Excedente(total, _limiteAporte, administradores.Contains(grupo.Key)) > 0)
+                {
+                    foreach (var linha in grupo)
+                    {
+                        linha.TotalNoConcurso = total;
+                    }
+
+                    acima.Add(new ParticipanteAcimaDoLimite(grupo.First().Participante.Trim(), total));
+                }
+            }
+
+            return acima.OrderBy(a => a.Nome, StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true)).ToList();
         }
 
         /// <summary>Problema que impede importar a linha marcada; <c>null</c> quando está certa.</summary>

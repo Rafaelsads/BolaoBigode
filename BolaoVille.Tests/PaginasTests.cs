@@ -238,6 +238,44 @@ public sealed class PaginasTests : IDisposable
     }
 
     [Fact]
+    public async Task Limite_de_aporte_avisa_quem_passa_e_o_administrador_fica_isento()
+    {
+        // Cláusula 3: até R$ 400 por participante em cada concurso. Davi passa a ter R$ 450.
+        Concursos(r => r.SalvarParticipante(Aberto, "Davi Avulso", 450m));
+        using var cliente = NovoCliente();
+        await Entrar(cliente);
+
+        var editar = Texto(await cliente.GetStringAsync($"/Admin/Editar/{Aberto}"));
+        Assert.Contains("1 participante passa do limite de R$ 400,00 por concurso (cláusula 3 do contrato)", editar);
+        Assert.Contains("<li>Davi Avulso: R$ 450,00 (R$ 50,00 acima do limite)</li>", editar);
+
+        // Na revisão do extrato, os PIX marcados somam com o que a pessoa já tem no concurso (Carla: R$ 6).
+        var revisao = Texto(await RevisarPixComProblema(cliente, "Carla Modelo", "400,00"));
+        Assert.Contains("Carla Modelo fica com R$ 406,00 em Mega da Virada (R$ 6,00 acima do limite)", revisao);
+        Assert.Contains("Passa do limite: fica com R$ 406,00", revisao);
+        Assert.DoesNotContain("Davi Avulso fica com", revisao);
+
+        // Marcado como administrador, Davi fica isento: o aviso some e os valores não mudam.
+        var davi = Participantes(r => r.Listar()).Single(p => p.Nome == "Davi Avulso").Id;
+        using (var marcar = await Enviar(cliente, "/Participantes/Administrador", new List<KeyValuePair<string, string>>
+        {
+            new("id", $"{davi}"),
+            new("administrador", "true")
+        }))
+        {
+            Assert.Equal($"/Participantes/Editar/{davi}#limite", marcar.Headers.Location?.OriginalString);
+        }
+
+        const string Selo = "title=\"Isento do limite de aporte por concurso (cláusula 3)\">Administrador</span>";
+        editar = Texto(await cliente.GetStringAsync($"/Admin/Editar/{Aberto}"));
+        Assert.DoesNotContain("acima do limite", editar);
+        Assert.Contains(Selo, editar);
+        Assert.Contains("R$ 450,00", editar);
+        Assert.Contains(Selo, await cliente.GetStringAsync("/Participantes"));
+        Assert.Contains("Isenção do limite de aporte", await cliente.GetStringAsync("/Alteracoes"));
+    }
+
+    [Fact]
     public async Task Registro_de_alteracoes_de_concurso_que_nao_existe_nao_abre()
     {
         using var cliente = NovoCliente();
@@ -281,6 +319,46 @@ public sealed class PaginasTests : IDisposable
         Assert.Equal(HttpStatusCode.Redirect, resposta.StatusCode);
         return resposta;
     }
+
+    /// <summary>
+    /// Volta à revisão dos PIX do extrato com um PIX válido de <paramref name="nome"/>
+    /// e outro sem valor: nada é importado e a revisão aparece de novo (200).
+    /// </summary>
+    private async Task<string> RevisarPixComProblema(HttpClient cliente, string nome, string valor)
+    {
+        var token = TokenAntiforgery.Match(await cliente.GetStringAsync($"/Admin/Editar/{Aberto}"));
+        Assert.True(token.Success, "A tela do concurso não trouxe o token antiforgery.");
+
+        var campos = new List<KeyValuePair<string, string>>
+        {
+            new("__RequestVerificationToken", WebUtility.HtmlDecode(token.Groups[1].Value)),
+            new("ConcursoId", Aberto)
+        };
+
+        foreach (var (i, participante, valorLinha) in new[] { (0, nome, valor), (1, "Fulano Sem Valor", "0,00") })
+        {
+            campos.Add(new($"Linhas[{i}].Selecionado", "true"));
+            campos.Add(new($"Linhas[{i}].DataHora", $"2026-12-10T09:0{i}:00"));
+            campos.Add(new($"Linhas[{i}].Documento", $"99{i}"));
+            campos.Add(new($"Linhas[{i}].Historico", "CRED PIX CHAVE"));
+            campos.Add(new($"Linhas[{i}].NomeExtrato", participante));
+            campos.Add(new($"Linhas[{i}].Participante", participante));
+            campos.Add(new($"Linhas[{i}].Valor", valorLinha));
+        }
+
+        using var resposta = await cliente.PostAsync("/Admin/ImportarPix", new FormUrlEncodedContent(campos));
+        var html = await resposta.Content.ReadAsStringAsync();
+        Assert.True(resposta.StatusCode == HttpStatusCode.OK, $"{(int)resposta.StatusCode} {string.Join(" | ", _site.TirarErros())}");
+        Assert.Contains("1 PIX marcado(s) com problema. Nada foi importado", html);
+        return html;
+    }
+
+    /// <summary>
+    /// O HTML com cada sequência de espaços (quebras de linha da view e o espaço
+    /// não separável dos valores em reais) trocada por um espaço comum.
+    /// </summary>
+    private static string Texto(string html) =>
+        Regex.Replace(html.Replace("&#xA0;", " ").Replace("&nbsp;", " "), @"\s+", " ");
 
     /// <summary>Abre a página; anota em <paramref name="falhas"/> o que não veio certo, com o erro registrado pelo site.</summary>
     private async Task<string?> Abrir(HttpClient cliente, Pagina pagina, List<string> falhas)

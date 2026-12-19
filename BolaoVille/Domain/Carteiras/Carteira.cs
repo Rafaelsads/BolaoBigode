@@ -84,7 +84,8 @@ namespace BolaoVille.Domain.Carteiras
     /// <summary>Saldo da carteira de um participante para usar em um concurso.</summary>
     /// <param name="SaldoCarteira">Saldo atual da carteira (já descontado o que foi carregado no concurso).</param>
     /// <param name="JaCarregado">Saldo em conta já usado neste concurso.</param>
-    public record SaldoParaConcurso(int ParticipanteId, string Nome, decimal SaldoCarteira, decimal JaCarregado)
+    /// <param name="Administrador">Cadastro do administrador: isento do limite de aporte por concurso.</param>
+    public record SaldoParaConcurso(int ParticipanteId, string Nome, decimal SaldoCarteira, decimal JaCarregado, bool Administrador = false)
     {
         /// <summary>Quanto o participante pode usar no concurso: o saldo atual mais o já carregado.</summary>
         public decimal Disponivel => Math.Max(0, SaldoCarteira + JaCarregado);

@@ -202,11 +202,14 @@ namespace BolaoVille.Data
                 .Where(a => a.ConcursoId == concursoIdBanco && a.SaldoEmConta > 0)
                 .ToDictionary(a => a.ParticipanteId, a => a.SaldoEmConta);
             var ids = saldos.Keys.Union(carregados.Keys).ToList();
-            var nomes = _db.Participantes.Where(p => ids.Contains(p.Id)).ToDictionary(p => p.Id, p => p.Nome);
+            var cadastros = _db.Participantes.Where(p => ids.Contains(p.Id))
+                .Select(p => new { p.Id, p.Nome, p.Administrador })
+                .ToDictionary(p => p.Id);
             var cultura = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
 
             return ids
-                .Select(id => new SaldoParaConcurso(id, nomes[id], saldos.GetValueOrDefault(id), carregados.GetValueOrDefault(id)))
+                .Select(id => new SaldoParaConcurso(id, cadastros[id].Nome, saldos.GetValueOrDefault(id), carregados.GetValueOrDefault(id),
+                    cadastros[id].Administrador))
                 .Where(s => s.Disponivel > 0 || s.JaCarregado > 0)
                 .OrderBy(s => s.Nome, StringComparer.Create(cultura, true))
                 .ToList();

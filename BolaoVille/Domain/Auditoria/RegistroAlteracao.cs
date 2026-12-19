@@ -25,7 +25,8 @@ namespace BolaoVille.Domain.Auditoria
         LancarManual = 13,
         ExcluirLancamento = 14,
         RenomearParticipante = 15,
-        UnificarParticipantes = 16
+        UnificarParticipantes = 16,
+        DefinirAdministrador = 17
     }
 
     public static class AcoesAdmin
@@ -49,6 +50,7 @@ namespace BolaoVille.Domain.Auditoria
             AcaoAdmin.ExcluirLancamento => "Lançamento manual excluído",
             AcaoAdmin.RenomearParticipante => "Participante renomeado",
             AcaoAdmin.UnificarParticipantes => "Cadastros unificados",
+            AcaoAdmin.DefinirAdministrador => "Isenção do limite de aporte",
             _ => acao.ToString()
         };
 
@@ -59,6 +61,7 @@ namespace BolaoVille.Domain.Auditoria
             AcaoAdmin.ImportarPix or AcaoAdmin.ExcluirPix => "bi-cash-coin",
             AcaoAdmin.SalvarParticipante or AcaoAdmin.RemoverParticipante
                 or AcaoAdmin.RenomearParticipante or AcaoAdmin.UnificarParticipantes => "bi-people",
+            AcaoAdmin.DefinirAdministrador => "bi-person-badge",
             AcaoAdmin.DefinirSaldosEmConta or AcaoAdmin.LancarManual or AcaoAdmin.ExcluirLancamento => "bi-wallet2",
             AcaoAdmin.DefinirPremiosFaixa or AcaoAdmin.LancarPremio or AcaoAdmin.DesfazerPremio => "bi-award",
             AcaoAdmin.EnviarComprovante or AcaoAdmin.ExcluirComprovante => "bi-file-earmark-pdf",

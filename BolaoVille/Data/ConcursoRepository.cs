@@ -86,6 +86,12 @@ namespace BolaoVille.Data
         /// </summary>
         IReadOnlySet<string> NomesCadastrados(IEnumerable<string> nomes);
 
+        /// <summary>
+        /// Dos nomes informados, os de cadastros marcados como do administrador
+        /// (isentos do limite de aporte), na forma de <see cref="ConcursoRepository.NormalizarNome"/>.
+        /// </summary>
+        IReadOnlySet<string> NomesDeAdministradores(IEnumerable<string> nomes);
+
         /// <summary>Importa os PIX, ignorando os já importados, e atualiza o total de cada participante.</summary>
         ResultadoImportacaoPix ImportarPix(string id, IReadOnlyList<PixParaImportar> pix);
 
@@ -474,7 +480,12 @@ namespace BolaoVille.Data
             return resultado;
         }
 
-        public IReadOnlySet<string> NomesCadastrados(IEnumerable<string> nomes)
+        public IReadOnlySet<string> NomesCadastrados(IEnumerable<string> nomes) => Normalizados(nomes, administradores: false);
+
+        public IReadOnlySet<string> NomesDeAdministradores(IEnumerable<string> nomes) => Normalizados(nomes, administradores: true);
+
+        /// <summary>Dos nomes informados, os cadastrados (só os do administrador, com <paramref name="administradores"/>), normalizados.</summary>
+        private IReadOnlySet<string> Normalizados(IEnumerable<string> nomes, bool administradores)
         {
             var normalizados = (nomes ?? Enumerable.Empty<string>())
                 .Where(n => !string.IsNullOrWhiteSpace(n))
@@ -483,7 +494,7 @@ namespace BolaoVille.Data
                 .ToList();
 
             return _db.Participantes
-                .Where(p => normalizados.Contains(p.NomeNormalizado))
+                .Where(p => normalizados.Contains(p.NomeNormalizado) && (!administradores || p.Administrador))
                 .Select(p => p.NomeNormalizado)
                 .AsEnumerable()
                 .ToHashSet();
@@ -1135,7 +1146,8 @@ namespace BolaoVille.Data
                     Apostado = a.Valor,
                     ValorAvulso = a.ValorAvulso,
                     ValorPix = a.Valor - a.ValorAvulso,
-                    SaldoEmConta = a.SaldoEmConta
+                    SaldoEmConta = a.SaldoEmConta,
+                    Administrador = a.Participante?.Administrador ?? false
                 })
                 .ToList(),
             Pix = e.Pix

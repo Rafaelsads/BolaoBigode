@@ -303,8 +303,19 @@ namespace BolaoVille.ViewModels
         [BindNever]
         public string Erro { get; set; }
 
+        /// <summary>Limite de aporte por participante em cada concurso (cláusula 3); zero sem limite.</summary>
+        [BindNever]
+        public decimal LimiteAporte { get; set; }
+
+        /// <summary>Participantes que passam do limite no concurso com os PIX marcados (só aviso).</summary>
+        [BindNever]
+        public List<ParticipanteAcimaDoLimite> AcimaDoLimite { get; set; } = new();
+
         public int ComDivergencia => Linhas.Count(l => l.SaldoConfere == false);
     }
+
+    /// <summary>Participante acima do limite de aporte no concurso, com o total com que fica.</summary>
+    public record ParticipanteAcimaDoLimite(string Nome, decimal Total);
 
     /// <summary>
     /// Uma linha da revisão. Os dados do extrato vão em campos ocultos e voltam
@@ -341,6 +352,13 @@ namespace BolaoVille.ViewModels
         /// <summary>Problema que impediu a importação (valor ou nome inválido).</summary>
         [BindNever]
         public string Problema { get; set; }
+
+        /// <summary>
+        /// Total do participante no concurso com os PIX marcados, quando passa do
+        /// limite de aporte (cláusula 3); <c>null</c> dentro do limite.
+        /// </summary>
+        [BindNever]
+        public decimal? TotalNoConcurso { get; set; }
     }
 
     /// <summary>Planilha do concurso, no mesmo formato da que é enviada ao grupo.</summary>
@@ -376,6 +394,17 @@ namespace BolaoVille.ViewModels
         public decimal TotalDisponivel => Saldos.Sum(s => s.Disponivel);
 
         public decimal TotalJaCarregado => Saldos.Sum(s => s.JaCarregado);
+
+        /// <summary>Limite de aporte por participante em cada concurso (cláusula 3); zero sem limite.</summary>
+        public decimal LimiteAporte { get; init; }
+
+        /// <summary>Cota do participante no concurso depois de carregar: apostado (PIX e avulso) + saldo disponível.</summary>
+        public decimal CotaAoCarregar(BolaoVille.Domain.Carteiras.SaldoParaConcurso saldo) =>
+            Concurso.Participantes.Where(p => p.Nome == saldo.Nome).Sum(p => p.Apostado) + saldo.Disponivel;
+
+        /// <summary>Quanto a cota depois de carregar passa do limite de aporte; zero dentro dele ou para o administrador.</summary>
+        public decimal Excedente(BolaoVille.Domain.Carteiras.SaldoParaConcurso saldo) =>
+            Domain.Bolao.LimiteAporte.Excedente(CotaAoCarregar(saldo), LimiteAporte, saldo.Administrador);
     }
 
     /// <summary>Lista pública de resultados oficiais da Caixa.</summary>

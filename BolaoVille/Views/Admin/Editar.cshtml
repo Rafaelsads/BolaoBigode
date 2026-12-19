@@ -1,9 +1,13 @@
 @model BolaoVille.ViewModels.ConcursoFormViewModel
+@inject Microsoft.Extensions.Options.IOptions<BolaoVille.Services.Bolao.BolaoOptions> OpcoesBolao
 @{
     ViewData["Title"] = Model.Novo ? "Novo concurso" : $"Editar: {Model.Atual?.Titulo ?? Model.Titulo}";
     ViewData["Subtitulo"] = "Os dados ficam visíveis para os participantes na página do concurso.";
     var cultura = CultureInfo.GetCultureInfo("pt-BR");
     var atual = Model.Atual;
+    // Limite de aporte por concurso (cláusula 3): só avisa, os valores não mudam.
+    var limite = OpcoesBolao.Value.LimiteAportePorConcurso;
+    var acimaDoLimite = atual?.AcimaDoLimite(limite) ?? Array.Empty<ParticipanteConcurso>();
     if (!Model.Novo && CatalogoLoterias.Existe(Model.Loteria))
     {
         ViewData["Loteria"] = CatalogoLoterias.Obter(atual?.Loteria ?? Model.Loteria);
@@ -724,8 +728,9 @@
                 Participantes
             </h2>
             <span class="text-body-secondary small">
-                Total = PIX + valor avulso (dinheiro ou acerto fora do PIX) ·
+                Avulso = dinheiro ou acerto fora do PIX ·
                 Saldo em conta = saldo da carteira usado neste concurso ·
+                Total = PIX + avulso + saldo em conta ·
                 Prêmio = parte de cada um no prêmio do concurso (@atual.Premio.ToString("C", cultura))
             </span>
             <a class="btn btn-sm btn-outline-primary" asp-action="SaldosEmConta" asp-route-id="@Model.Id">
@@ -733,6 +738,28 @@
                 Saldos em conta
             </a>
         </div>
+        @if (acimaDoLimite.Count > 0)
+        {
+            <div class="bb-card__body">
+                <div class="alert alert-warning mb-0" role="status" id="limite-aporte">
+                    <p class="fw-semibold mb-1">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        @(acimaDoLimite.Count == 1 ? "1 participante passa" : $"{acimaDoLimite.Count} participantes passam")
+                        do limite de @limite.ToString("C", cultura) por concurso (cláusula 3 do contrato):
+                    </p>
+                    <ul class="small mb-1">
+                        @foreach (var p in acimaDoLimite)
+                        {
+                            <li>@p.Nome: @p.Cota.ToString("C", cultura) (@p.Excedente(limite).ToString("C", cultura) acima do limite)</li>
+                        }
+                    </ul>
+                    <p class="small mb-0">
+                        É só um aviso: os valores do concurso não mudam. Combine com a pessoa o que fazer com o excedente.
+                        O administrador é isento: marque o cadastro dele em <a asp-controller="Participantes" asp-action="Index">Participantes</a>.
+                    </p>
+                </div>
+            </div>
+        }
         <div class="bb-card__body p-0">
             @if (atual.Participantes.Count == 0)
             {
@@ -763,8 +790,21 @@
                             @foreach (var p in atual.Participantes.OrderBy(p => p.Nome, StringComparer.Create(cultura, true)))
                             {
                                 var formId = "participante-" + linhaParticipante++;
+                                var excedente = p.Excedente(limite);
                                 <tr>
-                                    <th scope="row" class="fw-semibold">@p.Nome</th>
+                                    <th scope="row" class="fw-semibold">
+                                        @p.Nome
+                                        @if (p.Administrador)
+                                        {
+                                            <span class="bb-status bb-status--info ms-1" title="Isento do limite de aporte por concurso (cláusula 3)">Administrador</span>
+                                        }
+                                        @if (excedente > 0)
+                                        {
+                                            <span class="d-block small fw-normal text-warning-emphasis" title="Limite de @limite.ToString("C", cultura) por participante em cada concurso (cláusula 3 do contrato)">
+                                                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @excedente.ToString("C", cultura) acima do limite
+                                            </span>
+                                        }
+                                    </th>
                                     <td class="text-end">@p.ValorPix.ToString("C", cultura)</td>
                                     <td class="text-end" style="max-width: 8rem">
                                         <input form="@formId" type="text" name="valorAvulso" value="@p.ValorAvulso.ToString("N2", cultura)"
@@ -772,7 +812,7 @@
                                                required pattern="@ValorDigitado.PadraoHtml" title="@ValorDigitado.DicaFormato" autocomplete="off" />
                                     </td>
                                     <td class="text-end">@p.SaldoEmConta.ToString("C", cultura)</td>
-                                    <td class="text-end fw-semibold">@p.Apostado.ToString("C", cultura)</td>
+                                    <td class="text-end fw-semibold">@p.Cota.ToString("C", cultura)</td>
                                     <td class="text-end text-nowrap">
                                         @atual.PremioEstimado(p).ToString("C", cultura)
                                         <span class="d-block small text-body-secondary">@((atual.PercentualRelativo(p) / 100m).ToString("P2", cultura))</span>

@@ -1,10 +1,12 @@
 @model ParticipanteEditarViewModel
 @using BolaoVille.Data
+@inject Microsoft.Extensions.Options.IOptions<BolaoVille.Services.Bolao.BolaoOptions> OpcoesBolao
 @{
     var p = Model.Participante;
     ViewData["Title"] = p.Nome;
     ViewData["Subtitulo"] = "O nome vale para todos os concursos, a planilha e a carteira.";
     var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var limite = OpcoesBolao.Value.LimiteAportePorConcurso;
 }
 
 @section PageActions {
@@ -85,6 +87,43 @@
         <p class="bb-hint mb-0">
             Por exemplo, troque o nome cortado no extrato pelo nome completo. Se o novo nome já for de outro participante,
             a tela pede a confirmação para unificar os dois cadastros.
+        </p>
+    </div>
+</section>
+
+<section class="bb-card mb-4" id="limite">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-person-badge" aria-hidden="true"></i>
+            Limite de aporte
+        </h2>
+        @if (p.Administrador)
+        {
+            <span class="bb-status bb-status--info"><i class="bi bi-person-badge" aria-hidden="true"></i> Administrador</span>
+        }
+    </div>
+    <div class="bb-card__body">
+        <form asp-action="Administrador" method="post" class="d-flex flex-wrap align-items-center gap-3" data-bb-processar>
+            <input type="hidden" name="id" value="@p.Id" />
+            <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="administrador" name="administrador" value="true" checked="@p.Administrador" />
+                <label class="form-check-label" for="administrador">Este cadastro é do administrador</label>
+            </div>
+            <button type="submit" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-check-lg" aria-hidden="true"></i>
+                Salvar
+            </button>
+        </form>
+        <p class="bb-hint mb-0">
+            @if (limite > 0)
+            {
+                <text>Cada participante pode aportar até @limite.ToString("C", cultura) por concurso, somando PIX, valor avulso e saldo em conta;</text>
+            }
+            else
+            {
+                <text>O aviso do limite de aporte está desligado na configuração;</text>
+            }
+            o administrador é isento (cláusula 3 do contrato). Quem passar do limite aparece com um aviso no concurso, e os valores não mudam.
         </p>
     </div>
 </section>

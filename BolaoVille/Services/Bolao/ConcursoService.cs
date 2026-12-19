@@ -292,6 +292,13 @@ namespace BolaoVille.Services.Bolao
 
         public string Nome { get; set; } = "BolãoVille";
 
+        /// <summary>
+        /// Limite de aporte por participante em cada concurso (cláusula 3 do
+        /// contrato), com PIX, avulso e saldo em conta somados. O sistema só
+        /// avisa quando alguém passa dele; zero desliga o aviso.
+        /// </summary>
+        public decimal LimiteAportePorConcurso { get; set; } = LimiteAporte.DoContrato;
+
         public PixOptions Pix { get; set; } = new();
 
         /// <summary>Número de WhatsApp com DDI e DDD, só dígitos (ex.: 5541999999999).</summary>

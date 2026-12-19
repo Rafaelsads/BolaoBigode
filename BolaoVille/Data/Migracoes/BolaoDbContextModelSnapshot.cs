@@ -458,6 +458,10 @@ namespace BolaoVille.Data.Migracoes
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("Administrador")
+                        .HasColumnType("boolean")
+                        .HasColumnName("administrador");
+
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");

@@ -70,6 +70,27 @@
     </div>
 }
 
+@if (Model.AcimaDoLimite.Count > 0)
+{
+    <div class="alert alert-warning" role="status" id="limite-aporte">
+        <p class="fw-semibold mb-1">
+            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+            Com os PIX marcados, @(Model.AcimaDoLimite.Count == 1 ? "1 participante passa" : $"{Model.AcimaDoLimite.Count} participantes passam")
+            do limite de @Model.LimiteAporte.ToString("C", cultura) por concurso (cláusula 3 do contrato):
+        </p>
+        <ul class="small mb-1">
+            @foreach (var acima in Model.AcimaDoLimite)
+            {
+                <li>@acima.Nome fica com @acima.Total.ToString("C", cultura) em @Model.ConcursoTitulo (@((acima.Total - Model.LimiteAporte).ToString("C", cultura)) acima do limite)</li>
+            }
+        </ul>
+        <p class="small mb-0">
+            É só um aviso: os PIX podem ser importados mesmo assim. Combine com a pessoa o que fazer com o excedente.
+            O total soma o que o participante já tem no concurso com os PIX marcados quando a revisão foi aberta.
+        </p>
+    </div>
+}
+
 @if (Model.Linhas.Count == 0)
 {
     <section class="bb-card">
@@ -186,6 +207,12 @@ else
                                     else
                                     {
                                         <span class="text-body-secondary"><i class="bi bi-check2" aria-hidden="true"></i> Conferido pelo saldo</span>
+                                    }
+                                    @if (!importado && linha.TotalNoConcurso is decimal totalNoConcurso)
+                                    {
+                                        <span class="d-block text-warning-emphasis mt-1" title="Limite de @Model.LimiteAporte.ToString("C", cultura) por participante em cada concurso (cláusula 3 do contrato)">
+                                            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Passa do limite: fica com @totalNoConcurso.ToString("C", cultura)
+                                        </span>
                                     }
                                 </td>
                             </tr>

@@ -52,6 +52,13 @@ namespace BolaoVille.Data
         /// mesmo concurso (as apostas teriam de ser somadas).
         /// </exception>
         ResultadoUnificacao Unificar(int manterId, IReadOnlyCollection<int> removerIds);
+
+        /// <summary>
+        /// Marca ou desmarca o cadastro como do administrador, isento do limite de
+        /// aporte por concurso (cláusula 3). Devolve <c>false</c> quando já estava assim.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">Participante inexistente.</exception>
+        bool DefinirAdministrador(int participanteId, bool administrador);
     }
 
     public class ParticipanteRepository : IParticipanteRepository
@@ -87,7 +94,7 @@ namespace BolaoVille.Data
                 lancamentos = lancamentos.Where(l => l.ParticipanteId == id);
             }
 
-            var cadastros = participantes.Select(p => new { p.Id, p.Nome, p.NomeNormalizado }).ToList();
+            var cadastros = participantes.Select(p => new { p.Id, p.Nome, p.NomeNormalizado, p.Administrador }).ToList();
 
             var apostado = apostas
                 .GroupBy(a => a.ParticipanteId)
@@ -110,7 +117,8 @@ namespace BolaoVille.Data
                     Concursos = concursos.GetValueOrDefault(p.Id) ?? Array.Empty<ConcursoDoParticipante>(),
                     Apostado = apostado.GetValueOrDefault(p.Id),
                     TemCarteira = saldos.ContainsKey(p.Id),
-                    SaldoCarteira = saldos.GetValueOrDefault(p.Id)
+                    SaldoCarteira = saldos.GetValueOrDefault(p.Id),
+                    Administrador = p.Administrador
                 })
                 .OrderBy(p => p.Nome, OrdemAlfabetica)
                 .ToList();
@@ -226,10 +234,11 @@ namespace BolaoVille.Data
 
             return _db.EmTransacao(() =>
             {
-                var nomes = _db.Participantes
+                var cadastros = _db.Participantes
                     .Where(p => todos.Contains(p.Id))
-                    .Select(p => new { p.Id, p.Nome })
-                    .ToDictionary(p => p.Id, p => p.Nome);
+                    .Select(p => new { p.Id, p.Nome, p.Administrador })
+                    .ToList();
+                var nomes = cadastros.ToDictionary(p => p.Id, p => p.Nome);
 
                 if (nomes.Count != todos.Count)
                 {
@@ -264,14 +273,43 @@ namespace BolaoVille.Data
                     .ExecuteUpdate(s => s.SetProperty(l => l.ParticipanteId, manterId));
                 _db.Participantes.Where(p => remover.Contains(p.Id)).ExecuteDelete();
 
+                // É a mesma pessoa: se um dos cadastros juntados era do administrador, o que fica passa a ser.
+                var passaAdministrador = !cadastros.Single(p => p.Id == manterId).Administrador
+                    && cadastros.Any(p => p.Id != manterId && p.Administrador);
+
+                if (passaAdministrador)
+                {
+                    _db.Participantes.Where(p => p.Id == manterId).ExecuteUpdate(s => s.SetProperty(p => p.Administrador, true));
+                }
+
                 var removidos = remover.Select(id => nomes[id]).ToList();
                 _db.Registrar(_origem, AcaoAdmin.UnificarParticipantes, participante: nomes[manterId],
                     detalhe: $"{Quantos(removidos.Count, "cadastro juntado", "cadastros juntados")} a {nomes[manterId]}: {Lista(removidos)}. " +
-                        $"Passaram {Quantos(apostas, "aposta")}, {Quantos(pix, "PIX", "PIX")} e {Quantos(lancamentos, "lançamento")} da carteira");
+                        $"Passaram {Quantos(apostas, "aposta")}, {Quantos(pix, "PIX", "PIX")} e {Quantos(lancamentos, "lançamento")} da carteira" +
+                        (passaAdministrador ? ", e a marcação de administrador (isento do limite de aporte)" : string.Empty));
                 _db.SaveChanges();
 
                 return new ResultadoUnificacao(nomes[manterId], removidos, apostas, pix, lancamentos);
             });
+        }
+
+        public bool DefinirAdministrador(int participanteId, bool administrador)
+        {
+            var participante = _db.Participantes.FirstOrDefault(p => p.Id == participanteId)
+                ?? throw new InvalidOperationException("Participante não encontrado.");
+
+            if (participante.Administrador == administrador)
+            {
+                return false;
+            }
+
+            participante.Administrador = administrador;
+            _db.Registrar(_origem, AcaoAdmin.DefinirAdministrador, participante: participante.Nome,
+                detalhe: administrador
+                    ? "Marcado como administrador: isento do limite de aporte por concurso (cláusula 3 do contrato)"
+                    : "Desmarcado como administrador: volta a valer o limite de aporte por concurso (cláusula 3 do contrato)");
+            _db.SaveChanges();
+            return true;
         }
 
         /// <summary>

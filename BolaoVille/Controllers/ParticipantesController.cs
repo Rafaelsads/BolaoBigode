@@ -106,6 +106,32 @@ namespace BolaoVille.Controllers
             }
         }
 
+        /// <summary>
+        /// Marca ou desmarca o cadastro como do administrador, isento do limite de
+        /// aporte por concurso (cláusula 3). Sem a caixa marcada, desmarca.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Administrador(int id, bool administrador)
+        {
+            try
+            {
+                var mudou = _participantes.DefinirAdministrador(id, administrador);
+
+                TempData["Mensagem"] = !mudou
+                    ? "Nada mudou."
+                    : administrador
+                        ? "Cadastro marcado como do administrador: fica isento do limite de aporte por concurso."
+                        : "Cadastro desmarcado como do administrador: volta a valer o limite de aporte por concurso.";
+                return RedirectToAction(nameof(Editar), null, new { id }, "limite");
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Erro"] = ex.Message;
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
         /// <summary>A unificação proposta ao renomear este participante, se for o caso.</summary>
         private GrupoDeCadastros Sugestao(ResumoParticipante participante)
         {

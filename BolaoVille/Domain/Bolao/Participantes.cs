@@ -27,6 +27,9 @@ namespace BolaoVille.Domain.Bolao
         public bool TemCarteira { get; init; }
 
         public decimal SaldoCarteira { get; init; }
+
+        /// <summary>Cadastro do administrador: isento do limite de aporte por concurso (cláusula 3).</summary>
+        public bool Administrador { get; init; }
     }
 
     /// <summary>Dois cadastros que aparecem no mesmo concurso: não podem ser unificados.</summary>
