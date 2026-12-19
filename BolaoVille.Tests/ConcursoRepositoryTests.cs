@@ -387,6 +387,28 @@ public class ConcursoRepositoryTests
     }
 
     [Fact]
+    public void Ultimo_em_aberto_pula_os_encerrados_e_sem_nenhum_aberto_e_o_mais_recente()
+    {
+        Executar(r => r.Salvar(NovoConcurso("aberto-antigo", new DateOnly(2026, 1, 10))));
+        Executar(r => r.Salvar(NovoConcurso("aberto", new DateOnly(2026, 5, 1))));
+        var encerrado = NovoConcurso("encerrado", new DateOnly(2026, 6, 20));
+        encerrado.Situacao = SituacaoConcurso.Encerrado;
+        Executar(r => r.Salvar(encerrado));
+
+        Assert.Equal("encerrado", Executar(r => r.ObterAtual()).Id);
+        Assert.Equal("aberto", Executar(r => r.ObterUltimoEmAberto()).Id);
+
+        foreach (var id in new[] { "aberto-antigo", "aberto" })
+        {
+            var concurso = Executar(r => r.Obter(id));
+            concurso.Situacao = SituacaoConcurso.Encerrado;
+            Executar(r => r.Salvar(concurso));
+        }
+
+        Assert.Equal("encerrado", Executar(r => r.ObterUltimoEmAberto()).Id);
+    }
+
+    [Fact]
     public void Concursos_do_participante_pelo_nome_sem_acentos_na_ordem_dos_sorteios()
     {
         Executar(r => r.Salvar(NovoConcurso("antigo", new DateOnly(2026, 1, 10))));

@@ -64,12 +64,13 @@ namespace BolaoVille.Controllers
 
         /// <summary>
         /// Só a planilha, sem o menu do site (como na impressão), para compartilhar
-        /// o link. Sem <paramref name="id"/>, a do concurso atual (o da página inicial).
+        /// o link. Sem <paramref name="id"/>, a do último concurso em aberto (o que
+        /// ainda recebe participações ou espera o sorteio); sem nenhum, a do mais recente.
         /// </summary>
         [HttpGet("planilha/{id?}")]
         public IActionResult SoPlanilha(string id)
         {
-            var concurso = string.IsNullOrEmpty(id) ? _concursos.ObterAtual() : _concursos.Obter(id);
+            var concurso = string.IsNullOrEmpty(id) ? _concursos.ObterUltimoEmAberto() : _concursos.Obter(id);
 
             if (concurso == null)
             {

@@ -509,6 +509,27 @@ public sealed class PaginasTests : IDisposable
     }
 
     [Fact]
+    public async Task Planilha_sem_numero_abre_o_ultimo_concurso_em_aberto()
+    {
+        // Um encerrado com sorteio depois da Mega da Virada (em aberto) não toma o lugar dela.
+        Concursos(r => r.Salvar(new Concurso
+        {
+            Id = "quina-de-janeiro",
+            Titulo = "Quina de Janeiro",
+            Loteria = TipoConcurso.Quina,
+            DataSorteio = new DateOnly(2027, 1, 5),
+            Situacao = SituacaoConcurso.Encerrado,
+            ValorPorJogo = 3m
+        }));
+        using var cliente = NovoCliente();
+
+        var planilha = await cliente.GetStringAsync("/planilha");
+
+        Assert.Contains("Mega da Virada", planilha);
+        Assert.DoesNotContain("Quina de Janeiro", planilha);
+    }
+
+    [Fact]
     public async Task Planilha_conta_os_jogos_pagos_no_total_aplicado()
     {
         // Apostas efetivadas não digitadas: valem as 2 apostas do comprovante da Mega (R$ 6 cada).

@@ -107,8 +107,10 @@
                 <i class="bi bi-eye" aria-hidden="true"></i>
                 Detalhes do concurso
             </a>
-            @* Só na tela inicial, que mostra o concurso atual: /planilha é sempre a dele. *@
-            <a class="btn btn-outline-light" asp-controller="Concursos" asp-action="SoPlanilha">
+            @* Só na tela inicial. /planilha abre o último em aberto: é este concurso quando ele
+               não está encerrado; encerrado, o link leva o identificador dele. *@
+            <a class="btn btn-outline-light" asp-controller="Concursos" asp-action="SoPlanilha"
+               asp-route-id="@(c.Situacao == SituacaoConcurso.Encerrado ? c.Id : null)">
                 <i class="bi bi-table" aria-hidden="true"></i>
                 Planilha
             </a>

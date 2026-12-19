@@ -60,6 +60,12 @@ namespace BolaoVille.Data
         Concurso ObterAtual();
 
         /// <summary>
+        /// O concurso em aberto (não encerrado) de sorteio mais recente; sem nenhum
+        /// em aberto, o mais recente de todos (<see cref="ObterAtual"/>).
+        /// </summary>
+        Concurso ObterUltimoEmAberto();
+
+        /// <summary>
         /// Cria ou atualiza os dados do concurso. Participantes, PIX e
         /// comprovantes (com os jogos lidos deles) têm operações próprias.
         /// </summary>
@@ -230,6 +236,19 @@ namespace BolaoVille.Data
 
             var entidade = Consulta().FirstOrDefault(c => c.Slug == id);
             return entidade == null ? null : ParaDominio(entidade);
+        }
+
+        public Concurso ObterUltimoEmAberto()
+        {
+            var slug = _db.Concursos
+                .Where(c => c.Situacao != SituacaoConcurso.Encerrado)
+                .OrderByDescending(c => c.DataSorteio.HasValue)
+                .ThenByDescending(c => c.DataSorteio)
+                .ThenByDescending(c => c.CriadoEm)
+                .Select(c => c.Slug)
+                .FirstOrDefault();
+
+            return slug == null ? ObterAtual() : Obter(slug);
         }
 
         public Concurso ObterAtual()
