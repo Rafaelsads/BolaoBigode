@@ -492,3 +492,20 @@ public class ConcursoRepositoryTests
         Assert.Throws<DbUpdateException>(() => Executar(r => r.Salvar(concurso)));
     }
 }
+
+/// <summary>Nome do comprovante enviado: igual no Windows e no Linux (produção).</summary>
+public class NomeDoArquivoTests
+{
+    [Theory]
+    [InlineData(@"C:\pasta\recibo.pdf", "recibo.pdf")]      // navegador que manda o caminho do Windows
+    [InlineData("/home/ana/recibo.pdf", "recibo.pdf")]
+    [InlineData("recibo.pdf", "recibo.pdf")]
+    [InlineData("  recibo da ana.pdf ", "recibo da ana.pdf")]
+    [InlineData(@"C:\pasta\", "comprovante.pdf")]
+    [InlineData("", "comprovante.pdf")]
+    [InlineData(null, "comprovante.pdf")]
+    public void Fica_so_o_nome_do_arquivo(string? enviado, string esperado)
+    {
+        Assert.Equal(esperado, ConcursoRepository.NomeDoArquivo(enviado!));
+    }
+}

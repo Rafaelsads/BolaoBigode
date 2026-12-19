@@ -597,6 +597,18 @@ namespace BolaoVille.Data
 
         private static string Limitar(string texto, int tamanho) => texto.Length <= tamanho ? texto : texto[..tamanho];
 
+        /// <summary>
+        /// Só o nome do arquivo enviado, sem a pasta. Alguns navegadores mandam o
+        /// caminho completo do Windows ("C:\pasta\recibo.pdf"), e no Linux (produção)
+        /// Path.GetFileName não reconhece a barra invertida como separador.
+        /// </summary>
+        internal static string NomeDoArquivo(string caminho)
+        {
+            var nome = (caminho ?? string.Empty).Replace('\\', '/');
+            nome = nome[(nome.LastIndexOf('/') + 1)..].Trim();
+            return nome.Length == 0 ? "comprovante.pdf" : Limitar(nome, 255);
+        }
+
         /// <summary>Acerta na carteira as entradas (PIX e avulso) e a saída (aposta) do concurso.</summary>
         private void AtualizarCarteiras(int concursoId, IEnumerable<int> participantesIds)
         {
@@ -709,7 +721,7 @@ namespace BolaoVille.Data
             {
                 Id = Guid.NewGuid(),
                 ConcursoId = concurso.Id,
-                NomeOriginal = string.IsNullOrWhiteSpace(nomeOriginal) ? "comprovante.pdf" : Limitar(Path.GetFileName(nomeOriginal), 255),
+                NomeOriginal = NomeDoArquivo(nomeOriginal),
                 Tamanho = dados.LongLength,
                 EnviadoEm = DateTime.UtcNow,
                 NumeroCompra = numero == null ? null : Limitar(numero, 30),

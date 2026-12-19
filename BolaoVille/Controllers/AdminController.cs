@@ -833,7 +833,7 @@ namespace BolaoVille.Controllers
             try
             {
                 // Recusa a mesma compra (ou o mesmo arquivo) de novo: os jogos contariam em dobro.
-                comprovante = _concursos.AdicionarComprovante(id, Path.GetFileName(arquivo.FileName), conteudo, lido.NumeroCompra, jogos);
+                comprovante = _concursos.AdicionarComprovante(id, arquivo.FileName, conteudo, lido.NumeroCompra, jogos);
             }
             catch (InvalidOperationException ex)
             {
