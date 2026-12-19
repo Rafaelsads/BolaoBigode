@@ -114,6 +114,11 @@ namespace BolaoVille.Domain.Carteiras
     /// <param name="Data">Quando a distribuição foi lançada (horário de Brasília).</param>
     public record DistribuicaoReserva(int Participantes, decimal Total, DateTime Data);
 
+    /// <summary>Concursos com prêmio e fundo de reserva já lançados nas carteiras (painel da administração).</summary>
+    /// <param name="PremioPago">Concursos (identificador) com o prêmio lançado.</param>
+    /// <param name="ReservaDistribuida">Concursos (identificador) com o fundo de reserva distribuído.</param>
+    public record CreditosDosConcursos(IReadOnlySet<string> PremioPago, IReadOnlySet<string> ReservaDistribuida);
+
     /// <summary>Resumo da carteira de um participante.</summary>
     public class SaldoCarteira
     {

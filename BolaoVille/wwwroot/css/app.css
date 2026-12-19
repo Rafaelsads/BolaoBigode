@@ -2511,3 +2511,63 @@ body.bb-so-planilha {
     grid-template-columns: 3fr 2fr;
   }
 }
+
+/* 5.y Painel "O que falta fazer" (administração) -------------------------- */
+.bb-pendencias {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+}
+
+.bb-pendencias__concurso {
+  min-width: 0;
+  padding: 1rem 1.125rem;
+  border-radius: var(--bb-radius);
+  background: var(--bb-surface-muted);
+}
+
+.bb-pendencias__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin: 0 0 .625rem;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.bb-pendencias__titulo a {
+  color: var(--bb-text);
+  text-decoration: none;
+}
+
+.bb-pendencias__titulo a:hover {
+  text-decoration: underline;
+}
+
+.bb-pendencias__lista {
+  display: grid;
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: .875rem;
+}
+
+.bb-pendencias__lista li {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+}
+
+.bb-pendencias__lista li > .bi {
+  flex: none;
+  color: var(--bb-accent);
+}
+
+.bb-pendencias__abrir {
+  margin-left: .25rem;
+  font-weight: 600;
+  white-space: nowrap;
+}

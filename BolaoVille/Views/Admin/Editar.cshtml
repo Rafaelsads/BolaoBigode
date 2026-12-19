@@ -40,7 +40,7 @@
 
 <div class="row g-4">
     <div class="col-xl-7">
-        <form asp-controller="Admin" asp-action="Salvar" method="post" class="bb-card" data-bb-processar>
+        <form asp-controller="Admin" asp-action="Salvar" method="post" class="bb-card" id="dados" data-bb-processar>
             <div class="bb-card__header">
                 <h2 class="bb-card__titulo">
                     <i class="bi bi-card-checklist" aria-hidden="true"></i>
@@ -600,7 +600,7 @@
                 </section>
             }
 
-            <section class="bb-card mt-4">
+            <section class="bb-card mt-4" id="comprovantes">
                 <div class="bb-card__header">
                     <h2 class="bb-card__titulo">
                         <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>

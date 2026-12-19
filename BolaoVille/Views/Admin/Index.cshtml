@@ -1,8 +1,24 @@
-@model IReadOnlyList<Concurso>
+@model AdminIndexViewModel
 @{
     ViewData["Title"] = "Gerenciar concursos";
     ViewData["Subtitulo"] = "O concurso mais recente aparece na página inicial.";
     var cultura = CultureInfo.GetCultureInfo("pt-BR");
+
+    void Situacao(SituacaoConcurso situacao)
+    {
+        switch (situacao)
+        {
+            case SituacaoConcurso.Arrecadando:
+                <span class="bb-status bb-status--pendente"><i class="bi bi-piggy-bank" aria-hidden="true"></i> Arrecadando</span>
+                break;
+            case SituacaoConcurso.Apostado:
+                <span class="bb-status bb-status--info"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Apostado</span>
+                break;
+            default:
+                <span class="bb-status bb-status--ok"><i class="bi bi-flag" aria-hidden="true"></i> Encerrado</span>
+                break;
+        }
+    }
 }
 
 @section PageActions {
@@ -12,9 +28,60 @@
     </a>
 }
 
+@if (Model.Concursos.Count > 0)
+{
+    <section class="bb-card mb-4" id="pendencias" aria-labelledby="pendencias-titulo">
+        <div class="bb-card__header">
+            <h2 class="bb-card__titulo" id="pendencias-titulo">
+                <i class="bi bi-list-check" aria-hidden="true"></i>
+                O que falta fazer
+            </h2>
+        </div>
+        <div class="bb-card__body">
+            @if (Model.Pendencias.Count == 0)
+            {
+                <p class="small text-body-secondary mb-0">
+                    <i class="bi bi-check-circle text-success" aria-hidden="true"></i>
+                    Nada pendente: os concursos em andamento e os encerrados com carteira estão em dia.
+                </p>
+            }
+            else
+            {
+                <div class="bb-pendencias">
+                    @foreach (var grupo in Model.Pendencias)
+                    {
+                        var c = grupo.Concurso;
+
+                        <article class="bb-pendencias__concurso @CatalogoLoterias.ClasseCss(c.Loteria)" aria-labelledby="pendencias-concurso-@c.Id">
+                            <h3 class="bb-pendencias__titulo">
+                                <span class="bb-lot-ponto" aria-hidden="true"></span>
+                                <a asp-action="Editar" asp-route-id="@c.Id" id="pendencias-concurso-@c.Id">@c.Titulo</a>
+                                @{ Situacao(c.Situacao); }
+                            </h3>
+                            <ul class="bb-pendencias__lista">
+                                @foreach (var item in grupo.Itens)
+                                {
+                                    <li>
+                                        <i class="bi @item.Icone" aria-hidden="true"></i>
+                                        <span>
+                                            @item.Texto
+                                            <a asp-action="Editar" asp-route-id="@c.Id" asp-fragment="@item.Cartao"
+                                               class="bb-pendencias__abrir" aria-label="Abrir em @c.Titulo: @item.Texto">Abrir</a>
+                                        </span>
+                                    </li>
+                                }
+                            </ul>
+                        </article>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+}
+
 <section class="bb-card">
     <div class="bb-card__body p-0">
-        @if (Model.Count == 0)
+        @if (Model.Concursos.Count == 0)
         {
             <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
                 {
@@ -39,7 +106,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var c in Model)
+                        @foreach (var c in Model.Concursos)
                         {
                             <tr>
                                 <th scope="row" class="@CatalogoLoterias.ClasseCss(c.Loteria)">
@@ -49,20 +116,7 @@
                                         @c.Nome@(c.DataSorteio.HasValue ? " · " + c.DataSorteio.Value.ToString("dd/MM/yyyy", cultura) : null)
                                     </span>
                                 </th>
-                                <td>
-                                    @switch (c.Situacao)
-                                    {
-                                        case SituacaoConcurso.Arrecadando:
-                                            <span class="bb-status bb-status--pendente"><i class="bi bi-piggy-bank" aria-hidden="true"></i> Arrecadando</span>
-                                            break;
-                                        case SituacaoConcurso.Apostado:
-                                            <span class="bb-status bb-status--info"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Apostado</span>
-                                            break;
-                                        default:
-                                            <span class="bb-status bb-status--ok"><i class="bi bi-flag" aria-hidden="true"></i> Encerrado</span>
-                                            break;
-                                    }
-                                </td>
+                                <td>@{ Situacao(c.Situacao); }</td>
                                 <td class="text-end">@c.Participantes.Count</td>
                                 <td class="text-end">@c.TotalArrecadado.ToString("C", cultura)</td>
                                 <td class="text-end">@c.Jogos.Count</td>

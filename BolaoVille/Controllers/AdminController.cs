@@ -124,7 +124,50 @@ namespace BolaoVille.Controllers
 
         public IActionResult Index()
         {
-            return View(_concursos.Listar());
+            var concursos = _concursos.Listar();
+            return View(new AdminIndexViewModel { Concursos = concursos, Pendencias = MontarPendencias(concursos) });
+        }
+
+        /// <summary>
+        /// Painel "O que falta fazer": avisos dos concursos em andamento e dos
+        /// encerrados que usam a carteira. Os resultados da Caixa vêm numa
+        /// consulta por modalidade, e os créditos das carteiras numa só.
+        /// </summary>
+        private IReadOnlyList<PendenciasConcurso> MontarPendencias(IReadOnlyList<Concurso> concursos)
+        {
+            var avaliados = concursos.Where(Pendencias.Avalia).ToList();
+
+            if (avaliados.Count == 0)
+            {
+                return Array.Empty<PendenciasConcurso>();
+            }
+
+            var oficiais = avaliados
+                .Where(c => c.NumeroConcurso.HasValue)
+                .GroupBy(c => c.Loteria)
+                .SelectMany(g =>
+                {
+                    var porNumero = _resultadosOficiais.ObterConcursos(g.Key, g.Select(c => c.NumeroConcurso.Value).ToList());
+                    return g.Select(c => (c.Id, Oficial: porNumero.GetValueOrDefault(c.NumeroConcurso.Value)));
+                })
+                .ToDictionary(x => x.Id, x => x.Oficial);
+            var creditos = _carteiras.ObterCreditosDosConcursos();
+            var hoje = ProximoConcursoViewModel.HojeNoBrasil();
+
+            return avaliados
+                .Select(c =>
+                {
+                    var oficial = oficiais.GetValueOrDefault(c.Id);
+                    var premioPago = creditos.PremioPago.Contains(c.Id);
+
+                    // A conferência só serve para o aviso do prêmio ganho e ainda não lançado.
+                    var conferencia = c.Situacao == SituacaoConcurso.Encerrado && !premioPago ? _servico.Conferir(c, oficial).Conferencia : null;
+                    var contexto = new ContextoPendencias(oficial, conferencia, premioPago,
+                        creditos.ReservaDistribuida.Contains(c.Id), hoje, _limiteAporte);
+                    return new PendenciasConcurso(c, Pendencias.Listar(c, contexto));
+                })
+                .Where(p => p.Itens.Count > 0)
+                .ToList();
         }
 
         [HttpGet]

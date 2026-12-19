@@ -346,6 +346,33 @@ public sealed class PaginasTests : IDisposable
     }
 
     [Fact]
+    public async Task Painel_mostra_o_que_falta_fazer_em_cada_concurso()
+    {
+        using var cliente = NovoCliente();
+        await Entrar(cliente);
+
+        var painel = Texto(await cliente.GetStringAsync("/Admin"));
+        Assert.Contains("O que falta fazer", painel);
+
+        // Mega da Virada: R$ 32,00 arrecadados e 5 apostas de R$ 6,00 (R$ 30,00); o comprovante tem 2 jogos.
+        Assert.Contains("Falta apostar R$ 2,00 do arrecadado (menos que um jogo de R$ 6,00).", painel);
+        Assert.Contains("Faltam comprovantes de 3 apostas: 5 apostas efetivadas e 2 nos PDFs enviados.", painel);
+        Assert.Contains($"href=\"/Admin/Editar/{Aberto}#comprovantes\"", painel);
+        var naFila = Concursos(r => r.Obter(Aberto)).Fila.Count(f => !f.Pago);
+        Assert.Contains(naFila == 1 ? "1 jogo da fila ainda não foi pago na Caixa." : $"{naFila} jogos da fila ainda não foram pagos na Caixa.", painel);
+
+        // Quina de Natal: encerrado, com o prêmio já lançado nas carteiras.
+        Assert.Contains("Faltam comprovantes de 8 apostas: 10 apostas efetivadas e 2 nos PDFs enviados.", painel);
+        Assert.DoesNotContain("lance o pagamento do prêmio", painel);
+
+        // Davi passa a ter R$ 450,00: fica acima do limite de R$ 400,00, e o valor a apostar cresce.
+        Concursos(r => r.SalvarParticipante(Aberto, "Davi Avulso", 450m));
+        painel = Texto(await cliente.GetStringAsync("/Admin"));
+        Assert.Contains("1 participante passa do limite de R$ 400,00: Davi Avulso (R$ 50,00 acima).", painel);
+        Assert.Contains("Falta apostar R$ 446,00 do arrecadado (dá para 74 jogos de R$ 6,00).", painel);
+    }
+
+    [Fact]
     public async Task Registro_de_alteracoes_de_concurso_que_nao_existe_nao_abre()
     {
         using var cliente = NovoCliente();

@@ -56,6 +56,9 @@ namespace BolaoVille.Data
         /// <summary>Distribuição do fundo de reserva do concurso já lançada; <c>null</c> se ainda não foi.</summary>
         DistribuicaoReserva ObterDistribuicaoReserva(string concursoId);
 
+        /// <summary>Concursos com prêmio pago e com fundo de reserva distribuído, numa só consulta (painel da administração).</summary>
+        CreditosDosConcursos ObterCreditosDosConcursos();
+
         /// <summary>
         /// Credita a parte de cada participante (nome → valor) no saldo do fundo de
         /// reserva do concurso (cláusula 7.2), depois do pagamento do prêmio.
@@ -411,6 +414,21 @@ namespace BolaoVille.Data
         // ------------------------------------------------------------------
         // Fundo de reserva (depois do prazo para reclamações)
         // ------------------------------------------------------------------
+
+        public CreditosDosConcursos ObterCreditosDosConcursos()
+        {
+            var creditos = _db.LancamentosCarteira
+                .AsNoTracking()
+                .Where(l => l.ConcursoId != null
+                    && (l.Tipo == TipoLancamento.PremioConcurso || l.Tipo == TipoLancamento.ReservaConcurso))
+                .Select(l => new { l.Concurso.Slug, l.Tipo })
+                .Distinct()
+                .ToList();
+
+            return new CreditosDosConcursos(
+                creditos.Where(c => c.Tipo == TipoLancamento.PremioConcurso).Select(c => c.Slug).ToHashSet(),
+                creditos.Where(c => c.Tipo == TipoLancamento.ReservaConcurso).Select(c => c.Slug).ToHashSet());
+        }
 
         public DistribuicaoReserva ObterDistribuicaoReserva(string concursoId)
         {
