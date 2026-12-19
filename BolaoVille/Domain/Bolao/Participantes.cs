@@ -43,6 +43,13 @@ namespace BolaoVille.Domain.Bolao
     /// <param name="NoMesmoConcurso">Pares do grupo que estão em um mesmo concurso, o que impede a unificação.</param>
     public record GrupoDeCadastros(IReadOnlyList<ResumoParticipante> Cadastros, IReadOnlyList<ConcursoEmComum> NoMesmoConcurso)
     {
+        /// <summary>
+        /// Entra no "Unificar todos": um par sem concurso em comum, unificado no
+        /// nome proposto. Grupos de três ou mais pedem a escolha de quem juntar
+        /// (costuma haver cotas divididas ou outra pessoa com o mesmo começo de nome).
+        /// </summary>
+        public bool UnificaDeUmaVez => Cadastros.Count == 2 && NoMesmoConcurso.Count == 0;
+
         /// <summary>Monta o grupo na ordem informada (o primeiro é o proposto para ficar).</summary>
         public static GrupoDeCadastros De(IEnumerable<ResumoParticipante> cadastros)
         {

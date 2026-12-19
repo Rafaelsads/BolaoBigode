@@ -215,6 +215,38 @@ public sealed class PaginasTests : IDisposable
     }
 
     [Fact]
+    public async Task Participantes_unificar_todos_junta_os_pares_de_uma_vez()
+    {
+        using var cliente = NovoCliente();
+        await Entrar(cliente);
+        var cadastros = Participantes(r => r.Listar());
+        var cortada = cadastros.Single(p => p.Nome == EvaCortada).Id;
+        var completa = cadastros.Single(p => p.Nome == EvaCompleta).Id;
+
+        Assert.Contains("Unificar todos", await cliente.GetStringAsync("/Participantes"));
+
+        using (var todos = await Enviar(cliente, "/Participantes/UnificarTodos", new List<KeyValuePair<string, string>>()))
+        {
+            Assert.Equal("/Participantes#duplicados", todos.Headers.Location?.OriginalString);
+        }
+
+        var depois = await cliente.GetStringAsync("/Participantes");
+        Assert.Contains($"1 par unificado: {EvaCortada} em {EvaCompleta}.", depois);
+        Assert.Contains("Nenhum duplicado encontrado", depois);
+        Assert.DoesNotContain("Unificar todos", depois);
+        Assert.DoesNotContain(Participantes(r => r.Listar()), p => p.Id == cortada);
+        Assert.Contains(Participantes(r => r.Listar()), p => p.Id == completa);
+
+        // Sem mais pares: o botão (de uma tela antiga) não muda nada.
+        using (await Enviar(cliente, "/Participantes/UnificarTodos", new List<KeyValuePair<string, string>>()))
+        {
+        }
+
+        Assert.Contains("Nenhum par para unificar de uma vez.", await cliente.GetStringAsync("/Participantes"));
+        Assert.Equal(cadastros.Count - 1, Participantes(r => r.Listar()).Count);
+    }
+
+    [Fact]
     public async Task Prazo_de_reclamacoes_aparece_so_no_concurso_encerrado()
     {
         using var cliente = NovoCliente();

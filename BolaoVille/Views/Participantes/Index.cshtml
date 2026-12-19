@@ -13,7 +13,23 @@
         </h2>
         @if (Model.Duplicados.Count > 0)
         {
-            <span class="text-body-secondary small">@(Model.Duplicados.Count == 1 ? "1 grupo" : $"{Model.Duplicados.Count} grupos")</span>
+            var deUmaVez = Model.Duplicados.Count(g => g.UnificaDeUmaVez);
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="text-body-secondary small">@(Model.Duplicados.Count == 1 ? "1 grupo" : $"{Model.Duplicados.Count} grupos")</span>
+                @if (deUmaVez > 0)
+                {
+                    var confirmarTodos = deUmaVez == 1
+                        ? "Unificar o par de cadastros? O nome proposto (o mais completo) fica com as apostas, os PIX e a carteira do outro, e o outro cadastro é apagado."
+                        : $"Unificar os {deUmaVez} pares de cadastros? Em cada par, o nome proposto (o mais completo) fica com as apostas, os PIX e a carteira do outro, e o outro cadastro é apagado.";
+                    <form asp-action="UnificarTodos" method="post" data-bb-confirmar="@confirmarTodos">
+                        <button type="submit" class="btn btn-sm btn-primary"
+                                title="Unifica cada par no nome proposto. Grupos de três ou mais e pares no mesmo concurso ficam para resolver um a um.">
+                            <i class="bi bi-intersect" aria-hidden="true"></i>
+                            Unificar todos@(deUmaVez < Model.Duplicados.Count ? $" os pares ({deUmaVez})" : null)
+                        </button>
+                    </form>
+                }
+            </div>
         }
     </div>
     @if (Model.Duplicados.Count == 0)
@@ -34,6 +50,7 @@
                 Em cada grupo, o nome de um é o começo do nome de outro. Escolha o nome que fica: as apostas, os PIX e a
                 carteira dos outros passam para ele, e os valores dos concursos não mudam. Nos grupos com três nomes ou mais,
                 marque em "Juntar" só os cadastros da mesma pessoa (cotas divididas, como "Fulano / Beltrano", ficam de fora).
+                "Unificar todos" junta cada par no nome proposto (o primeiro); os grupos maiores ficam para escolher aqui.
             </p>
             <ul class="list-unstyled mb-0 bb-duplicados">
                 @foreach (var grupo in Model.Duplicados)

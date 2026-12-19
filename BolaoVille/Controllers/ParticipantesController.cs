@@ -107,6 +107,60 @@ namespace BolaoVille.Controllers
         }
 
         /// <summary>
+        /// Unifica de uma vez todos os pares de possíveis duplicados, cada um no
+        /// nome proposto (o mais completo). Os grupos de três ou mais e os pares no
+        /// mesmo concurso ficam na tela para o administrador resolver um a um.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult UnificarTodos()
+        {
+            // Os grupos são calculados de novo: a tela pode estar desatualizada.
+            var grupos = ParticipanteRepository.GruposDeDuplicados(_participantes.Listar());
+            var unificados = new List<string>();
+            var erros = new List<string>();
+
+            foreach (var grupo in grupos.Where(g => g.UnificaDeUmaVez))
+            {
+                try
+                {
+                    var resultado = _participantes.Unificar(grupo.Cadastros[0].Id, new[] { grupo.Cadastros[1].Id });
+                    unificados.Add($"{Lista(resultado.Removidos)} em {resultado.Mantido}");
+                }
+                catch (InvalidOperationException ex)
+                {
+                    erros.Add(ex.Message);
+                }
+            }
+
+            var restantes = grupos.Count - unificados.Count;
+            var mensagem = unificados.Count == 0
+                ? "Nenhum par para unificar de uma vez."
+                : unificados.Count == 1
+                    ? $"1 par unificado: {unificados[0]}."
+                    : $"{unificados.Count} pares unificados: {Lista(unificados)}.";
+
+            if (restantes > 0)
+            {
+                mensagem += restantes == 1
+                    ? " Falta 1 grupo para resolver um a um."
+                    : $" Faltam {restantes} grupos para resolver um a um.";
+            }
+
+            if (unificados.Count > 0)
+            {
+                TempData["Mensagem"] = mensagem;
+            }
+
+            if (erros.Count > 0 || unificados.Count == 0)
+            {
+                TempData["Erro"] = unificados.Count == 0 ? string.Join(" ", erros.Prepend(mensagem)) : string.Join(" ", erros);
+            }
+
+            return RedirectToAction(nameof(Index), null, "duplicados");
+        }
+
+        /// <summary>
         /// Marca ou desmarca o cadastro como do administrador, isento do limite de
         /// aporte por concurso (cláusula 3). Sem a caixa marcada, desmarca.
         /// </summary>
