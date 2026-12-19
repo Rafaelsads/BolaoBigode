@@ -509,6 +509,24 @@ public sealed class PaginasTests : IDisposable
     }
 
     [Fact]
+    public async Task Planilha_conta_os_jogos_pagos_no_total_aplicado()
+    {
+        // Apostas efetivadas não digitadas: valem as 2 apostas do comprovante da Mega (R$ 6 cada).
+        var concurso = Concursos(r => r.Obter(Aberto));
+        concurso.ApostasEfetivadas = 0;
+        Concursos(r => r.Salvar(concurso));
+        using var cliente = NovoCliente();
+
+        foreach (var endereco in new[] { $"/planilha/{Aberto}", $"/Concursos/Planilha/{Aberto}" })
+        {
+            var texto = Texto(await cliente.GetStringAsync(endereco));
+            Assert.Contains("<th scope=\"row\">R$ Total aplicado em jogos</th><td>R$ 12,00</td>", texto);
+            Assert.Contains("<th scope=\"row\">Apostas efetivadas</th><td>2</td>", texto);
+            Assert.Contains("<th scope=\"row\">R$ À realizar</th><td>R$ 20,00</td>", texto);
+        }
+    }
+
+    [Fact]
     public async Task Pagina_do_participante_aceita_nome_com_barra()
     {
         // Casais e grupos aparecem com barra no nome.

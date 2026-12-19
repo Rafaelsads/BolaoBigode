@@ -89,22 +89,7 @@ namespace BolaoVille.Services.Bolao
         public static long? ApostasNosJogos(Concurso concurso)
         {
             ArgumentNullException.ThrowIfNull(concurso);
-
-            if (!CatalogoLoterias.Existe(concurso.Loteria) || !CatalogoLoterias.Obter(concurso.Loteria).PermiteConferencia)
-            {
-                return null;
-            }
-
-            var porAposta = CatalogoLoterias.Obter(concurso.Loteria).DezenasPorAposta;
-
-            try
-            {
-                return concurso.Jogos.Sum(j => Combinatoria.Combinacoes(ListaNumeros.Ler(j).Count, porAposta));
-            }
-            catch (Exception ex) when (ex is FormatException or OverflowException)
-            {
-                return null;
-            }
+            return concurso.ApostasNosJogos;
         }
 
         // ------------------------------------------------------------------

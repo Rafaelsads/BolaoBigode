@@ -109,8 +109,59 @@ namespace BolaoVille.Domain.Bolao
         [JsonIgnore]
         public decimal TotalSaldoEmConta => Participantes.Sum(p => p.SaldoEmConta);
 
+        /// <summary>
+        /// Apostas simples dos jogos pagos na Caixa (lidos dos comprovantes): um jogo
+        /// de 7 dezenas na Mega-Sena vale 7, como em "Apostas efetivadas". <c>null</c>
+        /// quando a modalidade não tem conferência ou algum jogo não pôde ser lido.
+        /// </summary>
         [JsonIgnore]
-        public decimal TotalAplicado => ApostasEfetivadas * ValorPorJogo;
+        public long? ApostasNosJogos
+        {
+            get
+            {
+                if (!CatalogoLoterias.Existe(Loteria) || !CatalogoLoterias.Obter(Loteria).PermiteConferencia)
+                {
+                    return null;
+                }
+
+                var porAposta = CatalogoLoterias.Obter(Loteria).DezenasPorAposta;
+
+                try
+                {
+                    return Jogos.Sum(j => Services.Conferencia.Combinatoria.Combinacoes(ListaNumeros.Ler(j).Count, porAposta));
+                }
+                catch (Exception ex) when (ex is FormatException or OverflowException)
+                {
+                    return null;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Apostas que valem para o total aplicado. Em andamento, o maior entre as
+        /// apostas efetivadas (digitadas) e as dos jogos pagos: o que já foi pago na
+        /// Caixa conta mesmo antes de o número ser atualizado. Encerrado, valem as
+        /// digitadas (o rateio já fechado não muda); só sem elas, as dos jogos pagos.
+        /// </summary>
+        [JsonIgnore]
+        public long ApostasConsideradas
+        {
+            get
+            {
+                var nosJogos = ApostasNosJogos ?? 0;
+
+                if (Situacao == SituacaoConcurso.Encerrado)
+                {
+                    return ApostasEfetivadas > 0 ? ApostasEfetivadas : nosJogos;
+                }
+
+                return Math.Max(ApostasEfetivadas, nosJogos);
+            }
+        }
+
+        /// <summary>Valor em jogos: apostas consideradas × valor de cada jogo.</summary>
+        [JsonIgnore]
+        public decimal TotalAplicado => ApostasConsideradas * ValorPorJogo;
 
         /// <summary>Valor arrecadado que ainda não virou jogo.</summary>
         [JsonIgnore]
