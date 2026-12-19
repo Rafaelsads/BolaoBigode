@@ -22,6 +22,11 @@
 }
 
 @section PageActions {
+    <a class="btn btn-outline-secondary" asp-controller="Copia" asp-action="Baixar"
+       title="Um ZIP com os dados em CSV (para abrir no Excel) e os PDFs dos comprovantes">
+        <i class="bi bi-download" aria-hidden="true"></i>
+        Baixar cópia dos dados
+    </a>
     <a class="btn btn-primary" asp-controller="Admin" asp-action="Novo">
         <i class="bi bi-plus-lg" aria-hidden="true"></i>
         Novo concurso

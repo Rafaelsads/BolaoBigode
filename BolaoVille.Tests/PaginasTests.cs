@@ -400,6 +400,30 @@ public sealed class PaginasTests : IDisposable
     }
 
     [Fact]
+    public async Task Copia_dos_dados_pede_login_e_vem_num_zip()
+    {
+        using var cliente = NovoCliente();
+
+        using (var semLogin = await cliente.GetAsync("/Copia/Baixar"))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, semLogin.StatusCode);
+            Assert.Contains("/Admin/Entrar", semLogin.Headers.Location?.OriginalString);
+        }
+
+        await Entrar(cliente);
+        Assert.Contains("href=\"/Copia/Baixar\"", await cliente.GetStringAsync("/Admin"));
+
+        using var resposta = await cliente.GetAsync("/Copia/Baixar");
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        Assert.Equal("application/zip", resposta.Content.Headers.ContentType?.MediaType);
+        Assert.Matches(@"-copia-\d{4}-\d{2}-\d{2}-\d{4}\.zip$", resposta.Content.Headers.ContentDisposition?.FileNameStar);
+
+        using var zip = new System.IO.Compression.ZipArchive(await resposta.Content.ReadAsStreamAsync());
+        Assert.Contains(zip.Entries, e => e.FullName == "concursos.csv");
+        Assert.Contains(zip.Entries, e => e.FullName == $"comprovantes/{Encerrado}/{_comprovante}");
+    }
+
+    [Fact]
     public async Task Registro_de_alteracoes_de_concurso_que_nao_existe_nao_abre()
     {
         using var cliente = NovoCliente();

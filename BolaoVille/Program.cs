@@ -142,6 +142,8 @@ builder.Services.AddScoped<IParticipanteRepository, ParticipanteRepository>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IOrigemAlteracao, OrigemAlteracaoHttp>();
 builder.Services.AddScoped<IAlteracaoRepository, AlteracaoRepository>();
+// "Baixar cópia dos dados" (administração): CSV das tabelas e PDFs dos comprovantes num ZIP.
+builder.Services.AddScoped<CopiaDosDados>();
 builder.Services.AddMemoryCache();
 
 // Chaves do cookie de login e do antiforgery no banco: sobrevivem a cada nova
