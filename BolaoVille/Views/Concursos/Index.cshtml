@@ -1,4 +1,4 @@
-@model IReadOnlyList<Concurso>
+@model ConcursosIndexViewModel
 @{
     ViewData["Title"] = "Concursos";
     ViewData["Subtitulo"] = "Todos os bolões, com participantes, jogos e comprovantes.";
@@ -6,7 +6,7 @@
 }
 
 @section PageActions {
-    @if (Model.Count > 0)
+    @if (Model.Total > 0)
     {
         <form method="get" action="@Url.Action("BuscarParticipante", "Concursos")" role="search" class="bb-busca" id="buscaParticipantes">
             <label for="buscaNome" class="visually-hidden">Procurar participante pelo nome</label>
@@ -18,7 +18,7 @@
     }
 }
 
-@if (Model.Count == 0)
+@if (Model.Total == 0)
 {
     <section class="bb-card">
         <div class="bb-card__body">
@@ -33,33 +33,104 @@
 }
 else
 {
-    <div class="bb-lista-concursos">
-        @foreach (var c in Model)
+    <form method="get" asp-controller="Concursos" asp-action="Index" class="bb-filtros" id="filtrosConcursos"
+          data-bb-enviar-ao-mudar aria-label="Filtrar concursos">
+        <div>
+            <label for="filtroLoteria" class="form-label small">Modalidade</label>
+            <select id="filtroLoteria" name="loteria" class="form-select form-select-sm">
+                <option value="">Todas</option>
+                @foreach (var tipo in Model.Modalidades)
+                {
+                    <option value="@tipo" selected="@(Model.Loteria == tipo)">@ConcursosIndexViewModel.NomeDaModalidade(tipo)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="filtroSituacao" class="form-label small">Situação</label>
+            <select id="filtroSituacao" name="situacao" class="form-select form-select-sm">
+                <option value="">Todas</option>
+                @foreach (var situacao in new[] { SituacaoConcurso.Arrecadando, SituacaoConcurso.Apostado, SituacaoConcurso.Encerrado })
+                {
+                    <option value="@situacao" selected="@(Model.Situacao == situacao)">@ConcursosIndexViewModel.NomeDaSituacao(situacao)</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="filtroAno" class="form-label small">Ano do sorteio</label>
+            <select id="filtroAno" name="ano" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                @foreach (var ano in Model.Anos)
+                {
+                    <option value="@ano" selected="@(Model.Ano == ano)">@ano</option>
+                }
+            </select>
+        </div>
+        <div class="bb-filtros__acoes">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-funnel" aria-hidden="true"></i>
+                Filtrar
+            </button>
+            @if (Model.Filtrado)
+            {
+                <a class="btn btn-sm btn-link" asp-controller="Concursos" asp-action="Index">Limpar</a>
+            }
+        </div>
+    </form>
+
+    <p class="bb-hint mb-3" id="quantosConcursos" role="status">
+        @if (Model.Filtrado)
         {
-            <a class="bb-concurso-item @CatalogoLoterias.ClasseCss(c.Loteria)" asp-controller="Concursos" asp-action="Detalhe" asp-route-id="@c.Id">
-                <span class="bb-concurso-item__icone" aria-hidden="true">
-                    <i class="bi @(CatalogoLoterias.Existe(c.Loteria) ? CatalogoLoterias.Obter(c.Loteria).Icone : "bi-dice-5")"></i>
-                </span>
-                <span class="bb-concurso-item__texto">
-                    <strong>@c.Titulo</strong>
-                    <span class="text-body-secondary small">
-                        @c.Nome@(c.DataSorteio.HasValue ? " · " + c.DataSorteio.Value.ToString("dd/MM/yyyy", cultura) : null)
-                        · @c.Participantes.Count participante(s) · @c.Jogos.Count jogo(s)
-                    </span>
-                </span>
-                <span class="bb-concurso-item__valor">
-                    <span class="small text-body-secondary">Arrecadado</span>
-                    <strong>@c.TotalArrecadado.ToString("C", cultura)</strong>
-                    @if (c.Premio > 0)
-                    {
-                        <span class="small bb-premio">
-                            <i class="bi bi-trophy-fill" aria-hidden="true"></i>
-                            Prêmio @c.Premio.ToString("C", cultura)
-                        </span>
-                    }
-                </span>
-                <i class="bi bi-chevron-right text-body-secondary" aria-hidden="true"></i>
-            </a>
+            <text>@Model.Concursos.Count de @Model.Total concurso(s)</text>
         }
-    </div>
+        else
+        {
+            <text>@Model.Total concurso(s)</text>
+        }
+    </p>
+
+    @if (Model.Concursos.Count == 0)
+    {
+        <section class="bb-card">
+            <div class="bb-card__body">
+                <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                    {
+                        Icone = "bi-funnel",
+                        Titulo = "Nenhum concurso com esses filtros",
+                        Descricao = "Troque a modalidade, a situação ou o ano, ou limpe os filtros."
+                    })" />
+            </div>
+        </section>
+    }
+    else
+    {
+        <div class="bb-lista-concursos">
+            @foreach (var c in Model.Concursos)
+            {
+                <a class="bb-concurso-item @CatalogoLoterias.ClasseCss(c.Loteria)" asp-controller="Concursos" asp-action="Detalhe" asp-route-id="@c.Id">
+                    <span class="bb-concurso-item__icone" aria-hidden="true">
+                        <i class="bi @(CatalogoLoterias.Existe(c.Loteria) ? CatalogoLoterias.Obter(c.Loteria).Icone : "bi-dice-5")"></i>
+                    </span>
+                    <span class="bb-concurso-item__texto">
+                        <strong>@c.Titulo</strong>
+                        <span class="text-body-secondary small">
+                            @c.Nome@(c.DataSorteio.HasValue ? " · " + c.DataSorteio.Value.ToString("dd/MM/yyyy", cultura) : null)
+                            · @c.Participantes.Count participante(s) · @c.Jogos.Count jogo(s)
+                        </span>
+                    </span>
+                    <span class="bb-concurso-item__valor">
+                        <span class="small text-body-secondary">Arrecadado</span>
+                        <strong>@c.TotalArrecadado.ToString("C", cultura)</strong>
+                        @if (c.Premio > 0)
+                        {
+                            <span class="small bb-premio">
+                                <i class="bi bi-trophy-fill" aria-hidden="true"></i>
+                                Prêmio @c.Premio.ToString("C", cultura)
+                            </span>
+                        }
+                    </span>
+                    <i class="bi bi-chevron-right text-body-secondary" aria-hidden="true"></i>
+                </a>
+            }
+        </div>
+    }
 }

@@ -227,6 +227,24 @@
   }
 
   /* ------------------------------------------------------------------------
+     Filtros que se aplicam ao escolher (lista de concursos). Sem JavaScript,
+     o botão "Filtrar" do formulário faz o mesmo.
+     ------------------------------------------------------------------------ */
+  function iniciarEnviarAoMudar() {
+    document.querySelectorAll('form[data-bb-enviar-ao-mudar]').forEach(function (formulario) {
+      formulario.addEventListener('change', function () {
+        // Campos vazios ficam fora do endereço: /Concursos?loteria=Quina, e não ?loteria=Quina&situacao=&ano=.
+        Array.prototype.forEach.call(formulario.elements, function (campo) {
+          if (campo.name && campo.value === '') {
+            campo.disabled = true;
+          }
+        });
+        formulario.submit();
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------------
      "Marcar todos" (revisão dos PIX do extrato)
      ------------------------------------------------------------------------ */
   function iniciarMarcarTodos() {
@@ -418,6 +436,7 @@
     iniciarAbas();
     iniciarFiltros();
     iniciarConfirmacoes();
+    iniciarEnviarAoMudar();
     iniciarMarcarTodos();
     iniciarConferencia();
     iniciarProximoConcurso();

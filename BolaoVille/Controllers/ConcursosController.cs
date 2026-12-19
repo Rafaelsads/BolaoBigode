@@ -1,5 +1,6 @@
 using BolaoVille.Data;
 using BolaoVille.Domain.Bolao;
+using BolaoVille.Domain.Loterias;
 using BolaoVille.Services.Bolao;
 using BolaoVille.ViewModels;
 using Microsoft.AspNetCore.Http;
@@ -32,9 +33,10 @@ namespace BolaoVille.Controllers
             _carteiras = carteiras;
         }
 
-        public IActionResult Index()
+        /// <summary>Todos os concursos, com filtros opcionais por modalidade, situação e ano do sorteio.</summary>
+        public IActionResult Index(TipoConcurso? loteria, SituacaoConcurso? situacao, int? ano)
         {
-            return View(_concursos.Listar());
+            return View(ConcursosIndexViewModel.Criar(_concursos.Listar(), loteria, situacao, ano));
         }
 
         public IActionResult Detalhe(string id)

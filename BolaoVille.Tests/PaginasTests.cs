@@ -509,6 +509,30 @@ public sealed class PaginasTests : IDisposable
     }
 
     [Fact]
+    public async Task Lista_de_concursos_filtra_por_modalidade_situacao_e_ano()
+    {
+        using var cliente = NovoCliente();
+
+        var todos = Texto(await cliente.GetStringAsync("/Concursos"));
+        Assert.Contains("2 concurso(s)", todos);
+        Assert.Contains("<option value=\"Quina\">Quina</option>", todos);
+
+        var quina = Texto(await cliente.GetStringAsync("/Concursos?loteria=Quina"));
+        Assert.Contains("1 de 2 concurso(s)", quina);
+        Assert.Contains("<option value=\"Quina\" selected=\"selected\">Quina</option>", quina);
+        Assert.Contains("Quina de Natal</strong>", quina);
+        Assert.DoesNotContain("Mega da Virada</strong>", quina);
+
+        var aberto = Texto(await cliente.GetStringAsync("/Concursos?situacao=Arrecadando&ano=2026"));
+        Assert.Contains("Mega da Virada</strong>", aberto);
+        Assert.DoesNotContain("Quina de Natal</strong>", aberto);
+
+        var nenhum = Texto(await cliente.GetStringAsync("/Concursos?loteria=Quina&situacao=Arrecadando"));
+        Assert.Contains("Nenhum concurso com esses filtros", nenhum);
+        Assert.Contains("href=\"/Concursos\">Limpar</a>", nenhum);
+    }
+
+    [Fact]
     public async Task Planilha_sem_numero_abre_o_ultimo_concurso_em_aberto()
     {
         // Um encerrado com sorteio depois da Mega da Virada (em aberto) não toma o lugar dela.

@@ -2638,3 +2638,53 @@ body.bb-so-planilha {
     display: none;
   }
 }
+
+/* Lista de concursos: filtros por modalidade, situação e ano ---------------- */
+.bb-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .75rem;
+  margin-bottom: .75rem;
+}
+
+.bb-filtros > div {
+  min-width: 10rem;
+}
+
+.bb-filtros__acoes {
+  display: flex;
+  gap: .25rem;
+}
+
+@media (max-width: 575.98px) {
+  .bb-filtros > div:not(.bb-filtros__acoes) {
+    flex: 1 1 calc(50% - .75rem);
+    min-width: 0;
+  }
+
+  /* No celular, os valores descem para baixo do título, que fica com a largura toda. */
+  .bb-concurso-item {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding: 1rem;
+  }
+
+  .bb-concurso-item__texto {
+    flex: 1 1 0;
+  }
+
+  .bb-concurso-item > .bi-chevron-right {
+    display: none;
+  }
+
+  .bb-concurso-item__valor {
+    flex: 1 0 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: .5rem;
+    padding-left: 3.5rem;
+    text-align: left;
+  }
+}
