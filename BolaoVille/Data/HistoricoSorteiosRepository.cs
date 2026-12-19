@@ -1,3 +1,4 @@
+using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Loterias;
 using BolaoVille.Services.Geracao;
 using BolaoVille.Services.Resultados;
@@ -75,6 +76,39 @@ namespace BolaoVille.Data
 
         /// <summary>Próximo concurso de cada modalidade que a Caixa publica (os "jogos em aberto").</summary>
         IReadOnlyList<ProximoConcurso> ListarProximos();
+    }
+
+    public static class ResultadosOficiaisDosConcursos
+    {
+        /// <summary>
+        /// Resultado oficial de cada concurso do bolão que tem o nº da Caixa, numa
+        /// consulta por modalidade, pelo identificador do concurso. Os que não estão
+        /// no histórico ficam fora do dicionário.
+        /// </summary>
+        public static IReadOnlyDictionary<string, ConcursoOficial> ObterDosConcursos(this IResultadosOficiais resultados,
+            IEnumerable<Concurso> concursos)
+        {
+            ArgumentNullException.ThrowIfNull(resultados);
+            ArgumentNullException.ThrowIfNull(concursos);
+
+            var oficiais = new Dictionary<string, ConcursoOficial>();
+
+            foreach (var modalidade in concursos.Where(c => c.NumeroConcurso.HasValue).GroupBy(c => c.Loteria))
+            {
+                var porNumero = resultados.ObterConcursos(modalidade.Key,
+                    modalidade.Select(c => c.NumeroConcurso.Value).Distinct().ToList());
+
+                foreach (var concurso in modalidade)
+                {
+                    if (porNumero.TryGetValue(concurso.NumeroConcurso.Value, out var oficial))
+                    {
+                        oficiais[concurso.Id] = oficial;
+                    }
+                }
+            }
+
+            return oficiais;
+        }
     }
 
     /// <summary>

@@ -41,6 +41,13 @@ namespace BolaoVille.Data
         /// <summary>Concursos do sorteio mais recente para o mais antigo.</summary>
         IReadOnlyList<Concurso> Listar();
 
+        /// <summary>
+        /// Concursos com aposta do participante, do sorteio mais recente para o mais
+        /// antigo. O nome vale sem diferença de acentos, maiúsculas e espaços
+        /// (<see cref="ConcursoRepository.NormalizarNome"/>).
+        /// </summary>
+        IReadOnlyList<Concurso> ListarDoParticipante(string nome);
+
         /// <summary>Identificadores (da URL) de todos os concursos.</summary>
         IReadOnlyList<string> ListarIds();
 
@@ -186,8 +193,23 @@ namespace BolaoVille.Data
 
         public static bool IdEhValido(string id) => id != null && IdValido.IsMatch(id);
 
-        public IReadOnlyList<Concurso> Listar() =>
-            Consulta()
+        public IReadOnlyList<Concurso> Listar() => Ordenados(Consulta());
+
+        public IReadOnlyList<Concurso> ListarDoParticipante(string nome)
+        {
+            var normalizado = NormalizarNome(nome);
+
+            if (normalizado.Length == 0)
+            {
+                return Array.Empty<Concurso>();
+            }
+
+            return Ordenados(Consulta().Where(c => c.Apostas.Any(a => a.Participante.NomeNormalizado == normalizado)));
+        }
+
+        /// <summary>Do sorteio mais recente para o mais antigo; sem data, os cadastrados por último primeiro.</summary>
+        private static IReadOnlyList<Concurso> Ordenados(IQueryable<ConcursoEntidade> consulta) =>
+            consulta
                 .OrderByDescending(c => c.DataSorteio.HasValue)
                 .ThenByDescending(c => c.DataSorteio)
                 .ThenByDescending(c => c.CriadoEm)

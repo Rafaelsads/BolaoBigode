@@ -2571,3 +2571,70 @@ body.bb-so-planilha {
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* Página do participante: busca pelo nome e nomes encontrados ------------- */
+.bb-busca-participante {
+  max-width: 40rem;
+}
+
+.bb-nomes-encontrados {
+  display: grid;
+  gap: .5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+}
+
+/* No celular, a tabela vira cartões: cada linha empilhada, com o rótulo ao
+   lado de cada valor (data-rotulo). Sem as listras, que não cobrem o cartão. */
+@media (max-width: 575.98px) {
+  .bb-tabela.bb-tabela--empilhada,
+  .bb-tabela--empilhada > tbody,
+  .bb-tabela--empilhada > tfoot {
+    display: block;
+  }
+
+  .bb-tabela--empilhada > thead {
+    display: none;
+  }
+
+  .bb-tabela--empilhada > tbody > tr,
+  .bb-tabela--empilhada > tfoot > tr {
+    display: block;
+    padding: .75rem var(--bb-pad-painel);
+    border-bottom: 1px solid var(--bb-border);
+  }
+
+  .bb-tabela--empilhada > tfoot > tr {
+    border-bottom: 0;
+  }
+
+  .bb-tabela.bb-tabela--empilhada tr > th,
+  .bb-tabela.bb-tabela--empilhada tr > td {
+    display: block;
+    padding: .125rem 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .bb-tabela.bb-tabela--empilhada tr > th {
+    padding-bottom: .375rem;
+  }
+
+  .bb-tabela.bb-tabela--empilhada tr > td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+  }
+
+  .bb-tabela--empilhada tr > td::before {
+    content: attr(data-rotulo);
+    color: var(--bb-text-muted);
+    font-size: .8125rem;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+
+  .bb-tabela.bb-tabela--empilhada tr > td:empty {
+    display: none;
+  }
+}

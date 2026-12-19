@@ -60,6 +60,13 @@ namespace BolaoVille.Data
         CreditosDosConcursos ObterCreditosDosConcursos();
 
         /// <summary>
+        /// Prêmio e fundo de reserva creditados ao participante em cada concurso,
+        /// pelo identificador do concurso. O nome vale sem diferença de acentos e
+        /// maiúsculas. Não traz o saldo da carteira.
+        /// </summary>
+        IReadOnlyDictionary<string, CreditoDoParticipante> ObterCreditosDoParticipante(string nome);
+
+        /// <summary>
         /// Credita a parte de cada participante (nome → valor) no saldo do fundo de
         /// reserva do concurso (cláusula 7.2), depois do pagamento do prêmio.
         /// </summary>
@@ -428,6 +435,30 @@ namespace BolaoVille.Data
             return new CreditosDosConcursos(
                 creditos.Where(c => c.Tipo == TipoLancamento.PremioConcurso).Select(c => c.Slug).ToHashSet(),
                 creditos.Where(c => c.Tipo == TipoLancamento.ReservaConcurso).Select(c => c.Slug).ToHashSet());
+        }
+
+        public IReadOnlyDictionary<string, CreditoDoParticipante> ObterCreditosDoParticipante(string nome)
+        {
+            var normalizado = ConcursoRepository.NormalizarNome(nome);
+
+            if (normalizado.Length == 0)
+            {
+                return new Dictionary<string, CreditoDoParticipante>();
+            }
+
+            var creditos = _db.LancamentosCarteira
+                .AsNoTracking()
+                .Where(l => l.ConcursoId != null
+                    && l.Participante.NomeNormalizado == normalizado
+                    && (l.Tipo == TipoLancamento.PremioConcurso || l.Tipo == TipoLancamento.ReservaConcurso))
+                .Select(l => new { l.Concurso.Slug, l.Tipo, l.Valor })
+                .ToList();
+
+            return creditos
+                .GroupBy(c => c.Slug)
+                .ToDictionary(g => g.Key, g => new CreditoDoParticipante(
+                    g.Where(c => c.Tipo == TipoLancamento.PremioConcurso).Sum(c => c.Valor),
+                    g.Where(c => c.Tipo == TipoLancamento.ReservaConcurso).Sum(c => c.Valor)));
         }
 
         public DistribuicaoReserva ObterDistribuicaoReserva(string concursoId)

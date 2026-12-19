@@ -192,7 +192,10 @@ else if (!string.IsNullOrEmpty(Model.ErroConferencia))
                         @foreach (var p in Model.Participantes)
                         {
                             <tr data-bb-filtro-texto="@p.Nome">
-                                <th scope="row" class="fw-semibold">@p.Nome</th>
+                                <th scope="row" class="fw-semibold">
+                                    <a asp-controller="Concursos" asp-action="Participante" asp-route-nome="@p.Nome" rel="nofollow"
+                                       title="Ver todos os concursos de @p.Nome">@p.Nome</a>
+                                </th>
                                 <td class="text-end">@Moeda(p.Apostado)</td>
                                 @if (temSaldoEmConta)
                                 {
@@ -231,21 +234,27 @@ else if (!string.IsNullOrEmpty(Model.ErroConferencia))
                 </table>
             </div>
             <p class="bb-hint bb-card__nota" data-bb-filtro-vazio hidden>Nenhum participante com esse nome.</p>
-            @if (c.PrazoReclamacoes is DateOnly prazo)
-            {
-                <p class="bb-hint bb-card__nota" id="reclamacoes">
-                    <i class="bi bi-calendar-check" aria-hidden="true"></i>
-                    @if (c.ValoresAceitos(ProximoConcursoViewModel.HojeNoBrasil()))
-                    {
-                        <text>O prazo para reclamações acabou em @prazo.ToString("dd/MM/yyyy", cultura): os valores deste concurso estão aceitos</text>
-                    }
-                    else
-                    {
-                        <text>Confira o seu valor. Se algo estiver errado, fale com o administrador até <strong>@prazo.ToString("dd/MM/yyyy", cultura)</strong></text>
-                    }
-                    (<a asp-controller="Home" asp-action="Contrato" asp-fragment="clausula-14">cláusula 14 do contrato</a>).
+            <div class="bb-hint bb-card__nota">
+                <p class="mb-0" id="dica-participante">
+                    <i class="bi bi-person" aria-hidden="true"></i>
+                    Toque no nome para ver todos os concursos de que a pessoa participou.
                 </p>
-            }
+                @if (c.PrazoReclamacoes is DateOnly prazo)
+                {
+                    <p class="mt-1 mb-0" id="reclamacoes">
+                        <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                        @if (c.ValoresAceitos(ProximoConcursoViewModel.HojeNoBrasil()))
+                        {
+                            <text>O prazo para reclamações acabou em @prazo.ToString("dd/MM/yyyy", cultura): os valores deste concurso estão aceitos</text>
+                        }
+                        else
+                        {
+                            <text>Confira o seu valor. Se algo estiver errado, fale com o administrador até <strong>@prazo.ToString("dd/MM/yyyy", cultura)</strong></text>
+                        }
+                        (<a asp-controller="Home" asp-action="Contrato" asp-fragment="clausula-14">cláusula 14 do contrato</a>).
+                    </p>
+                }
+            </div>
         }
     </div>
 </section>

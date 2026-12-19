@@ -1,0 +1,76 @@
+@model BuscaParticipanteViewModel
+@{
+    ViewData["Title"] = "Procurar participante";
+    ViewData["Subtitulo"] = "Veja os concursos de que a pessoa participou, com o valor apostado e o prêmio.";
+}
+
+@section Head {
+    <meta name="robots" content="noindex, nofollow" />
+}
+
+@section PageActions {
+    <a class="btn btn-sm btn-outline-secondary" asp-controller="Concursos" asp-action="Index">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Todos os concursos
+    </a>
+}
+
+<section class="bb-card">
+    <div class="bb-card__body">
+        <form method="get" action="@Url.Action("BuscarParticipante", "Concursos")" role="search" class="bb-busca-participante">
+            <label for="nomeParticipante" class="form-label">Nome do participante</label>
+            <div class="d-flex flex-wrap gap-2">
+                <input type="search" id="nomeParticipante" name="nome" class="form-control flex-grow-1 w-auto" value="@Model.Termo"
+                       minlength="@BuscaParticipanteViewModel.MinimoLetras" maxlength="120" required autocomplete="off"
+                       placeholder="Digite pelo menos @BuscaParticipanteViewModel.MinimoLetras letras do nome"
+                       aria-describedby="ajudaBuscaParticipante" />
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    Procurar
+                </button>
+            </div>
+            <p class="bb-hint mb-0" id="ajudaBuscaParticipante">
+                Pode ser só uma parte do nome, com ou sem acentos.
+            </p>
+        </form>
+
+        @if (Model.NomeInexistente)
+        {
+            <div class="alert alert-warning mt-3 mb-0" role="status">
+                Nenhum participante com o nome <strong>@Model.Termo</strong>.@(Model.Nomes.Count > 0 ? " Veja os nomes parecidos:" : null)
+            </div>
+        }
+        else if (Model.CurtoDemais)
+        {
+            <div class="alert alert-warning mt-3 mb-0" role="status">
+                Digite pelo menos @BuscaParticipanteViewModel.MinimoLetras letras do nome.
+            </div>
+        }
+        else if (Model.Procurou && Model.Nomes.Count == 0)
+        {
+            <div class="alert alert-warning mt-3 mb-0" role="status">
+                Nenhum participante com <strong>@Model.Termo</strong> no nome.
+            </div>
+        }
+
+        @if (Model.Nomes.Count > 0)
+        {
+            <ul class="bb-nomes-encontrados list-unstyled mt-3 mb-0" aria-label="Participantes encontrados">
+                @foreach (var nome in Model.Nomes)
+                {
+                    <li>
+                        <a class="bb-arquivo" asp-controller="Concursos" asp-action="Participante" asp-route-nome="@nome" rel="nofollow">
+                            <i class="bi bi-person" aria-hidden="true"></i>
+                            <span class="flex-grow-1">@nome</span>
+                            <i class="bi bi-chevron-right text-body-secondary" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                }
+            </ul>
+            @if (Model.HaMais)
+            {
+                <p class="bb-hint mt-2 mb-0">Há mais nomes com essa parte: digite mais letras para encontrar.</p>
+            }
+        }
+    </div>
+</section>

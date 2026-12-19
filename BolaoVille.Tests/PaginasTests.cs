@@ -64,6 +64,9 @@ public sealed class PaginasTests : IDisposable
         new($"/planilha/{Encerrado}", "Quina de Natal"),
         new("/Ferramentas/ConferirResultado"),
         new($"/Ferramentas/ConferirResultado/{Encerrado}", "Quina de Natal"),
+        new("/participante/Ana%20Exemplo", "Quina de Natal"),
+        new("/participante", "Nome do participante"),
+        new("/participante?nome=exemplo", EvaCompleta),
         new("/Home/Contrato"),
         new("/Home/Privacy"),
         new("/Admin/Entrar"),
@@ -432,6 +435,94 @@ public sealed class PaginasTests : IDisposable
         using var resposta = await cliente.GetAsync("/Alteracoes?concurso=nao-existe");
 
         Assert.Equal(HttpStatusCode.NotFound, resposta.StatusCode);
+    }
+
+    [Fact]
+    public async Task Pagina_do_participante_mostra_os_concursos_sem_o_saldo_da_carteira()
+    {
+        using var cliente = NovoCliente();
+
+        // O nome na lista do concurso leva à página da pessoa.
+        Assert.Contains("href=\"/participante/Ana%20Exemplo\"", await cliente.GetStringAsync($"/Concursos/Detalhe/{Aberto}"));
+
+        using var resposta = await cliente.GetAsync("/participante/ana%20EXEMPLO");
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        Assert.Equal("noindex, nofollow", resposta.Headers.GetValues("X-Robots-Tag").Single());
+        var html = await resposta.Content.ReadAsStringAsync();
+        Assert.Contains("<meta name=\"robots\" content=\"noindex, nofollow\" />", html);
+
+        var texto = Texto(html);
+        Assert.Contains("<span>Ana Exemplo</span>", texto);
+
+        // Mega da Virada, em andamento: R$ 12 de PIX e R$ 2 de saldo em conta, 14 × 85 ÷ 32 = 37,1875% dos R$ 600 milhões.
+        Assert.Contains("R$ 223.125.000,00 <span class=\"d-block small text-body-secondary\">estimado</span>", texto);
+
+        // Quina de Natal, encerrado: o prêmio lançado na carteira.
+        Assert.Contains("R$ 2,55</span> <span class=\"d-block small text-body-secondary\">creditado na carteira</span>", texto);
+
+        // Totais: R$ 32 apostados, R$ 2 de saldo em conta e R$ 2,55 de prêmios (o estimado fica de fora).
+        Assert.Contains("<th scope=\"row\">Total</th> <td class=\"text-end\" data-rotulo=\"Apostado\">R$ 32,00</td> " +
+            "<td class=\"text-end\" data-rotulo=\"Saldo em conta\">R$ 2,00</td> <td></td> " +
+            "<td class=\"text-end\" data-rotulo=\"Prêmios\">R$ 2,55</td>", texto);
+
+        // Carteira: R$ 2,55 do prêmio menos os R$ 2 de saldo usados na Mega. Não aparece.
+        Assert.Equal(0.55m, Carteiras(r => r.ObterSaldo(_ana)));
+        Assert.DoesNotContain("R$ 0,55", texto);
+        Assert.DoesNotContain("href=\"/Carteiras", html);
+    }
+
+    [Fact]
+    public async Task Busca_de_participante_pede_tres_letras_e_vai_direto_ao_nome_certo()
+    {
+        using var cliente = NovoCliente();
+        Assert.Contains("action=\"/participante\"", await cliente.GetStringAsync("/Concursos"));
+
+        using (var curta = await cliente.GetAsync("/participante?nome=an"))
+        {
+            Assert.Equal("noindex, nofollow", curta.Headers.GetValues("X-Robots-Tag").Single());
+            Assert.Contains("Digite pelo menos 3 letras do nome.", Texto(await curta.Content.ReadAsStringAsync()));
+        }
+
+        // Mais de um nome: a lista, com o link de cada um.
+        var varios = await cliente.GetStringAsync("/participante?nome=exemplo");
+        foreach (var nome in new[] { "Ana Exemplo", EvaCortada, EvaCompleta })
+        {
+            Assert.Contains($"href=\"/participante/{Uri.EscapeDataString(nome)}\"", varios);
+        }
+
+        // O nome exato (sem diferença de maiúsculas) ou o único encontrado: direto para a página.
+        foreach (var (termo, destino) in new[] { ("ANA exemplo", "/participante/Ana%20Exemplo"), ("brun", "/participante/Bruno%20Teste") })
+        {
+            using var resposta = await cliente.GetAsync($"/participante?nome={Uri.EscapeDataString(termo)}");
+            Assert.Equal(HttpStatusCode.Redirect, resposta.StatusCode);
+            Assert.Equal(destino, resposta.Headers.Location?.OriginalString);
+        }
+
+        Assert.Contains("Nenhum participante com <strong>xyzw</strong> no nome.", Texto(await cliente.GetStringAsync("/participante?nome=xyzw")));
+
+        // Nome que não existe: 404, com a busca e os nomes parecidos.
+        using var inexistente = await cliente.GetAsync("/participante/Ana%20Exempl");
+        Assert.Equal(HttpStatusCode.NotFound, inexistente.StatusCode);
+        var html = Texto(await inexistente.Content.ReadAsStringAsync());
+        Assert.Contains("Nenhum participante com o nome <strong>Ana Exempl</strong>. Veja os nomes parecidos:", html);
+        Assert.Contains("href=\"/participante/Ana%20Exemplo\"", html);
+    }
+
+    [Fact]
+    public async Task Pagina_do_participante_aceita_nome_com_barra()
+    {
+        // Casais e grupos aparecem com barra no nome.
+        Concursos(r => r.SalvarParticipante(Aberto, "Gil/Lia Casal", 6m));
+        using var cliente = NovoCliente();
+
+        Assert.Contains("href=\"/participante/Gil/Lia%20Casal\"", await cliente.GetStringAsync($"/Concursos/Detalhe/{Aberto}"));
+
+        foreach (var endereco in new[] { "/participante/Gil/Lia%20Casal", "/participante/Gil%2FLia%20Casal" })
+        {
+            using var resposta = await cliente.GetAsync(endereco);
+            Assert.True(resposta.StatusCode == HttpStatusCode.OK, $"{endereco}: {(int)resposta.StatusCode}");
+            Assert.Contains("<span>Gil/Lia Casal</span>", await resposta.Content.ReadAsStringAsync());
+        }
     }
 
     // Site ------------------------------------------------------------------

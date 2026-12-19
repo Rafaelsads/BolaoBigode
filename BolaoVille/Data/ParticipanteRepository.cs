@@ -34,6 +34,13 @@ namespace BolaoVille.Data
         ResumoParticipante Obter(int participanteId);
 
         /// <summary>
+        /// Nomes dos participantes com aposta em algum concurso que contêm o termo,
+        /// sem diferença de acentos e maiúsculas (busca da página pública). O nome
+        /// igual ao termo vem primeiro; os demais, em ordem alfabética.
+        /// </summary>
+        IReadOnlyList<string> BuscarNomes(string termo, int maximo);
+
+        /// <summary>
         /// Troca o nome do participante (vale para todos os concursos). Nome que
         /// já é de outro participante não é gravado: veja <see cref="ResultadoRenomear.MesmoNomeId"/>.
         /// </summary>
@@ -80,6 +87,25 @@ namespace BolaoVille.Data
         public IReadOnlyList<ResumoParticipante> Listar() => Resumos(null);
 
         public ResumoParticipante Obter(int participanteId) => Resumos(participanteId).FirstOrDefault();
+
+        public IReadOnlyList<string> BuscarNomes(string termo, int maximo)
+        {
+            var normalizado = ConcursoRepository.NormalizarNome(termo);
+
+            if (normalizado.Length == 0 || maximo <= 0)
+            {
+                return Array.Empty<string>();
+            }
+
+            return _db.Participantes
+                .AsNoTracking()
+                .Where(p => p.Apostas.Any() && p.NomeNormalizado.Contains(normalizado))
+                .OrderBy(p => p.NomeNormalizado == normalizado ? 0 : 1)
+                .ThenBy(p => p.NomeNormalizado)
+                .Select(p => p.Nome)
+                .Take(maximo)
+                .ToList();
+        }
 
         private List<ResumoParticipante> Resumos(int? participanteId)
         {

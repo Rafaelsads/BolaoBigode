@@ -239,6 +239,30 @@ public class CarteiraRepositoryTests
     }
 
     [Fact]
+    public void Creditos_do_participante_trazem_premio_e_fundo_de_reserva_de_cada_concurso()
+    {
+        NovoConcurso("quina");
+        NovoConcurso("outro");
+        NovoConcurso("sem-premio");
+        Concursos(r => r.ImportarPix("quina", new[] { Pix("José Exemplo", 10m, 1), Pix("Bruno Teste", 30m, 2) }));
+        Concursos(r => r.ImportarPix("outro", new[] { Pix("José Exemplo", 5m, 3) }));
+        Concursos(r => r.ImportarPix("sem-premio", new[] { Pix("José Exemplo", 6m, 4) }));
+        Carteiras(r => r.LancarPremios("quina", new Dictionary<string, decimal> { ["José Exemplo"] = 5m, ["Bruno Teste"] = 15m }, null));
+        Carteiras(r => r.LancarPremios("outro", new Dictionary<string, decimal> { ["José Exemplo"] = 2.25m }, null));
+        Carteiras(r => r.DistribuirReserva("quina",
+            new Dictionary<string, decimal> { ["José Exemplo"] = 1.5m, ["Bruno Teste"] = 4.5m }, 6m, 0m, null));
+
+        var creditos = Carteiras(r => r.ObterCreditosDoParticipante("  jose   EXEMPLO "));
+
+        // Só os créditos dos concursos: as entradas dos PIX e as apostas ficam de fora.
+        Assert.Equal(new[] { "outro", "quina" }, creditos.Keys.OrderBy(k => k));
+        Assert.Equal(new CreditoDoParticipante(5m, 1.5m), creditos["quina"]);
+        Assert.Equal(new CreditoDoParticipante(2.25m, 0m), creditos["outro"]);
+        Assert.Empty(Carteiras(r => r.ObterCreditosDoParticipante("Ninguém Aqui")));
+        Assert.Empty(Carteiras(r => r.ObterCreditosDoParticipante(" ")));
+    }
+
+    [Fact]
     public void Pagamento_do_premio_vale_tambem_para_concurso_anterior_a_carteira()
     {
         NovoConcurso("antigo");

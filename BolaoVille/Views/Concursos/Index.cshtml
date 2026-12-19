@@ -5,6 +5,19 @@
     var cultura = CultureInfo.GetCultureInfo("pt-BR");
 }
 
+@section PageActions {
+    @if (Model.Count > 0)
+    {
+        <form method="get" action="@Url.Action("BuscarParticipante", "Concursos")" role="search" class="bb-busca" id="buscaParticipantes">
+            <label for="buscaNome" class="visually-hidden">Procurar participante pelo nome</label>
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input type="search" id="buscaNome" name="nome" class="form-control" placeholder="Procure um participante"
+                   minlength="@BuscaParticipanteViewModel.MinimoLetras" maxlength="120" required autocomplete="off" />
+            <button type="submit" class="visually-hidden">Procurar</button>
+        </form>
+    }
+}
+
 @if (Model.Count == 0)
 {
     <section class="bb-card">

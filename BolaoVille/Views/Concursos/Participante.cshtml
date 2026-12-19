@@ -1,0 +1,183 @@
+@model ParticipanteViewModel
+@{
+    ViewData["Title"] = Model.Nome;
+    ViewData["Subtitulo"] = "Concursos de que participou, com o valor apostado e o prêmio de cada um.";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    string Moeda(decimal valor) => valor.ToString("C", cultura);
+    string Pct(decimal valor) => (valor / 100m).ToString("P2", cultura);
+    var temSaldoEmConta = Model.TotalSaldoEmConta > 0;
+    var temReserva = Model.Concursos.Any(c => c.Reserva > 0);
+    var encerrados = Model.Concursos.Count(c => c.Concurso.Situacao == SituacaoConcurso.Encerrado);
+    var hoje = ProximoConcursoViewModel.HojeNoBrasil();
+
+    void Situacao(SituacaoConcurso situacao)
+    {
+        switch (situacao)
+        {
+            case SituacaoConcurso.Arrecadando:
+                <span class="bb-status bb-status--pendente">Arrecadando</span>
+                break;
+            case SituacaoConcurso.Apostado:
+                <span class="bb-status bb-status--info">Aguardando o sorteio</span>
+                break;
+            default:
+                <span class="bb-status bb-status--ok">Encerrado</span>
+                break;
+        }
+    }
+
+    void Premio(ParticipacaoNoConcurso linha)
+    {
+        switch (linha.Origem)
+        {
+            case OrigemPremio.Estimado:
+                <text>@Moeda(linha.Premio)</text>
+                <span class="d-block small text-body-secondary">estimado</span>
+                break;
+            case OrigemPremio.Creditado:
+                <span class="@(linha.Premio > 0 ? "bb-premio" : "text-body-secondary")">@Moeda(linha.Premio)</span>
+                <span class="d-block small text-body-secondary">creditado na carteira</span>
+                break;
+            case OrigemPremio.Ganho:
+                <span class="@(linha.Premio > 0 ? "bb-premio" : "text-body-secondary")">@Moeda(linha.Premio)</span>
+                if (linha.Premio > 0)
+                {
+                    <span class="d-block small text-body-secondary">ganho pelos jogos</span>
+                }
+                break;
+            case OrigemPremio.AConfirmar:
+                <span class="@(linha.Premio > 0 ? "bb-premio" : null)">@Moeda(linha.Premio)</span>
+                <span class="d-block small text-body-secondary">mais faixas a confirmar</span>
+                break;
+            default:
+                <span class="text-body-secondary" title="O concurso foi encerrado sem resultado para conferir os jogos">—</span>
+                break;
+        }
+
+        if (linha.Reserva > 0)
+        {
+            <span class="d-block small text-body-secondary">+ @Moeda(linha.Reserva) do fundo de reserva</span>
+        }
+    }
+}
+
+@section Head {
+    <meta name="robots" content="noindex, nofollow" />
+}
+
+@section PageActions {
+    <a class="btn btn-sm btn-outline-secondary" asp-controller="Concursos" asp-action="Index">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Todos os concursos
+    </a>
+    <a class="btn btn-sm btn-outline-secondary" asp-controller="Concursos" asp-action="BuscarParticipante">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        Procurar outro nome
+    </a>
+}
+
+<div class="row g-3 g-lg-4">
+    <div class="col-sm-6 col-xl-4">
+        <article class="bb-kpi">
+            <p class="bb-kpi__topo"><i class="bi bi-collection" aria-hidden="true"></i><span>Concursos</span></p>
+            <p class="bb-kpi__valor">@Model.Concursos.Count</p>
+            <p class="bb-kpi__detalhe">@encerrados encerrado(s)@(Model.Concursos.Count > encerrados ? $" · {Model.Concursos.Count - encerrados} em andamento" : null)</p>
+        </article>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <article class="bb-kpi">
+            <p class="bb-kpi__topo"><i class="bi bi-cash-stack" aria-hidden="true"></i><span>Total apostado</span></p>
+            <p class="bb-kpi__valor">@Moeda(Model.TotalApostado)</p>
+            <p class="bb-kpi__detalhe">
+                @(temSaldoEmConta ? $"PIX e dinheiro, mais {Moeda(Model.TotalSaldoEmConta)} de saldo em conta" : "PIX e dinheiro")
+            </p>
+        </article>
+    </div>
+    <div class="col-sm-12 col-xl-4">
+        <article class="bb-kpi bb-kpi--positivo">
+            <p class="bb-kpi__topo"><i class="bi bi-trophy" aria-hidden="true"></i><span>Prêmios</span></p>
+            <p class="bb-kpi__valor">@Moeda(Model.TotalPremios)</p>
+            <p class="bb-kpi__detalhe">Nos concursos encerrados@(temReserva ? ", com o fundo de reserva" : null)</p>
+        </article>
+    </div>
+</div>
+
+<section class="bb-card mt-4">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-list-ul" aria-hidden="true"></i>
+            Concursos
+        </h2>
+    </div>
+    <div class="bb-card__body p-0">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover bb-tabela bb-tabela--empilhada mb-0" id="concursosDoParticipante">
+                <caption class="visually-hidden">Valor apostado, participação no prêmio e prêmio em cada concurso</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Concurso</th>
+                        <th scope="col" class="text-end">Apostado</th>
+                        @if (temSaldoEmConta)
+                        {
+                            <th scope="col" class="text-end" title="Saldo da carteira usado no concurso">Saldo em conta</th>
+                        }
+                        <th scope="col" class="text-end">% do prêmio</th>
+                        <th scope="col" class="text-end">Prêmio</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var linha in Model.Concursos)
+                    {
+                        var c = linha.Concurso;
+                        <tr>
+                            <th scope="row" class="fw-normal">
+                                <a asp-controller="Concursos" asp-action="Detalhe" asp-route-id="@c.Id">@c.Titulo</a>
+                                <span class="d-flex flex-wrap align-items-center gap-1 small text-body-secondary mt-1">
+                                    <span>@c.Nome@(c.DataSorteio.HasValue ? " · " + c.DataSorteio.Value.ToString("dd/MM/yyyy", cultura) : null)</span>
+                                    @{ Situacao(c.Situacao); }
+                                </span>
+                                @if (c.PrazoReclamacoes is DateOnly prazo && !c.ValoresAceitos(hoje))
+                                {
+                                    <span class="d-block small text-body-secondary">
+                                        <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                                        Reclamações até @prazo.ToString("dd/MM/yyyy", cultura)
+                                    </span>
+                                }
+                            </th>
+                            <td class="text-end" data-rotulo="Apostado">@Moeda(linha.Apostado)</td>
+                            @if (temSaldoEmConta)
+                            {
+                                <td class="text-end" data-rotulo="Saldo em conta">@Moeda(linha.SaldoEmConta)</td>
+                            }
+                            <td class="text-end" data-rotulo="% do prêmio">@Pct(linha.Percentual)</td>
+                            <td class="text-end" data-rotulo="Prêmio"><div>@{ Premio(linha); }</div></td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="fw-semibold">
+                        <th scope="row">Total</th>
+                        <td class="text-end" data-rotulo="Apostado">@Moeda(Model.TotalApostado)</td>
+                        @if (temSaldoEmConta)
+                        {
+                            <td class="text-end" data-rotulo="Saldo em conta">@Moeda(Model.TotalSaldoEmConta)</td>
+                        }
+                        <td></td>
+                        <td class="text-end" data-rotulo="Prêmios">@Moeda(Model.TotalPremios)</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        <div class="bb-hint bb-card__nota">
+            <p class="mb-1">
+                Nos concursos em andamento, o prêmio é <strong>estimado</strong>: a parte que caberia a
+                @Model.Nome se o bolão ganhasse o prêmio principal. Nos encerrados, é o valor
+                <strong>creditado na carteira</strong> ou, antes do lançamento, a parte no que os jogos
+                ganharam. O total soma só os encerrados@(temReserva ? " e o fundo de reserva distribuído" : null).
+            </p>
+            <p class="mb-0">
+                O saldo da carteira não aparece nesta página. Para saber o seu, fale com o administrador.
+            </p>
+        </div>
+    </div>
+</section>

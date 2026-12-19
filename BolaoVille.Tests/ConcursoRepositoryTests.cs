@@ -387,6 +387,28 @@ public class ConcursoRepositoryTests
     }
 
     [Fact]
+    public void Concursos_do_participante_pelo_nome_sem_acentos_na_ordem_dos_sorteios()
+    {
+        Executar(r => r.Salvar(NovoConcurso("antigo", new DateOnly(2026, 1, 10))));
+        Executar(r => r.Salvar(NovoConcurso("sem-data")));
+        Executar(r => r.Salvar(NovoConcurso("recente", new DateOnly(2026, 6, 20))));
+        Executar(r => r.Salvar(NovoConcurso("sem-ele", new DateOnly(2026, 7, 1))));
+        foreach (var id in new[] { "antigo", "sem-data", "recente" })
+        {
+            Executar(r => r.SalvarParticipante(id, "José Exemplo", 10m));
+        }
+
+        Executar(r => r.SalvarParticipante("sem-ele", "Bruno Teste", 10m));
+
+        var concursos = Executar(r => r.ListarDoParticipante("  JOSE   exemplo "));
+
+        Assert.Equal(new[] { "recente", "antigo", "sem-data" }, concursos.Select(c => c.Id));
+        Assert.All(concursos, c => Assert.Equal("José Exemplo", Assert.Single(c.Participantes).Nome));
+        Assert.Empty(Executar(r => r.ListarDoParticipante("José")));
+        Assert.Empty(Executar(r => r.ListarDoParticipante("   ")));
+    }
+
+    [Fact]
     public void Guarda_abre_e_exclui_comprovante()
     {
         Executar(r => r.Salvar(NovoConcurso("mega")));

@@ -142,15 +142,7 @@ namespace BolaoVille.Controllers
                 return Array.Empty<PendenciasConcurso>();
             }
 
-            var oficiais = avaliados
-                .Where(c => c.NumeroConcurso.HasValue)
-                .GroupBy(c => c.Loteria)
-                .SelectMany(g =>
-                {
-                    var porNumero = _resultadosOficiais.ObterConcursos(g.Key, g.Select(c => c.NumeroConcurso.Value).ToList());
-                    return g.Select(c => (c.Id, Oficial: porNumero.GetValueOrDefault(c.NumeroConcurso.Value)));
-                })
-                .ToDictionary(x => x.Id, x => x.Oficial);
+            var oficiais = _resultadosOficiais.ObterDosConcursos(avaliados);
             var creditos = _carteiras.ObterCreditosDosConcursos();
             var hoje = ProximoConcursoViewModel.HojeNoBrasil();
 

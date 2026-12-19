@@ -277,6 +277,27 @@ public class ParticipanteRepositoryTests
     }
 
     [Fact]
+    public void Busca_por_parte_do_nome_sem_acentos_com_o_nome_exato_primeiro()
+    {
+        NovoConcurso("mega", new DateOnly(2026, 12, 1));
+        foreach (var nome in new[] { "Adriana Exemplo", "Ana", "Ana Lúcia Teste", "Bruno Teste", "Fulana Saiu" })
+        {
+            Concursos(r => r.SalvarParticipante("mega", nome, 6m));
+        }
+
+        // Sem aposta em nenhum concurso, o cadastro fica fora da busca pública.
+        Concursos(r => r.RemoverParticipante("mega", "Fulana Saiu"));
+
+        Assert.Equal(new[] { "Ana", "Adriana Exemplo", "Ana Lúcia Teste" }, Participantes(r => r.BuscarNomes("ANA", 10)));
+        Assert.Equal(new[] { "Ana Lúcia Teste" }, Participantes(r => r.BuscarNomes("lucia", 10)));
+        Assert.Equal(new[] { "Ana Lúcia Teste", "Bruno Teste" }, Participantes(r => r.BuscarNomes("  TESTE ", 10)));
+        Assert.Equal(new[] { "Ana", "Adriana Exemplo" }, Participantes(r => r.BuscarNomes("ana", 2)));
+        Assert.Empty(Participantes(r => r.BuscarNomes("saiu", 10)));
+        Assert.Empty(Participantes(r => r.BuscarNomes("%", 10)));
+        Assert.Empty(Participantes(r => r.BuscarNomes(" ", 10)));
+    }
+
+    [Fact]
     public void Grupos_de_duplicados_juntam_os_nomes_cortados_pelo_extrato()
     {
         NovoConcurso("a", new DateOnly(2026, 11, 1));
