@@ -26,7 +26,9 @@ namespace BolaoVille.Domain.Auditoria
         ExcluirLancamento = 14,
         RenomearParticipante = 15,
         UnificarParticipantes = 16,
-        DefinirAdministrador = 17
+        DefinirAdministrador = 17,
+        DistribuirReserva = 18,
+        DesfazerReserva = 19
     }
 
     public static class AcoesAdmin
@@ -51,6 +53,8 @@ namespace BolaoVille.Domain.Auditoria
             AcaoAdmin.RenomearParticipante => "Participante renomeado",
             AcaoAdmin.UnificarParticipantes => "Cadastros unificados",
             AcaoAdmin.DefinirAdministrador => "Isenção do limite de aporte",
+            AcaoAdmin.DistribuirReserva => "Fundo de reserva distribuído",
+            AcaoAdmin.DesfazerReserva => "Distribuição do fundo de reserva desfeita",
             _ => acao.ToString()
         };
 
@@ -64,6 +68,7 @@ namespace BolaoVille.Domain.Auditoria
             AcaoAdmin.DefinirAdministrador => "bi-person-badge",
             AcaoAdmin.DefinirSaldosEmConta or AcaoAdmin.LancarManual or AcaoAdmin.ExcluirLancamento => "bi-wallet2",
             AcaoAdmin.DefinirPremiosFaixa or AcaoAdmin.LancarPremio or AcaoAdmin.DesfazerPremio => "bi-award",
+            AcaoAdmin.DistribuirReserva or AcaoAdmin.DesfazerReserva => "bi-shield-check",
             AcaoAdmin.EnviarComprovante or AcaoAdmin.ExcluirComprovante => "bi-file-earmark-pdf",
             _ => "bi-pencil"
         };
@@ -71,7 +76,8 @@ namespace BolaoVille.Domain.Auditoria
         /// <summary>Exclusões e desfazer, destacadas na lista.</summary>
         public static bool Remove(AcaoAdmin acao) =>
             acao is AcaoAdmin.ExcluirConcurso or AcaoAdmin.ExcluirPix or AcaoAdmin.RemoverParticipante
-                or AcaoAdmin.ExcluirComprovante or AcaoAdmin.DesfazerPremio or AcaoAdmin.ExcluirLancamento;
+                or AcaoAdmin.ExcluirComprovante or AcaoAdmin.DesfazerPremio or AcaoAdmin.ExcluirLancamento
+                or AcaoAdmin.DesfazerReserva;
     }
 
     /// <summary>

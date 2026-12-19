@@ -473,16 +473,19 @@ namespace BolaoVille.Controllers
                     ? "O concurso está encerrado: os saldos em conta não podem mais mudar."
                     : null;
 
-        /// <summary>Situação do pagamento do prêmio nas carteiras, para a tela do concurso.</summary>
+        /// <summary>Situação do pagamento do prêmio e do fundo de reserva nas carteiras, para a tela do concurso.</summary>
         private void PreencherPagamentoPremio(ConcursoFormViewModel modelo, string concursoId)
         {
             modelo.PagamentoPremio = _carteiras.ObterPagamentoPremio(concursoId);
+            modelo.DistribuicaoReserva = _carteiras.ObterDistribuicaoReserva(concursoId);
 
             if (modelo.Atual != null)
             {
                 var conferencia = modelo.Conferencia ?? _servico.Conferir(modelo.Atual, OficialDe(modelo.Atual)).Conferencia;
                 modelo.ImpedimentoPagamento = ConcursoService.ImpedimentoPagamentoPremio(modelo.Atual, conferencia);
                 modelo.PagamentoExigeConfirmacao = ConcursoService.PagamentoExigeConfirmacao(conferencia);
+                modelo.ImpedimentoReserva = ConcursoService.ImpedimentoDistribuicaoReserva(
+                    modelo.Atual, modelo.PagamentoPremio != null, ProximoConcursoViewModel.HojeNoBrasil());
             }
         }
 

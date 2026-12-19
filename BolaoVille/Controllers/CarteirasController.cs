@@ -213,7 +213,100 @@ namespace BolaoVille.Controllers
                 : VoltarAoConcurso(concursoId);
         }
 
-        private IActionResult VoltarAoConcurso(string concursoId) =>
-            Redirect(Url.Action("Editar", "Admin", new { id = concursoId }) + "#pagamento-premio");
+        // ------------------------------------------------------------------
+        // Fundo de reserva (cláusulas 7 e 14 do contrato)
+        // ------------------------------------------------------------------
+
+        /// <summary>Tamanho máximo da descrição das despesas pagas com o fundo.</summary>
+        public const int TamanhoDescricaoDespesas = 300;
+
+        /// <summary>
+        /// Distribui nas carteiras o saldo do fundo de reserva (o fundo menos as
+        /// despesas pagas com ele), na mesma proporção do prêmio. Só com o prêmio
+        /// já pago e depois do prazo para reclamações.
+        /// </summary>
+        /// <param name="despesas">Despesas pagas com o fundo (impostos, honorários); vazio é zero.</param>
+        /// <param name="descricaoDespesas">Em que as despesas foram usadas; obrigatória quando há despesas.</param>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult DistribuirReserva(string concursoId, decimal? despesas, string descricaoDespesas)
+        {
+            var concurso = _concursos.Obter(concursoId);
+
+            if (concurso == null)
+            {
+                return NotFound();
+            }
+
+            var impedimento = ConcursoService.ImpedimentoDistribuicaoReserva(
+                concurso, _carteiras.ObterPagamentoPremio(concurso.Id) != null, ProximoConcursoViewModel.HojeNoBrasil());
+            var fundo = ConcursoService.FundoReserva(concurso);
+            var gasto = despesas ?? 0m;
+            var descricao = descricaoDespesas?.Trim();
+            var erro = impedimento
+                ?? (ModelState.TryGetValue(nameof(despesas), out var lido) && lido.Errors.Count > 0 ? $"Distribuição não lançada: {lido.Errors[0].ErrorMessage}" : null)
+                ?? (gasto < 0 ? "As despesas não podem ser negativas." : null)
+                ?? (gasto > 0 && string.IsNullOrEmpty(descricao) ? "Informe em que as despesas foram usadas (ex.: honorários do contador, imposto)." : null)
+                ?? (descricao?.Length > TamanhoDescricaoDespesas ? $"A descrição das despesas pode ter até {TamanhoDescricaoDespesas} caracteres." : null)
+                ?? (gasto > fundo ? $"As despesas ({gasto:C}) passam do fundo de reserva ({fundo:C})." : null)
+                ?? (gasto == fundo ? "As despesas usaram o fundo de reserva inteiro: não sobra valor para distribuir." : null);
+
+            if (erro != null)
+            {
+                TempData["Erro"] = erro;
+                return VoltarAoConcurso(concurso.Id, "fundo-reserva");
+            }
+
+            try
+            {
+                var valor = fundo - gasto;
+                var partes = ConcursoService.CalcularReserva(concurso, valor);
+                var distribuicao = _carteiras.DistribuirReserva(concurso.Id, partes.ToDictionary(p => p.Nome, p => p.Valor), fundo, gasto, descricao);
+                var restante = valor - distribuicao.Total;
+
+                TempData["Mensagem"] = $"Fundo de reserva distribuído na carteira de {distribuicao.Participantes} participante(s), total de {distribuicao.Total:C}."
+                    + (restante > 0 ? $" {restante:C} fica com o administrador (parte da margem e centavos do arredondamento)." : string.Empty);
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Erro"] = ex.Message;
+            }
+
+            return VoltarAoConcurso(concurso.Id, "fundo-reserva");
+        }
+
+        /// <summary>
+        /// Desfaz a distribuição do fundo de reserva do concurso em todas as
+        /// carteiras. Pode ser chamado do concurso ou do extrato de um participante.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult DesfazerReserva(string concursoId, int? participanteId)
+        {
+            try
+            {
+                var removidos = _carteiras.DesfazerReserva(concursoId);
+
+                if (removidos > 0)
+                {
+                    TempData["Mensagem"] = $"Distribuição do fundo de reserva desfeita: {removidos} lançamento(s) removido(s) das carteiras.";
+                }
+                else
+                {
+                    TempData["Erro"] = "Não há distribuição do fundo de reserva lançada para este concurso.";
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Erro"] = ex.Message;
+            }
+
+            return participanteId.HasValue
+                ? RedirectToAction(nameof(Participante), new { id = participanteId.Value })
+                : VoltarAoConcurso(concursoId, "fundo-reserva");
+        }
+
+        private IActionResult VoltarAoConcurso(string concursoId, string cartao = "pagamento-premio") =>
+            Redirect(Url.Action("Editar", "Admin", new { id = concursoId }) + "#" + cartao);
     }
 }

@@ -437,7 +437,7 @@ namespace BolaoVille.Data.Migracoes
                     b.HasIndex("ConcursoId", "ParticipanteId", "Tipo")
                         .IsUnique()
                         .HasDatabaseName("ix_lancamentos_carteira_concurso_id_participante_id_tipo")
-                        .HasFilter("tipo IN ('DepositoAvulso', 'ApostaConcurso', 'PremioConcurso')");
+                        .HasFilter("tipo IN ('DepositoAvulso', 'ApostaConcurso', 'PremioConcurso', 'ReservaConcurso')");
 
                     b.ToTable("lancamentos_carteira", null, t =>
                         {
@@ -445,7 +445,7 @@ namespace BolaoVille.Data.Migracoes
 
                             t.HasCheckConstraint("ck_lancamentos_carteira_pix", "(tipo = 'PixRecebido') = (pix_id IS NOT NULL)");
 
-                            t.HasCheckConstraint("ck_lancamentos_carteira_sinal", "(tipo IN ('PixRecebido', 'DepositoAvulso', 'Credito', 'PremioConcurso') AND valor > 0) OR (tipo IN ('ApostaConcurso', 'Debito') AND valor < 0)");
+                            t.HasCheckConstraint("ck_lancamentos_carteira_sinal", "(tipo IN ('PixRecebido', 'DepositoAvulso', 'Credito', 'PremioConcurso', 'ReservaConcurso') AND valor > 0) OR (tipo IN ('ApostaConcurso', 'Debito') AND valor < 0)");
                         });
                 });
 

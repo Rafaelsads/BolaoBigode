@@ -89,7 +89,7 @@
                                     @if (l.ConcursoId != null)
                                     {
                                         <a asp-controller="Admin" asp-action="Editar" asp-route-id="@l.ConcursoId"
-                                           asp-fragment="@(l.Premio ? "pagamento-premio" : null)">@l.ConcursoTitulo</a>
+                                           asp-fragment="@(l.Premio ? "pagamento-premio" : l.Reserva ? "fundo-reserva" : null)">@l.ConcursoTitulo</a>
                                     }
                                 </td>
                                 <td class="text-end text-nowrap fw-semibold @(l.Valor < 0 ? "text-danger" : "text-success")">
@@ -103,6 +103,15 @@
                                               data-bb-confirmar="Desfazer o pagamento do prêmio de @l.ConcursoTitulo? O crédito sai da carteira de todos os participantes desse concurso.">
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Desfazer o pagamento do prêmio deste concurso">
                                                 <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span class="visually-hidden">Desfazer pagamento</span>
+                                            </button>
+                                        </form>
+                                    }
+                                    else if (l.Reserva)
+                                    {
+                                        <form asp-action="DesfazerReserva" asp-route-concursoId="@l.ConcursoId" asp-route-participanteId="@extrato.ParticipanteId" method="post"
+                                              data-bb-confirmar="Desfazer a distribuição do fundo de reserva de @l.ConcursoTitulo? O crédito sai da carteira de todos os participantes desse concurso.">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Desfazer a distribuição do fundo de reserva deste concurso">
+                                                <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span class="visually-hidden">Desfazer distribuição</span>
                                             </button>
                                         </form>
                                     }

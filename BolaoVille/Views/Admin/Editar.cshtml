@@ -518,6 +518,88 @@
                 </section>
             }
 
+            @if (Model.ExibeReserva)
+            {
+                var distribuicao = Model.DistribuicaoReserva;
+                var fundo = BolaoVille.Services.Bolao.ConcursoService.FundoReserva(atual);
+
+                <section class="bb-card mt-4" id="fundo-reserva">
+                    <div class="bb-card__header">
+                        <h2 class="bb-card__titulo">
+                            <i class="bi bi-shield-check" aria-hidden="true"></i>
+                            Fundo de reserva
+                        </h2>
+                    </div>
+                    <div class="bb-card__body">
+                        @if (distribuicao != null)
+                        {
+                            <p class="small">
+                                <i class="bi bi-check-circle text-success" aria-hidden="true"></i>
+                                Distribuído em @distribuicao.Data.ToString("dd/MM/yyyy HH:mm", cultura) na carteira de
+                                <strong>@distribuicao.Participantes</strong> participante(s), total de
+                                <strong>@distribuicao.Total.ToString("C", cultura)</strong>.
+                                Cada lançamento aparece no extrato como "Fundo de reserva", ligado a este concurso. As despesas pagas
+                                com o fundo ficam no <a asp-controller="Alteracoes" asp-action="Index" asp-route-concurso="@Model.Id">registro de alterações</a>.
+                            </p>
+                            <form asp-controller="Carteiras" asp-action="DesfazerReserva" asp-route-concursoId="@Model.Id" method="post"
+                                  data-bb-confirmar="Desfazer a distribuição de @distribuicao.Total.ToString("C", cultura) do fundo de reserva de @atual.Titulo? Os créditos saem da carteira de todos os @distribuicao.Participantes participante(s).">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                                    Desfazer distribuição
+                                </button>
+                            </form>
+                        }
+                        else
+                        {
+                            <p class="small">
+                                O fundo de reserva deste concurso é de <strong>@fundo.ToString("C", cultura)</strong>
+                                (@(atual.PercentualReserva.ToString("0.##", cultura))% do prêmio). Quitadas as despesas e encerrado o prazo
+                                para reclamações, o saldo vai para a carteira dos participantes, na mesma proporção do prêmio; a parte da margem
+                                fica com o administrador (cláusulas 7, 9 e 14 do contrato).
+                            </p>
+                            @if (Model.ImpedimentoReserva != null)
+                            {
+                                <p class="small text-body-secondary mb-0">
+                                    <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                                    @Model.ImpedimentoReserva
+                                </p>
+                            }
+                            else
+                            {
+                                var semDespesas = BolaoVille.Services.Bolao.ConcursoService.CalcularReserva(atual, fundo);
+
+                                <p class="small">
+                                    Sem despesas, ficam <strong>@semDespesas.Sum(p => p.Valor).ToString("C", cultura)</strong> para
+                                    @semDespesas.Count participante(s). Com despesas, a parte de cada um diminui na mesma proporção.
+                                </p>
+                                <form asp-controller="Carteiras" asp-action="DistribuirReserva" asp-route-concursoId="@Model.Id" method="post"
+                                      class="row g-2 align-items-end" data-bb-processar
+                                      data-bb-confirmar="Distribuir o saldo do fundo de reserva de @atual.Titulo, menos as despesas informadas, na carteira dos participantes?">
+                                    <div class="col-sm-4">
+                                        <label for="despesasReserva" class="form-label small mb-1">Despesas pagas com o fundo (R$)</label>
+                                        <input id="despesasReserva" name="despesas" value="0,00" class="form-control form-control-sm"
+                                               inputmode="decimal" required autocomplete="off"
+                                               pattern="@ValorDigitado.PadraoHtml" title="@ValorDigitado.DicaFormato" />
+                                    </div>
+                                    <div class="col-sm-8">
+                                        <label for="descricaoDespesas" class="form-label small mb-1">Em que foram usadas (se houver despesas)</label>
+                                        <input id="descricaoDespesas" name="descricaoDespesas" class="form-control form-control-sm" autocomplete="off"
+                                               maxlength="@BolaoVille.Controllers.CarteirasController.TamanhoDescricaoDespesas"
+                                               placeholder="Ex.: honorários do contador, imposto" />
+                                    </div>
+                                    <div class="col-12">
+                                        <button type="submit" class="btn btn-sm btn-primary">
+                                            <i class="bi bi-shield-check" aria-hidden="true"></i>
+                                            Distribuir fundo de reserva
+                                        </button>
+                                    </div>
+                                </form>
+                            }
+                        }
+                    </div>
+                </section>
+            }
+
             <section class="bb-card mt-4">
                 <div class="bb-card__header">
                     <h2 class="bb-card__titulo">

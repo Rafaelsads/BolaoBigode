@@ -5,9 +5,9 @@ using System.Linq;
 namespace BolaoVille.Domain.Carteiras
 {
     /// <summary>
-    /// Origem de um lançamento na carteira do participante. Os três primeiros
-    /// são gerados pelo sistema a partir dos concursos; os dois últimos são
-    /// lançados à mão pelo administrador.
+    /// Origem de um lançamento na carteira do participante. Crédito e débito
+    /// são lançados à mão pelo administrador; os demais acompanham os concursos.
+    /// Gravado como texto no banco: os nomes não podem mudar.
     /// </summary>
     public enum TipoLancamento
     {
@@ -27,14 +27,21 @@ namespace BolaoVille.Domain.Carteiras
         Debito = 4,
 
         /// <summary>Parte do participante no prêmio de um concurso encerrado (entrada).</summary>
-        PremioConcurso = 5
+        PremioConcurso = 5,
+
+        /// <summary>
+        /// Parte do participante no saldo do fundo de reserva, distribuído depois
+        /// do prazo para reclamações (cláusulas 7 e 14 do contrato) (entrada).
+        /// </summary>
+        ReservaConcurso = 6
     }
 
     public static class TiposLancamento
     {
         /// <summary>Tipos que aumentam o saldo (valor positivo).</summary>
         public static bool EhEntrada(TipoLancamento tipo) =>
-            tipo is TipoLancamento.PixRecebido or TipoLancamento.DepositoAvulso or TipoLancamento.Credito or TipoLancamento.PremioConcurso;
+            tipo is TipoLancamento.PixRecebido or TipoLancamento.DepositoAvulso or TipoLancamento.Credito
+                or TipoLancamento.PremioConcurso or TipoLancamento.ReservaConcurso;
 
         /// <summary>Tipos lançados pelo administrador (os demais acompanham os concursos).</summary>
         public static bool EhManual(TipoLancamento tipo) =>
@@ -48,6 +55,7 @@ namespace BolaoVille.Domain.Carteiras
             TipoLancamento.Credito => "Crédito manual",
             TipoLancamento.Debito => "Débito manual",
             TipoLancamento.PremioConcurso => "Prêmio de concurso",
+            TipoLancamento.ReservaConcurso => "Fundo de reserva",
             _ => tipo.ToString()
         };
     }
@@ -79,6 +87,9 @@ namespace BolaoVille.Domain.Carteiras
 
         /// <summary>Pagamento de prêmio: desfeito de uma vez para o concurso inteiro.</summary>
         public bool Premio => Tipo == TipoLancamento.PremioConcurso;
+
+        /// <summary>Distribuição do fundo de reserva: desfeita de uma vez para o concurso inteiro.</summary>
+        public bool Reserva => Tipo == TipoLancamento.ReservaConcurso;
     }
 
     /// <summary>Saldo da carteira de um participante para usar em um concurso.</summary>
@@ -96,6 +107,12 @@ namespace BolaoVille.Domain.Carteiras
     /// <param name="Total">Soma creditada.</param>
     /// <param name="Data">Quando o pagamento foi lançado (horário de Brasília).</param>
     public record PagamentoPremio(int Participantes, decimal Total, DateTime Data);
+
+    /// <summary>Saldo do fundo de reserva de um concurso distribuído nas carteiras.</summary>
+    /// <param name="Participantes">Quantos participantes receberam.</param>
+    /// <param name="Total">Soma creditada.</param>
+    /// <param name="Data">Quando a distribuição foi lançada (horário de Brasília).</param>
+    public record DistribuicaoReserva(int Participantes, decimal Total, DateTime Data);
 
     /// <summary>Resumo da carteira de um participante.</summary>
     public class SaldoCarteira

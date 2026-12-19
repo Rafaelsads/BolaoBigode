@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using BolaoVille.Data;
 using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Loterias;
+using BolaoVille.Services.Bolao;
 using BolaoVille.ViewModels;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -273,6 +274,75 @@ public sealed class PaginasTests : IDisposable
         Assert.Contains("R$ 450,00", editar);
         Assert.Contains(Selo, await cliente.GetStringAsync("/Participantes"));
         Assert.Contains("Isenção do limite de aporte", await cliente.GetStringAsync("/Alteracoes"));
+    }
+
+    [Fact]
+    public async Task Fundo_de_reserva_e_distribuido_depois_do_prazo_e_desfeito_antes_do_premio()
+    {
+        // Sorteio em 01/10/2026: o prazo para reclamações acabou em 31/10/2026.
+        const string Outubro = "quina-de-outubro";
+        Concursos(r => r.Salvar(new Concurso
+        {
+            Id = Outubro,
+            Titulo = "Quina de Outubro",
+            Loteria = TipoConcurso.Quina,
+            DataSorteio = new DateOnly(2026, 10, 1),
+            Situacao = SituacaoConcurso.Arrecadando,
+            ValorPorJogo = 5m
+        }));
+        Concursos(r => r.ImportarPix(Outubro, new[] { Pix("Ana Exemplo", 300m, 20), Pix("Bruno Teste", 100m, 21) }));
+        var concurso = Concursos(r => r.Obter(Outubro));
+        concurso.Situacao = SituacaoConcurso.Encerrado;
+        concurso.Premio = 10_000m;
+        concurso.ApostasEfetivadas = 80;
+        Concursos(r => r.Salvar(concurso));
+        concurso = Concursos(r => r.Obter(Outubro));
+        Carteiras(r => r.LancarPremios(Outubro, ConcursoService.CalcularPremios(concurso).ToDictionary(p => p.Nome, p => p.Valor), null));
+
+        using var cliente = NovoCliente();
+        await Entrar(cliente);
+
+        var editar = Texto(await cliente.GetStringAsync($"/Admin/Editar/{Outubro}"));
+        Assert.Contains("O fundo de reserva deste concurso é de <strong>R$ 1.000,00</strong>", editar);
+        Assert.Contains("Sem despesas, ficam <strong>R$ 1.000,00</strong> para 2 participante(s)", editar);
+
+        using (var distribuir = await Enviar(cliente, $"/Carteiras/DistribuirReserva?concursoId={Outubro}", new List<KeyValuePair<string, string>>
+        {
+            new("despesas", "100,00"),
+            new("descricaoDespesas", "Honorários do contador")
+        }))
+        {
+            Assert.Equal($"/Admin/Editar/{Outubro}#fundo-reserva", distribuir.Headers.Location?.OriginalString);
+        }
+
+        editar = Texto(await cliente.GetStringAsync($"/Admin/Editar/{Outubro}"));
+        Assert.Contains("Fundo de reserva distribuído na carteira de 2 participante(s), total de R$ 900,00.", editar);
+        Assert.Contains("Desfazer distribuição", editar);
+        var registro = Texto(await cliente.GetStringAsync($"/Alteracoes?concurso={Outubro}"));
+        Assert.Contains("Fundo de reserva distribuído", registro);
+        Assert.Contains("despesas de R$ 100,00 (Honorários do contador)", registro);
+        Assert.Contains("Fundo de reserva", await cliente.GetStringAsync($"/Carteiras/Participante/{_ana}"));
+
+        // O prêmio só pode ser desfeito depois do fundo de reserva.
+        using (await Enviar(cliente, $"/Carteiras/DesfazerPremios?concursoId={Outubro}", new List<KeyValuePair<string, string>>()))
+        {
+        }
+
+        Assert.Contains("Desfaça antes a distribuição do fundo de reserva", await cliente.GetStringAsync($"/Admin/Editar/{Outubro}"));
+
+        using (await Enviar(cliente, $"/Carteiras/DesfazerReserva?concursoId={Outubro}", new List<KeyValuePair<string, string>>()))
+        {
+        }
+
+        editar = Texto(await cliente.GetStringAsync($"/Admin/Editar/{Outubro}"));
+        Assert.Contains("Distribuição do fundo de reserva desfeita: 2 lançamento(s) removido(s) das carteiras.", editar);
+        Assert.Contains("Distribuir fundo de reserva", editar);
+
+        // No concurso encerrado em 01/12/2026, o fundo espera o fim do prazo (31/12/2026).
+        var natal = Texto(await cliente.GetStringAsync($"/Admin/Editar/{Encerrado}"));
+        Assert.Contains(ProximoConcursoViewModel.HojeNoBrasil() > new DateOnly(2026, 12, 31)
+            ? "Distribuir fundo de reserva"
+            : "O fundo de reserva pode ser distribuído a partir de 01/01/2027", natal);
     }
 
     [Fact]

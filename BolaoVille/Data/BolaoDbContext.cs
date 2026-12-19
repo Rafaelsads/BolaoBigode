@@ -127,17 +127,17 @@ namespace BolaoVille.Data
                 e.HasIndex(l => new { l.ParticipanteId, l.Data });
                 // Cada PIX gera uma única entrada; excluir o PIX exclui a entrada.
                 e.HasIndex(l => l.PixId).IsUnique();
-                // Depósito avulso, aposta e prêmio: um lançamento por participante em cada concurso.
+                // Depósito avulso, aposta, prêmio e fundo de reserva: um lançamento por participante em cada concurso.
                 e.HasIndex(l => new { l.ConcursoId, l.ParticipanteId, l.Tipo })
                     .IsUnique()
-                    .HasFilter("tipo IN ('DepositoAvulso', 'ApostaConcurso', 'PremioConcurso')");
+                    .HasFilter("tipo IN ('DepositoAvulso', 'ApostaConcurso', 'PremioConcurso', 'ReservaConcurso')");
                 e.HasOne(l => l.Participante).WithMany().HasForeignKey(l => l.ParticipanteId).OnDelete(DeleteBehavior.Cascade);
                 e.HasOne(l => l.Concurso).WithMany().HasForeignKey(l => l.ConcursoId).OnDelete(DeleteBehavior.Cascade);
                 e.HasOne(l => l.Pix).WithMany().HasForeignKey(l => l.PixId).OnDelete(DeleteBehavior.Cascade);
                 e.ToTable(t =>
                 {
                     t.HasCheckConstraint("ck_lancamentos_carteira_sinal",
-                        "(tipo IN ('PixRecebido', 'DepositoAvulso', 'Credito', 'PremioConcurso') AND valor > 0) OR (tipo IN ('ApostaConcurso', 'Debito') AND valor < 0)");
+                        "(tipo IN ('PixRecebido', 'DepositoAvulso', 'Credito', 'PremioConcurso', 'ReservaConcurso') AND valor > 0) OR (tipo IN ('ApostaConcurso', 'Debito') AND valor < 0)");
                     t.HasCheckConstraint("ck_lancamentos_carteira_pix",
                         "(tipo = 'PixRecebido') = (pix_id IS NOT NULL)");
                     t.HasCheckConstraint("ck_lancamentos_carteira_concurso",

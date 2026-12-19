@@ -173,6 +173,80 @@ namespace BolaoVille.Services.Bolao
         }
 
         /// <summary>
+        /// Fundo de reserva em centavos (cláusula 7): o percentual da reserva sobre
+        /// o prêmio, truncado no centavo para nunca passar do valor reservado.
+        /// </summary>
+        public static decimal FundoReserva(Concurso concurso)
+        {
+            ArgumentNullException.ThrowIfNull(concurso);
+            return Math.Max(0, Math.Round(concurso.PremioReserva, 2, MidpointRounding.ToZero));
+        }
+
+        /// <summary>
+        /// Parte de cada participante no saldo do fundo de reserva (cláusula 7.2):
+        /// <paramref name="valor"/> (o fundo menos as despesas pagas com ele) na
+        /// mesma proporção do prêmio (cláusula 6.2), cota ÷ base do rateio. A parte
+        /// da margem fica com o administrador (cláusula 9.2). Truncado no centavo,
+        /// como o prêmio, para a soma nunca passar do valor.
+        /// </summary>
+        public static IReadOnlyList<PremioParticipante> CalcularReserva(Concurso concurso, decimal valor)
+        {
+            ArgumentNullException.ThrowIfNull(concurso);
+            var baseRateio = concurso.BaseRateio;
+
+            if (valor <= 0 || baseRateio <= 0)
+            {
+                return Array.Empty<PremioParticipante>();
+            }
+
+            return concurso.Participantes
+                .Select(p => new PremioParticipante(p.Nome, Math.Round(valor * p.Cota / baseRateio, 2, MidpointRounding.ToZero)))
+                .Where(s => s.Valor > 0)
+                .OrderBy(s => s.Nome, StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true))
+                .ToList();
+        }
+
+        /// <summary>
+        /// Motivo para ainda não distribuir o fundo de reserva; <c>null</c> quando
+        /// pode. O fundo é distribuído com o concurso encerrado, o prêmio já pago
+        /// nas carteiras e o prazo para reclamações vencido (cláusulas 7.2 e 14).
+        /// </summary>
+        /// <param name="hoje">Data de hoje no horário de Brasília.</param>
+        public static string ImpedimentoDistribuicaoReserva(Concurso concurso, bool premioPago, DateOnly hoje)
+        {
+            ArgumentNullException.ThrowIfNull(concurso);
+            var cultura = CultureInfo.GetCultureInfo("pt-BR");
+
+            if (concurso.Situacao != SituacaoConcurso.Encerrado)
+            {
+                return "O fundo de reserva só é distribuído depois que o concurso é encerrado.";
+            }
+
+            if (FundoReserva(concurso) <= 0)
+            {
+                return "Este concurso não tem fundo de reserva: o prêmio ou o percentual da reserva está zerado.";
+            }
+
+            if (!premioPago)
+            {
+                return "Lance antes o pagamento do prêmio nas carteiras: o fundo de reserva é distribuído depois dele.";
+            }
+
+            if (concurso.PrazoReclamacoes is not DateOnly prazo)
+            {
+                return "Informe a data do sorteio: o prazo para reclamações (cláusula 14) é contado a partir dela.";
+            }
+
+            if (!concurso.ValoresAceitos(hoje))
+            {
+                return $"O fundo de reserva pode ser distribuído a partir de {prazo.AddDays(1).ToString("dd/MM/yyyy", cultura)}, " +
+                    $"depois do prazo para reclamações, que vai até {prazo.ToString("dd/MM/yyyy", cultura)} (cláusula 14).";
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// Sem a conferência completa dos jogos (concurso sem jogos ou resultado,
         /// ou faixa premiada sem valor), o pagamento do prêmio exige que o
         /// administrador digite o valor recebido para confirmar.

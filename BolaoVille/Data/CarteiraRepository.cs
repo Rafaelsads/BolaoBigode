@@ -52,6 +52,27 @@ namespace BolaoVille.Data
         /// valor sustenta a aposta de outro concurso.
         /// </exception>
         int DesfazerPremios(string concursoId);
+
+        /// <summary>Distribuição do fundo de reserva do concurso já lançada; <c>null</c> se ainda não foi.</summary>
+        DistribuicaoReserva ObterDistribuicaoReserva(string concursoId);
+
+        /// <summary>
+        /// Credita a parte de cada participante (nome → valor) no saldo do fundo de
+        /// reserva do concurso (cláusula 7.2), depois do pagamento do prêmio.
+        /// </summary>
+        /// <param name="fundo">Fundo de reserva do concurso, em centavos.</param>
+        /// <param name="despesas">Despesas pagas com o fundo (impostos, honorários); ficam no registro de alterações.</param>
+        /// <param name="descricaoDespesas">Em que as despesas foram usadas.</param>
+        /// <exception cref="InvalidOperationException">
+        /// Concurso inexistente, prêmio não pago, fundo já distribuído, valores que
+        /// passam do saldo do fundo ou participante desconhecido.
+        /// </exception>
+        DistribuicaoReserva DistribuirReserva(string concursoId, IReadOnlyDictionary<string, decimal> valores,
+            decimal fundo, decimal despesas, string descricaoDespesas);
+
+        /// <summary>Desfaz a distribuição do fundo de reserva em todas as carteiras; devolve quantos lançamentos saíram.</summary>
+        /// <exception cref="InvalidOperationException">Algum participante já usou o valor (a carteira ficaria negativa).</exception>
+        int DesfazerReserva(string concursoId);
     }
 
     public class CarteiraRepository : ICarteiraRepository
@@ -327,45 +348,191 @@ namespace BolaoVille.Data
                 return 0;
             }
 
-            var premios = _db.LancamentosCarteira
-                .Where(l => l.Tipo == TipoLancamento.PremioConcurso && l.ConcursoId == concurso.Id)
+            // O fundo de reserva é distribuído na proporção do prêmio pago: sai primeiro.
+            if (_db.LancamentosCarteira.Any(l => l.ConcursoId == concurso.Id && l.Tipo == TipoLancamento.ReservaConcurso))
+            {
+                throw new InvalidOperationException(
+                    $"O fundo de reserva de {concurso.Titulo} já foi distribuído nas carteiras. " +
+                    "Desfaça antes a distribuição do fundo de reserva e depois o pagamento do prêmio.");
+            }
+
+            return DesfazerCreditos(concurso, TipoLancamento.PremioConcurso, AcaoAdmin.DesfazerPremio, "prêmio");
+        }
+
+        /// <summary>
+        /// Tira das carteiras, de uma vez, os créditos do <paramref name="tipo"/>
+        /// (prêmio ou fundo de reserva) lançados para o concurso, e registra a
+        /// alteração. Recusa se alguém já usou o crédito: a carteira ficaria negativa.
+        /// </summary>
+        /// <param name="nome">O crédito, para as mensagens ("prêmio", "fundo de reserva").</param>
+        private int DesfazerCreditos(ConcursoEntidade concurso, TipoLancamento tipo, AcaoAdmin acao, string nome)
+        {
+            var creditos = _db.LancamentosCarteira
+                .Where(l => l.Tipo == tipo && l.ConcursoId == concurso.Id)
                 .Select(l => new { l.ParticipanteId, l.Participante.Nome, l.Valor })
                 .ToList();
 
-            if (premios.Count == 0)
+            if (creditos.Count == 0)
             {
                 return 0;
             }
 
-            // Prêmio já usado (saldo em conta de outro concurso, débito): tirá-lo deixaria a carteira negativa.
-            var ids = premios.Select(p => p.ParticipanteId).ToList();
+            // Crédito já usado (saldo em conta de outro concurso, débito): tirá-lo deixaria a carteira negativa.
+            var ids = creditos.Select(c => c.ParticipanteId).ToList();
             var saldos = _db.LancamentosCarteira
                 .Where(l => ids.Contains(l.ParticipanteId))
                 .GroupBy(l => l.ParticipanteId)
                 .Select(g => new { ParticipanteId = g.Key, Saldo = g.Sum(l => l.Valor) })
                 .ToDictionary(s => s.ParticipanteId, s => s.Saldo);
-            var usados = premios
-                .Where(p => saldos.GetValueOrDefault(p.ParticipanteId) < p.Valor)
-                .Select(p => $"{p.Nome} (prêmio {Reais(p.Valor)}, saldo {Reais(saldos.GetValueOrDefault(p.ParticipanteId))})")
+            var usados = creditos
+                .Where(c => saldos.GetValueOrDefault(c.ParticipanteId) < c.Valor)
+                .Select(c => $"{c.Nome} ({nome} {Reais(c.Valor)}, saldo {Reais(saldos.GetValueOrDefault(c.ParticipanteId))})")
                 .ToList();
 
             if (usados.Count > 0)
             {
                 throw new InvalidOperationException(
-                    $"O prêmio já foi usado por {string.Join(", ", usados)}: desfazer deixaria a carteira negativa. " +
+                    $"O {nome} já foi usado por {string.Join(", ", usados)}: desfazer deixaria a carteira negativa. " +
                     "Tire antes o saldo em conta do concurso em que ele foi usado (Saldos em conta) ou, se esse concurso " +
                     "já foi encerrado, corrija com um lançamento manual na carteira.");
             }
 
             var removidos = _db.LancamentosCarteira
-                .Where(l => l.Tipo == TipoLancamento.PremioConcurso && l.ConcursoId == concurso.Id)
+                .Where(l => l.Tipo == tipo && l.ConcursoId == concurso.Id)
                 .ExecuteDelete();
 
-            _db.Registrar(_origem, AcaoAdmin.DesfazerPremio, concurso, valor: premios.Sum(p => p.Valor),
-                detalhe: $"{Quantos(removidos, "lançamento")} de prêmio {(removidos == 1 ? "retirado" : "retirados")} das carteiras: " +
-                    Valores(premios.Select(p => (p.Nome, p.Valor))));
+            _db.Registrar(_origem, acao, concurso, valor: creditos.Sum(c => c.Valor),
+                detalhe: $"{Quantos(removidos, "lançamento")} de {nome} {(removidos == 1 ? "retirado" : "retirados")} das carteiras: " +
+                    Valores(creditos.Select(c => (c.Nome, c.Valor))));
             _db.SaveChanges();
             return removidos;
+        }
+
+        // ------------------------------------------------------------------
+        // Fundo de reserva (depois do prazo para reclamações)
+        // ------------------------------------------------------------------
+
+        public DistribuicaoReserva ObterDistribuicaoReserva(string concursoId)
+        {
+            if (!ConcursoRepository.IdEhValido(concursoId))
+            {
+                return null;
+            }
+
+            var creditos = _db.LancamentosCarteira
+                .AsNoTracking()
+                .Where(l => l.Tipo == TipoLancamento.ReservaConcurso && l.Concurso.Slug == concursoId)
+                .Select(l => new { l.Valor, l.Data })
+                .ToList();
+
+            return creditos.Count == 0
+                ? null
+                : new DistribuicaoReserva(creditos.Count, creditos.Sum(c => c.Valor), creditos.Max(c => c.Data));
+        }
+
+        public DistribuicaoReserva DistribuirReserva(string concursoId, IReadOnlyDictionary<string, decimal> valores,
+            decimal fundo, decimal despesas, string descricaoDespesas)
+        {
+            ArgumentNullException.ThrowIfNull(valores);
+
+            var concurso = (ConcursoRepository.IdEhValido(concursoId) ? _db.Concursos.FirstOrDefault(c => c.Slug == concursoId) : null)
+                ?? throw new InvalidOperationException("Concurso não encontrado.");
+
+            if (!_db.LancamentosCarteira.Any(l => l.ConcursoId == concurso.Id && l.Tipo == TipoLancamento.PremioConcurso))
+            {
+                throw new InvalidOperationException(
+                    $"O prêmio de {concurso.Titulo} ainda não foi lançado nas carteiras: o fundo de reserva é distribuído depois dele.");
+            }
+
+            if (_db.LancamentosCarteira.Any(l => l.ConcursoId == concurso.Id && l.Tipo == TipoLancamento.ReservaConcurso))
+            {
+                throw new InvalidOperationException(
+                    $"O fundo de reserva de {concurso.Titulo} já foi distribuído. Desfaça a distribuição para lançar de novo.");
+            }
+
+            var porNormalizado = valores
+                .Where(v => !string.IsNullOrWhiteSpace(v.Key) && v.Value > 0)
+                .GroupBy(v => ConcursoRepository.NormalizarNome(v.Key))
+                .ToDictionary(g => g.Key, g => g.Sum(v => v.Value));
+
+            if (porNormalizado.Count == 0)
+            {
+                throw new InvalidOperationException("Nenhum participante tem valor a receber do fundo de reserva.");
+            }
+
+            var total = porNormalizado.Values.Sum();
+
+            if (despesas < 0 || total > fundo - despesas)
+            {
+                throw new InvalidOperationException(
+                    $"A distribuição ({Reais(total)}) passa do saldo do fundo de reserva ({Reais(fundo)} menos {Reais(despesas)} de despesas).");
+            }
+
+            var chaves = porNormalizado.Keys.ToList();
+            var participantes = _db.Participantes
+                .Where(p => chaves.Contains(p.NomeNormalizado))
+                .Select(p => new { p.NomeNormalizado, p.Id, p.Nome })
+                .ToDictionary(p => p.NomeNormalizado);
+            var desconhecido = chaves.FirstOrDefault(n => !participantes.ContainsKey(n));
+
+            if (desconhecido != null)
+            {
+                throw new InvalidOperationException($"Participante \"{desconhecido}\" não encontrado.");
+            }
+
+            var data = AgoraNoBrasil();
+            var agora = DateTime.UtcNow;
+            var texto = $"Fundo de reserva do concurso {concurso.Titulo}";
+            texto = texto.Length <= 200 ? texto : texto[..200];
+
+            foreach (var (normalizado, valor) in porNormalizado)
+            {
+                _db.LancamentosCarteira.Add(new LancamentoCarteiraEntidade
+                {
+                    ParticipanteId = participantes[normalizado].Id,
+                    ConcursoId = concurso.Id,
+                    Tipo = TipoLancamento.ReservaConcurso,
+                    Data = data,
+                    Descricao = texto,
+                    Valor = valor,
+                    CriadoEm = agora
+                });
+            }
+
+            var restante = fundo - despesas - total;
+            _db.Registrar(_origem, AcaoAdmin.DistribuirReserva, concurso, valor: total,
+                detalhe: $"Fundo de {Reais(fundo)}" +
+                    (despesas > 0 ? $", despesas de {Reais(despesas)} ({descricaoDespesas?.Trim()})" : ", sem despesas") +
+                    $". {Quantos(porNormalizado.Count, "participante")}: " +
+                    Valores(porNormalizado.Select(p => (participantes[p.Key].Nome, p.Value))) +
+                    (restante > 0 ? $". {Reais(restante)} ficam com o administrador (parte da margem e centavos do arredondamento)" : string.Empty));
+
+            try
+            {
+                _db.SaveChanges();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+            {
+                // Dois envios ao mesmo tempo (ex.: duplo clique): o índice único barrou a segunda distribuição.
+                _db.ChangeTracker.Clear();
+                throw new InvalidOperationException($"O fundo de reserva de {concurso.Titulo} já foi distribuído.");
+            }
+
+            return new DistribuicaoReserva(porNormalizado.Count, total, data);
+        }
+
+        public int DesfazerReserva(string concursoId)
+        {
+            if (!ConcursoRepository.IdEhValido(concursoId))
+            {
+                return 0;
+            }
+
+            return _db.EmTransacao(() =>
+            {
+                var concurso = _db.Concursos.FirstOrDefault(c => c.Slug == concursoId);
+                return concurso == null ? 0 : DesfazerCreditos(concurso, TipoLancamento.ReservaConcurso, AcaoAdmin.DesfazerReserva, "fundo de reserva");
+            });
         }
 
         // ------------------------------------------------------------------

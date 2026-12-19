@@ -184,6 +184,17 @@ namespace BolaoVille.ViewModels
         public bool ExibePagamentoPremio =>
             !Novo && Atual is { Situacao: SituacaoConcurso.Encerrado, Premio: > 0 } || PagamentoPremio != null;
 
+        /// <summary>Distribuição do fundo de reserva já lançada nas carteiras; <c>null</c> se ainda não foi.</summary>
+        public BolaoVille.Domain.Carteiras.DistribuicaoReserva DistribuicaoReserva { get; set; }
+
+        /// <summary>Motivo para ainda não distribuir o fundo de reserva (prêmio não pago, prazo para reclamações); <c>null</c> se pode.</summary>
+        public string ImpedimentoReserva { get; set; }
+
+        /// <summary>A área do fundo de reserva aparece nos concursos encerrados com fundo, ou já distribuído.</summary>
+        public bool ExibeReserva =>
+            !Novo && Atual is { Situacao: SituacaoConcurso.Encerrado } && ConcursoService.FundoReserva(Atual) > 0
+            || DistribuicaoReserva != null;
+
         public bool Novo => string.IsNullOrEmpty(Id);
 
         /// <summary>A área de prêmios por faixa aparece depois de salvos os jogos e o resultado.</summary>
