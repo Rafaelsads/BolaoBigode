@@ -361,11 +361,14 @@
                     {
                     <form asp-controller="Admin" asp-action="LerExtrato" asp-route-id="@Model.Id"
                           method="post" enctype="multipart/form-data" data-bb-processar>
-                        <label for="arquivoExtrato" class="form-label">Extrato da CAIXA (PDF)</label>
-                        <input type="file" id="arquivoExtrato" name="arquivo" class="form-control" accept="application/pdf,.pdf" required />
+                        <label for="arquivoExtrato" class="form-label">Extrato da CAIXA (PDF, OFX ou CSV)</label>
+                        <input type="file" id="arquivoExtrato" name="arquivo" class="form-control"
+                               accept="application/pdf,.pdf,.ofx,.csv,text/csv,.txt" required />
                         <p class="bb-hint">
                             "Extrato por período" exportado pelo app ou internet banking. Os PIX recebidos são lidos
                             e mostrados para você conferir antes de entrar no concurso. PIX já importados são ignorados.
+                            O OFX e o CSV são lidos sem OCR e trazem o nome inteiro de quem pagou: quando o banco
+                            oferecer, prefira um deles.
                         </p>
                         @if (atual.LancaNaCarteira)
                         {

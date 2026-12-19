@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using BolaoVille.Data;
 using BolaoVille.Domain.Bolao;
@@ -598,6 +599,45 @@ public sealed class PaginasTests : IDisposable
             Assert.Contains("<th scope=\"row\">R$ Total aplicado em jogos</th><td>R$ 12,00</td>", texto);
             Assert.Contains("<th scope=\"row\">Apostas efetivadas</th><td>2</td>", texto);
             Assert.Contains("<th scope=\"row\">R$ À realizar</th><td>R$ 20,00</td>", texto);
+        }
+    }
+
+    [Fact]
+    public async Task Extrato_em_ofx_vai_para_a_revisao_dos_pix_e_arquivo_estranho_e_recusado()
+    {
+        using var cliente = NovoCliente();
+        await Entrar(cliente);
+
+        const string ofx = "OFXHEADER:100\nDATA:OFXSGML\n\n<OFX><BANKTRANLIST>\n<STMTTRN>\n<TRNTYPE>CREDIT\n" +
+            "<DTPOSTED>20261210\n<TRNAMT>18.00\n<FITID>F1\n<CHECKNUM>101010\n" +
+            "<MEMO>CRED PIX CHAVE Gustavo Exemplo de Oliveira Neto\n</BANKTRANLIST></OFX>\n";
+
+        async Task<HttpResponseMessage> EnviarArquivo(string nome, byte[] conteudo)
+        {
+            var token = TokenAntiforgery.Match(await cliente.GetStringAsync($"/Admin/Editar/{Aberto}"));
+            Assert.True(token.Success, "A tela do concurso não trouxe o token antiforgery.");
+
+            using var formulario = new MultipartFormDataContent
+            {
+                { new StringContent(WebUtility.HtmlDecode(token.Groups[1].Value)), "__RequestVerificationToken" },
+                { new ByteArrayContent(conteudo), "arquivo", nome }
+            };
+
+            return await cliente.PostAsync($"/Admin/LerExtrato/{Aberto}", formulario);
+        }
+
+        using (var resposta = await EnviarArquivo("extrato.ofx", Encoding.Latin1.GetBytes(ofx)))
+        {
+            var html = await resposta.Content.ReadAsStringAsync();
+            Assert.True(resposta.StatusCode == HttpStatusCode.OK, $"{(int)resposta.StatusCode} {string.Join(" | ", _site.TirarErros())}");
+            Assert.Contains("Gustavo Exemplo de Oliveira Neto", html);   // o nome inteiro, sem o corte do PDF
+            Assert.Contains("101010", html);
+        }
+
+        using (var resposta = await EnviarArquivo("foto.png", new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 }))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, resposta.StatusCode);
+            Assert.Contains("não é um extrato em PDF, OFX ou CSV", Texto(await cliente.GetStringAsync($"/Admin/Editar/{Aberto}")));
         }
     }
 

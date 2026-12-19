@@ -431,16 +431,28 @@ namespace BolaoVille.Data
         {
             ArgumentNullException.ThrowIfNull(pix);
 
-            var datas = pix.Select(p => DateTime.SpecifyKind(p.DataHora, DateTimeKind.Unspecified)).Distinct().ToList();
-            var gravados = _db.PixRecebidos
-                .AsNoTracking()
-                .Where(p => datas.Contains(p.DataHora))
-                .Select(p => new { p.DataHora, p.Documento, p.Valor, p.Concurso.Titulo })
-                .AsEnumerable()
-                .GroupBy(p => PixParaImportar.ChavePix(p.DataHora, p.Documento))
-                .ToDictionary(g => g.Key, g => g.Select(p => (p.Valor, p.Titulo)).ToList());
-
             var resultado = new string[pix.Count];
+
+            if (pix.Count == 0)
+            {
+                return resultado;
+            }
+
+            var dias = pix.Select(p => p.DataHora.Date).ToHashSet();
+            var inicio = DateTime.SpecifyKind(dias.Min(), DateTimeKind.Unspecified);
+            var fim = DateTime.SpecifyKind(dias.Max().AddDays(1), DateTimeKind.Unspecified);
+            var doPeriodo = _db.PixRecebidos
+                .AsNoTracking()
+                .Where(p => p.DataHora >= inicio && p.DataHora < fim)
+                .Select(p => new { p.Id, p.DataHora, p.Documento, p.Valor, p.Concurso.Titulo })
+                .AsEnumerable()
+                .Where(p => dias.Contains(p.DataHora.Date))
+                .ToList();
+            var usados = new HashSet<long>();
+
+            var gravados = doPeriodo
+                .GroupBy(p => PixParaImportar.ChavePix(p.DataHora, p.Documento))
+                .ToDictionary(g => g.Key, g => g.ToList());
 
             // No extrato, o nº do documento é dia/hora/minuto: dois PIX no mesmo
             // segundo têm a mesma chave. Cada PIX gravado reconhece um só do
@@ -462,6 +474,7 @@ namespace BolaoVille.Data
                     if (igual >= 0)
                     {
                         resultado[indice] = livres[igual].Titulo;
+                        usados.Add(livres[igual].Id);
                         livres.RemoveAt(igual);
                     }
                     else
@@ -473,7 +486,35 @@ namespace BolaoVille.Data
                 foreach (var indice in semValorIgual.Take(livres.Count))
                 {
                     resultado[indice] = livres[0].Titulo;
+                    usados.Add(livres[0].Id);
                     livres.RemoveAt(0);
+                }
+            }
+
+            // OFX e CSV às vezes trazem só o dia (meia-noite), e o PDF traz a hora:
+            // quando um dos lados não tem hora, vale o mesmo dia, documento e valor.
+            for (var i = 0; i < pix.Count; i++)
+            {
+                if (resultado[i] != null)
+                {
+                    continue;
+                }
+
+                var item = pix[i];
+                var documento = (item.Documento ?? string.Empty).Trim();
+                var semHora = item.DataHora.TimeOfDay == TimeSpan.Zero;
+                var mesmo = doPeriodo.FirstOrDefault(g =>
+                    !usados.Contains(g.Id)
+                    && (semHora || g.DataHora.TimeOfDay == TimeSpan.Zero)
+                    && g.DataHora.Date == item.DataHora.Date
+                    && g.Valor == item.Valor
+                    && documento.Length > 0
+                    && string.Equals((g.Documento ?? string.Empty).Trim(), documento, StringComparison.Ordinal));
+
+                if (mesmo != null)
+                {
+                    resultado[i] = mesmo.Titulo;
+                    usados.Add(mesmo.Id);
                 }
             }
 

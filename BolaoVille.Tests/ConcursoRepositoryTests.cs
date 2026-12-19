@@ -249,6 +249,29 @@ public class ConcursoRepositoryTests
     }
 
     [Fact]
+    public void Pix_sem_hora_do_ofx_ou_csv_reconhece_o_importado_pelo_pdf()
+    {
+        // O PDF traz a hora; o OFX/CSV do mesmo extrato, às vezes, só o dia.
+        Executar(r => r.Salvar(NovoConcurso("mega")));
+        Executar(r => r.ImportarPix("mega", new[]
+        {
+            new PixParaImportar(new DateTime(2026, 11, 27, 11, 30, 48), "271130", "CRED PIX CHAVE", "Ana Exemplo", "Ana Exemplo", 6m)
+        }));
+
+        var ja = Executar(r => r.PixJaImportados(new[]
+        {
+            new PixParaImportar(new DateTime(2026, 11, 27), "271130", "CRED PIX CHAVE", "Ana Exemplo", "Ana Exemplo", 6m),
+            new PixParaImportar(new DateTime(2026, 11, 27), "271130", "CRED PIX CHAVE", "Ana Exemplo", "Ana Exemplo", 6m),  // só um foi gravado
+            new PixParaImportar(new DateTime(2026, 11, 27), "271131", "CRED PIX CHAVE", "Ana Exemplo", "Ana Exemplo", 6m),  // outro documento
+            new PixParaImportar(new DateTime(2026, 11, 28), "271130", "CRED PIX CHAVE", "Ana Exemplo", "Ana Exemplo", 6m),  // outro dia
+            new PixParaImportar(new DateTime(2026, 11, 27, 9, 0, 0), "271130", "CRED PIX CHAVE", "Ana Exemplo", "Ana Exemplo", 6m)  // os dois com hora, diferentes
+        }));
+
+        Assert.Equal(new[] { "Concurso mega", null, null, null, null }, ja);
+        Assert.Empty(Executar(r => r.PixJaImportados(Array.Empty<PixParaImportar>())));
+    }
+
+    [Fact]
     public void Reconhece_o_participante_pelo_nome_cortado_do_extrato_e_pelos_pix_anteriores()
     {
         Executar(r => r.Salvar(NovoConcurso("mega")));

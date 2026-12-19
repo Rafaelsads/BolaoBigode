@@ -561,7 +561,10 @@ namespace BolaoVille.Controllers
         // PIX do extrato bancário e participantes
         // ------------------------------------------------------------------
 
-        /// <summary>Lê o extrato (OCR) e mostra os PIX recebidos para revisão.</summary>
+        /// <summary>
+        /// Lê o extrato e mostra os PIX recebidos para revisão: PDF (por OCR), OFX
+        /// ou CSV (texto pronto, com o nome inteiro do pagador).
+        /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
         [RequestSizeLimit(TamanhoMaximoExtrato + 64 * 1024)]
@@ -577,7 +580,7 @@ namespace BolaoVille.Controllers
 
             if (arquivo == null || arquivo.Length == 0 || arquivo.Length > TamanhoMaximoExtrato)
             {
-                TempData["Erro"] = "Selecione o PDF do extrato (até 15 MB).";
+                TempData["Erro"] = "Selecione o extrato em PDF, OFX ou CSV (até 15 MB).";
                 return RedirectToAction(nameof(Editar), new { id });
             }
 
@@ -592,15 +595,31 @@ namespace BolaoVille.Controllers
 
             try
             {
-                using var conteudo = arquivo.OpenReadStream();
-
-                if (!EhPdf(conteudo))
+                using var conteudo = new MemoryStream();
+                using (var enviado = arquivo.OpenReadStream())
                 {
-                    TempData["Erro"] = "O arquivo enviado não é um PDF.";
-                    return RedirectToAction(nameof(Editar), new { id });
+                    enviado.CopyTo(conteudo);
                 }
 
-                extrato = _leitorExtrato.Ler(conteudo);
+                var bytes = conteudo.ToArray();
+                var formato = ExtratoArquivoParser.Detectar(bytes.Take(4096).ToArray(), arquivo.FileName);
+
+                switch (formato)
+                {
+                    case FormatoExtrato.Pdf:
+                        conteudo.Position = 0;
+                        extrato = _leitorExtrato.Ler(conteudo);
+                        break;
+                    case FormatoExtrato.Ofx:
+                        extrato = ExtratoArquivoParser.InterpretarOfx(ExtratoArquivoParser.LerTexto(bytes));
+                        break;
+                    case FormatoExtrato.Csv:
+                        extrato = ExtratoArquivoParser.InterpretarCsv(ExtratoArquivoParser.LerTexto(bytes));
+                        break;
+                    default:
+                        TempData["Erro"] = "O arquivo enviado não é um extrato em PDF, OFX ou CSV.";
+                        return RedirectToAction(nameof(Editar), new { id });
+                }
             }
             catch (InvalidOperationException ex)
             {

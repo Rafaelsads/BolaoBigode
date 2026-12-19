@@ -182,7 +182,11 @@ namespace BolaoVille.Services.Extrato
         }
 
         /// <summary>"CRED PIX CHAVE Fulano de Tal + 449.989%%%" → ("CRED PIX CHAVE", "Fulano de Tal").</summary>
-        private static (string Historico, string Nome) SepararHistoricoENome(string meio)
+        /// <param name="cortarNome">
+        /// Corta o nome em 18 caracteres, como no PDF (o resto é ruído do OCR). Os
+        /// arquivos OFX e CSV trazem o texto exato: o nome fica inteiro.
+        /// </param>
+        internal static (string Historico, string Nome) SepararHistoricoENome(string meio, bool cortarNome = true)
         {
             var historico = Historicos.FirstOrDefault(h => meio.StartsWith(h + " ", StringComparison.Ordinal) || meio == h);
             string resto;
@@ -207,13 +211,13 @@ namespace BolaoVille.Services.Extrato
                 .ToList();
 
             // A CAIXA corta o nome do favorecido em 18 caracteres: o que passar disso é ruído do OCR.
-            while (palavrasNome.Count > 1 && string.Join(" ", palavrasNome).Length > TamanhoMaximoNome)
+            while (cortarNome && palavrasNome.Count > 1 && string.Join(" ", palavrasNome).Length > TamanhoMaximoNome)
             {
                 palavrasNome.RemoveAt(palavrasNome.Count - 1);
             }
 
             // Asteriscos do CPF lidos como letras ("ek", "k") no fim do nome.
-            while (palavrasNome.Count > 1 && EhRuido(palavrasNome[^1]))
+            while (cortarNome && palavrasNome.Count > 1 && EhRuido(palavrasNome[^1]))
             {
                 palavrasNome.RemoveAt(palavrasNome.Count - 1);
             }
