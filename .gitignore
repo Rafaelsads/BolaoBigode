@@ -364,3 +364,6 @@ FodyWeavers.xsd
 
 # Extratos e planilhas reais do bolão (dados pessoais e financeiros): não versionar
 ArquivosDeExemplo/
+
+# PDFs antigos de recibos e relatórios (dados de participantes): só na máquina local.
+BolaoVille/Recibos/
