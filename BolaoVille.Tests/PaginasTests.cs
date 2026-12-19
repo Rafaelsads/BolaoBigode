@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using BolaoVille.Data;
 using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Loterias;
+using BolaoVille.ViewModels;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Caching.Memory;
@@ -206,6 +207,34 @@ public sealed class PaginasTests : IDisposable
         var registro = await cliente.GetStringAsync("/Alteracoes");
         Assert.Contains("Cadastros unificados", registro);
         Assert.Contains($"1 cadastro juntado a {EvaCompleta}: {EvaCortada}.", registro);
+    }
+
+    [Fact]
+    public async Task Prazo_de_reclamacoes_aparece_so_no_concurso_encerrado()
+    {
+        using var cliente = NovoCliente();
+
+        // Sorteio em 01/12/2026: reclamações até 31/12/2026 (cláusula 14); depois, valores aceitos.
+        var acabou = ProximoConcursoViewModel.HojeNoBrasil() > new DateOnly(2026, 12, 31);
+
+        var encerrado = await cliente.GetStringAsync($"/Concursos/Detalhe/{Encerrado}");
+        Assert.Contains(acabou ? "Valores aceitos" : "Reclamações até 31/12/2026", encerrado);
+        Assert.Contains(acabou
+            ? "O prazo para reclamações acabou em 31/12/2026: os valores deste concurso estão aceitos"
+            : "fale com o administrador até <strong>31/12/2026</strong>", encerrado);
+        Assert.Contains("href=\"/Home/Contrato#clausula-14\"", encerrado);
+
+        var planilha = await cliente.GetStringAsync($"/planilha/{Encerrado}");
+        Assert.Contains(acabou
+            ? "Prazo para reclamações encerrado em 31/12/2026: valores aceitos (cláusula 14 do contrato)."
+            : "Reclamações até 31/12/2026 (cláusula 14 do contrato).", planilha);
+
+        foreach (var endereco in new[] { $"/Concursos/Detalhe/{Aberto}", $"/planilha/{Aberto}", "/" })
+        {
+            var aberto = await cliente.GetStringAsync(endereco);
+            Assert.DoesNotContain("Reclamações até", aberto);
+            Assert.DoesNotContain("id=\"reclamacoes\"", aberto);
+        }
     }
 
     [Fact]

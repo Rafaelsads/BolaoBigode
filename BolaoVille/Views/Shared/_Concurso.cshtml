@@ -231,6 +231,21 @@ else if (!string.IsNullOrEmpty(Model.ErroConferencia))
                 </table>
             </div>
             <p class="bb-hint bb-card__nota" data-bb-filtro-vazio hidden>Nenhum participante com esse nome.</p>
+            @if (c.PrazoReclamacoes is DateOnly prazo)
+            {
+                <p class="bb-hint bb-card__nota" id="reclamacoes">
+                    <i class="bi bi-calendar-check" aria-hidden="true"></i>
+                    @if (c.ValoresAceitos(ProximoConcursoViewModel.HojeNoBrasil()))
+                    {
+                        <text>O prazo para reclamações acabou em @prazo.ToString("dd/MM/yyyy", cultura): os valores deste concurso estão aceitos</text>
+                    }
+                    else
+                    {
+                        <text>Confira o seu valor. Se algo estiver errado, fale com o administrador até <strong>@prazo.ToString("dd/MM/yyyy", cultura)</strong></text>
+                    }
+                    (<a asp-controller="Home" asp-action="Contrato" asp-fragment="clausula-14">cláusula 14 do contrato</a>).
+                </p>
+            }
         }
     </div>
 </section>

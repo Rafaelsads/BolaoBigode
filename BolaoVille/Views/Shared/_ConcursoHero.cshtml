@@ -9,6 +9,7 @@
     var cultura = CultureInfo.GetCultureInfo("pt-BR");
     var loteria = CatalogoLoterias.Existe(c.Loteria) ? CatalogoLoterias.Obter(c.Loteria) : null;
     var comAcoes = ViewData["HeroAcoes"] is true;
+    var hoje = ProximoConcursoViewModel.HojeNoBrasil();
     // "Ganho" só quando o prêmio do concurso é o total apurado nas faixas;
     // senão o valor é a estimativa e o total ganho aparece à parte.
     var totalGanho = Model.Conferencia != null && c.PremiosFaixa.Count > 0 ? Model.Conferencia.TotalPremio : (decimal?)null;
@@ -24,7 +25,7 @@
     string quando = null;
     if (c.DataSorteio.HasValue && c.Situacao != SituacaoConcurso.Encerrado)
     {
-        var dias = c.DataSorteio.Value.DayNumber - DateOnly.FromDateTime(DateTime.Now).DayNumber;
+        var dias = c.DataSorteio.Value.DayNumber - hoje.DayNumber;
         quando = dias switch
         {
             0 => "hoje",
@@ -56,6 +57,20 @@
                 </span>
             }
             <span><i class="bi bi-people" aria-hidden="true"></i> @c.Participantes.Count participante(s)</span>
+            @if (c.PrazoReclamacoes is DateOnly prazo)
+            {
+                @* Cláusula 14 do contrato: 30 dias para reclamar, contados do sorteio. *@
+                if (c.ValoresAceitos(hoje))
+                {
+                    <span title="O prazo para reclamações acabou em @prazo.ToString("dd/MM/yyyy", cultura)">
+                        <i class="bi bi-check2-circle" aria-hidden="true"></i> Valores aceitos
+                    </span>
+                }
+                else
+                {
+                    <span><i class="bi bi-calendar-check" aria-hidden="true"></i> Reclamações até @prazo.ToString("dd/MM/yyyy", cultura)</span>
+                }
+            }
         </p>
     </div>
 

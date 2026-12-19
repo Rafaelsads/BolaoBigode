@@ -116,6 +116,14 @@
             <text> → @bolao.Pix.Favorecido → PIX @bolao.Pix.ChaveMascarada (peça a chave no WhatsApp)</text>
         }
     </p>
+    @if (c.PrazoReclamacoes is DateOnly prazo)
+    {
+        <p class="bb-planilha__rodape">
+            @(c.ValoresAceitos(ProximoConcursoViewModel.HojeNoBrasil())
+                ? $"Prazo para reclamações encerrado em {prazo.ToString("dd/MM/yyyy", cultura)}: valores aceitos (cláusula 14 do contrato)."
+                : $"Reclamações até {prazo.ToString("dd/MM/yyyy", cultura)} (cláusula 14 do contrato).")
+        </p>
+    }
     <p class="bb-hint bb-nao-imprimir">
         ** Prêmio estimado = prêmio × % do participante. O % de cada um é (apostado + saldo em conta) × @Pct(c.PercentualParticipantes) ÷ (total arrecadado + margem).
         Margem é o excedente: valor de jogos a mais que o administrador paga além do arrecadado. Entra no rateio como a cota dele e diminui quando chegam novos PIX.

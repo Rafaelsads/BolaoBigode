@@ -149,6 +149,21 @@ namespace BolaoVille.Domain.Bolao
         [JsonIgnore]
         public decimal PremioParticipantes => Premio * PercentualParticipantes / 100m;
 
+        /// <summary>Dias para reclamar ou contestar valores, contados da data do sorteio (cláusula 14 do contrato).</summary>
+        public const int DiasParaReclamacoes = 30;
+
+        /// <summary>
+        /// Último dia para reclamações: data do sorteio + 30 dias (cláusula 14).
+        /// <c>null</c> antes de o concurso ser encerrado ou sem a data do sorteio.
+        /// </summary>
+        [JsonIgnore]
+        public DateOnly? PrazoReclamacoes =>
+            Situacao == SituacaoConcurso.Encerrado ? DataSorteio?.AddDays(DiasParaReclamacoes) : null;
+
+        /// <summary>Passou o prazo de reclamações: os valores do concurso estão aceitos (cláusula 14).</summary>
+        /// <param name="hoje">Data de hoje no horário de Brasília.</param>
+        public bool ValoresAceitos(DateOnly hoje) => PrazoReclamacoes is DateOnly prazo && hoje > prazo;
+
         /// <summary>
         /// Participação (%) do participante no prêmio:
         /// (apostado + saldo em conta) × percentual dos participantes ÷ (total arrecadado + margem).
