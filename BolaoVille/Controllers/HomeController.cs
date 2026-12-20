@@ -1,4 +1,5 @@
 using BolaoVille.Data;
+using BolaoVille.Domain;
 using BolaoVille.Domain.Loterias;
 using BolaoVille.Services.Bolao;
 using BolaoVille.ViewModels;
@@ -30,7 +31,7 @@ namespace BolaoVille.Controllers
             // Só o concurso em destaque é carregado por inteiro (jogos, PIX, fila).
             var atual = _concursos.ObterAtual();
             var proximos = _resultados.ListarProximos().ToDictionary(p => p.Loteria);
-            var hoje = ProximoConcursoViewModel.HojeNoBrasil();
+            var hoje = Brasil.Hoje();
 
             return View(new InicioViewModel
             {

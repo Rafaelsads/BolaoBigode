@@ -1,3 +1,4 @@
+using BolaoVille.Domain;
 using BolaoVille.Domain.Bolao;
 using System;
 using System.Globalization;
@@ -11,7 +12,7 @@ namespace BolaoVille.ViewModels
     /// </summary>
     public static class Compartilhamento
     {
-        private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("pt-BR");
+        private static readonly CultureInfo Cultura = Brasil.Cultura;
 
         /// <summary>Participantes, arrecadado e prêmio em uma linha (também a prévia do link da planilha).</summary>
         public static string Resumo(Concurso concurso)

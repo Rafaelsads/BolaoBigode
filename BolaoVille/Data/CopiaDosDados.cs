@@ -1,3 +1,4 @@
+using BolaoVille.Domain;
 using BolaoVille.Domain.Auditoria;
 using BolaoVille.Domain.Carteiras;
 using BolaoVille.Domain.Loterias;
@@ -9,7 +10,6 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace BolaoVille.Data
 {
@@ -29,7 +29,7 @@ namespace BolaoVille.Data
     /// </remarks>
     public class CopiaDosDados
     {
-        private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("pt-BR");
+        private static readonly CultureInfo Cultura = Brasil.Cultura;
         private static readonly Encoding Utf8ComBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
 
         private readonly BolaoDbContext _db;
@@ -43,7 +43,7 @@ namespace BolaoVille.Data
         /// <param name="geradaEm">Data e hora da cópia, no horário de Brasília.</param>
         public static string NomeDoArquivo(string bolao, DateTime geradaEm)
         {
-            var nome = Regex.Replace(ConcursoRepository.NormalizarNome(bolao), "[^a-z0-9]+", "-").Trim('-');
+            var nome = Textos.ParaUrl(bolao);
             return $"{(nome.Length > 0 ? nome : "bolao")}-copia-{geradaEm.ToString("yyyy-MM-dd-HHmm", CultureInfo.InvariantCulture)}.zip";
         }
 
@@ -298,13 +298,12 @@ namespace BolaoVille.Data
         private static string Hora(DateTime data) => data.ToString("dd/MM/yyyy HH:mm:ss", Cultura);
 
         /// <summary>Momento gravado em UTC, mostrado no horário de Brasília.</summary>
-        private static string Momento(DateTime utc) => Hora(utc.AddHours(-3));
+        private static string Momento(DateTime utc) => Hora(Brasil.DeUtc(utc));
 
         private static string Dezenas(int[] dezenas) =>
             dezenas == null || dezenas.Length == 0 ? string.Empty : string.Join(",", dezenas.Select(d => d.ToString(CultureInfo.InvariantCulture)));
 
-        private static string Modalidade(TipoConcurso loteria) =>
-            CatalogoLoterias.Existe(loteria) ? CatalogoLoterias.Obter(loteria).Nome : loteria.ToString();
+        private static string Modalidade(TipoConcurso loteria) => CatalogoLoterias.NomeDe(loteria);
 
         private static string CaminhoDoPdf(string concurso, Guid comprovante) => $"comprovantes/{concurso}/{comprovante:N}.pdf";
     }

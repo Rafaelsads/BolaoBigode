@@ -122,6 +122,6 @@ namespace BolaoVille.Domain.Auditoria
         public string Ip { get; set; }
 
         /// <summary>Data e hora no horário de Brasília.</summary>
-        public DateTime NoBrasil => RegistradoEm.AddHours(-3);
+        public DateTime NoBrasil => Brasil.DeUtc(RegistradoEm);
     }
 }

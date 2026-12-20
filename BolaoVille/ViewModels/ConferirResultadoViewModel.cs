@@ -30,19 +30,14 @@ namespace BolaoVille.ViewModels
         public static ConferirResultadoViewModel Criar(IEnumerable<Concurso> concursos, string id, ConcursoService servico, IResultadosOficiais resultados)
         {
             var candidatos = concursos
-                .Where(c => c.Jogos.Count > 0
-                    && CatalogoLoterias.Existe(c.Loteria)
-                    && CatalogoLoterias.Obter(c.Loteria).PermiteConferencia)
+                .Where(c => c.Jogos.Count > 0 && CatalogoLoterias.PermiteConferencia(c.Loteria))
                 .ToList();
 
             // Uma consulta por loteria, e não uma por concurso.
-            var oficiais = candidatos
-                .Where(c => c.NumeroConcurso.HasValue)
-                .GroupBy(c => c.Loteria)
-                .ToDictionary(g => g.Key, g => resultados.ObterConcursos(g.Key, g.Select(c => c.NumeroConcurso.Value).ToList()));
+            var oficiais = resultados.ObterDosConcursos(candidatos);
 
             var conferidos = candidatos
-                .Select(c => ConcursoViewModel.CriarComOficial(c, servico, OficialDe(c, oficiais)))
+                .Select(c => ConcursoViewModel.CriarComOficial(c, servico, oficiais.GetValueOrDefault(c.Id)))
                 .Where(c => c.Conferencia != null)
                 .ToList();
 
@@ -57,11 +52,6 @@ namespace BolaoVille.ViewModels
 
             return new ConferirResultadoViewModel { Conferidos = conferidos, Selecionado = selecionado };
         }
-
-        private static ConcursoOficial OficialDe(Concurso concurso, Dictionary<TipoConcurso, IReadOnlyDictionary<int, ConcursoOficial>> oficiais) =>
-            concurso.NumeroConcurso.HasValue && oficiais.TryGetValue(concurso.Loteria, out var daLoteria)
-                ? daLoteria.GetValueOrDefault(concurso.NumeroConcurso.Value)
-                : null;
     }
 
     /// <summary>View model da tela de conversão da string colada do site da Caixa.</summary>

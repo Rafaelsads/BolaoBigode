@@ -6,7 +6,7 @@
 *@
 @{
     var c = Model.Concurso;
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
     string Moeda(decimal v) => v.ToString("C", cultura);
     string Numero(decimal v) => v.ToString("N2", cultura);
     string Pct(decimal v) => (v / 100m).ToString("P2", cultura);
@@ -158,7 +158,7 @@
     @if (c.PrazoReclamacoes is DateOnly prazo)
     {
         <p class="bb-planilha__rodape">
-            @(c.ValoresAceitos(ProximoConcursoViewModel.HojeNoBrasil())
+            @(c.ValoresAceitos(Brasil.Hoje())
                 ? $"Prazo para reclamações encerrado em {prazo.ToString("dd/MM/yyyy", cultura)}: valores aceitos (cláusula 14 do contrato)."
                 : $"Reclamações até {prazo.ToString("dd/MM/yyyy", cultura)} (cláusula 14 do contrato).")
         </p>

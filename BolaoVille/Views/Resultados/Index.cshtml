@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Resultados da Caixa";
     ViewData["Subtitulo"] = "Todos os concursos sorteados, com as dezenas na ordem do sorteio.";
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
     var loteria = Model.Loteria;
     var pagina = Model.Pagina;
     var animais = loteria.Tipo == TipoConcurso.JogoDosAnimais;

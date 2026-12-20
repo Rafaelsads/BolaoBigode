@@ -238,7 +238,7 @@ public class ParticipanteRepositoryTests
         var id = Id(Completo);
 
         Assert.Throws<ArgumentException>(() => Participantes(r => r.Renomear(id, "   ")));
-        Assert.Throws<ArgumentException>(() => Participantes(r => r.Renomear(id, new string('a', ParticipanteRepository.TamanhoMaximoNome + 1))));
+        Assert.Throws<ArgumentException>(() => Participantes(r => r.Renomear(id, new string('a', NomeParticipante.TamanhoMaximo + 1))));
         Assert.Throws<InvalidOperationException>(() => Participantes(r => r.Renomear(id + 1000, "Outro Nome")));
         Assert.Equal(Completo, Participantes(r => r.Listar()).Single().Nome);
     }

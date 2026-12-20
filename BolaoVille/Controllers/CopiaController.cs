@@ -1,4 +1,5 @@
 using BolaoVille.Data;
+using BolaoVille.Domain;
 using BolaoVille.Services.Bolao;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -30,7 +31,7 @@ namespace BolaoVille.Controllers
         [HttpGet]
         public IActionResult Baixar()
         {
-            var geradaEm = CarteiraRepository.AgoraNoBrasil();
+            var geradaEm = Brasil.Agora();
 
             // Montado num arquivo temporário (os PDFs podem somar vários MB), apagado ao fechar.
             var arquivo = new FileStream(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), FileMode.CreateNew,

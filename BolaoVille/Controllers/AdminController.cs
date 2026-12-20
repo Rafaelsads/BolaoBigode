@@ -18,7 +18,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Claims;
@@ -126,7 +125,7 @@ namespace BolaoVille.Controllers
         public static string AvisoSenhasIncorretas(IReadOnlyList<RegistroAlteracao> recusadas)
         {
             var ultima = recusadas[0];
-            var quando = ultima.RegistradoEm.AddHours(-3).ToString("dd/MM/yyyy HH:mm", CultureInfo.GetCultureInfo("pt-BR"));
+            var quando = ultima.NoBrasil.ToString("dd/MM/yyyy HH:mm", Brasil.Cultura);
             var ips = recusadas.Select(r => r.Ip).Where(ip => !string.IsNullOrEmpty(ip)).Distinct().ToList();
             var origem = ips.Count switch
             {
@@ -174,7 +173,7 @@ namespace BolaoVille.Controllers
 
             var oficiais = _resultadosOficiais.ObterDosConcursos(avaliados);
             var creditos = _carteiras.ObterCreditosDosConcursos();
-            var hoje = ProximoConcursoViewModel.HojeNoBrasil();
+            var hoje = Brasil.Hoje();
 
             return avaliados
                 .Select(c =>
@@ -361,9 +360,7 @@ namespace BolaoVille.Controllers
                 return NotFound();
             }
 
-            var faixas = CatalogoLoterias.Existe(concurso.Loteria)
-                ? CatalogoLoterias.Obter(concurso.Loteria).FaixasPremiadas
-                : Array.Empty<int>();
+            var faixas = CatalogoLoterias.ObterOuNulo(concurso.Loteria)?.FaixasPremiadas ?? Array.Empty<int>();
 
             if (!ConcursoFormViewModel.AceitaPremiosFaixa(concurso))
             {
@@ -418,7 +415,7 @@ namespace BolaoVille.Controllers
                 }
             }
 
-            return Redirect(Url.Action(nameof(Editar), new { id }) + "#premios-faixa");
+            return RedirectToAction(nameof(Editar), null, new { id }, "premios-faixa");
         }
 
         // ------------------------------------------------------------------
@@ -479,7 +476,7 @@ namespace BolaoVille.Controllers
             if (problemas.Count > 0)
             {
                 var modelo = MontarVinculacao(concurso, linhas, problemas);
-                modelo.Erro = $"{Quantos(problemas.Count, "valor")} com problema. Nada foi vinculado: corrija e salve de novo.";
+                modelo.Erro = $"{Textos.Quantos(problemas.Count, "valor")} com problema. Nada foi vinculado: corrija e salve de novo.";
                 return View(modelo);
             }
 
@@ -489,7 +486,7 @@ namespace BolaoVille.Controllers
                     .Select(l => new ValorParaVincular(l.ParticipanteId, l.Valor, l.NoConcursoAntes))
                     .ToList());
 
-                TempData["Mensagem"] = $"{Quantos(resultado.Participantes, "participante vinculado", "participantes vinculados")} " +
+                TempData["Mensagem"] = $"{Textos.Quantos(resultado.Participantes, "participante vinculado", "participantes vinculados")} " +
                     $"a {concurso.Titulo}, total de {resultado.Total:C}. O valor saiu da carteira de cada um como aposta.";
 
                 if (resultado.Negativos.Count > 0)
@@ -505,7 +502,7 @@ namespace BolaoVille.Controllers
                 return RedirectToAction(nameof(VincularParticipantes), new { id });
             }
 
-            return Redirect(Url.Action(nameof(Editar), new { id }) + "#participantes");
+            return RedirectToAction(nameof(Editar), null, new { id }, "participantes");
         }
 
         /// <summary>
@@ -535,16 +532,13 @@ namespace BolaoVille.Controllers
 
         /// <summary>Por que o concurso não recebe vinculações; <c>null</c> quando recebe.</summary>
         private string ImpedimentoVinculacao(Concurso concurso) =>
-            !concurso.LancaNaCarteira
-                ? "Este concurso é anterior à carteira: os participantes não podem ser vinculados nele."
-                : concurso.Situacao == SituacaoConcurso.Encerrado
-                    ? "O concurso está encerrado: o sorteio já aconteceu, então ninguém mais entra nele."
-                    : _carteiras.ObterPagamentoPremio(concurso.Id) != null
-                        ? $"O prêmio de {concurso.Titulo} já foi lançado nas carteiras: os participantes não mudam mais."
-                        : null;
-
-        private static string Quantos(int quantidade, string singular, string plural = null) =>
-            $"{quantidade} {(quantidade == 1 ? singular : plural ?? singular + "s")}";
+            concurso.Vinculacao(premioPago: _carteiras.ObterPagamentoPremio(concurso.Id) != null) switch
+            {
+                BloqueioVinculacao.AnteriorACarteira => "Este concurso é anterior à carteira: os participantes não podem ser vinculados nele.",
+                BloqueioVinculacao.PremioPago => $"O prêmio de {concurso.Titulo} já foi lançado nas carteiras: os participantes não mudam mais.",
+                BloqueioVinculacao.Encerrado => "O concurso está encerrado: o sorteio já aconteceu, então ninguém mais entra nele.",
+                _ => null
+            };
 
         /// <summary>Situação do pagamento do prêmio e do fundo de reserva nas carteiras, para a tela do concurso.</summary>
         private void PreencherPagamentoPremio(ConcursoFormViewModel modelo, string concursoId)
@@ -558,7 +552,7 @@ namespace BolaoVille.Controllers
                 modelo.ImpedimentoPagamento = ConcursoService.ImpedimentoPagamentoPremio(modelo.Atual, conferencia);
                 modelo.PagamentoExigeConfirmacao = ConcursoService.PagamentoExigeConfirmacao(conferencia);
                 modelo.ImpedimentoReserva = ConcursoService.ImpedimentoDistribuicaoReserva(
-                    modelo.Atual, modelo.PagamentoPremio != null, ProximoConcursoViewModel.HojeNoBrasil());
+                    modelo.Atual, modelo.PagamentoPremio != null, Brasil.Hoje());
             }
         }
 
@@ -598,7 +592,7 @@ namespace BolaoVille.Controllers
                 }
             }
 
-            return Redirect(Url.Action(nameof(Editar), new { id }) + "#participantes");
+            return RedirectToAction(nameof(Editar), null, new { id }, "participantes");
         }
 
         [HttpPost]
@@ -615,7 +609,7 @@ namespace BolaoVille.Controllers
                 TempData["Erro"] = ex.Message;
             }
 
-            return Redirect(Url.Action(nameof(Editar), new { id }) + "#participantes");
+            return RedirectToAction(nameof(Editar), null, new { id }, "participantes");
         }
 
         [HttpPost]
@@ -766,7 +760,7 @@ namespace BolaoVille.Controllers
                 TempData["Erro"] = "Jogo não encontrado na fila (jogos pagos não saem da fila).";
             }
 
-            return Redirect(Url.Action(nameof(Editar), new { id }) + "#jogos-fila");
+            return RedirectToAction(nameof(Editar), null, new { id }, "jogos-fila");
         }
 
         [HttpPost]
@@ -776,7 +770,7 @@ namespace BolaoVille.Controllers
             var removidos = _concursos.RemoverNaoPagosDaFila(id);
 
             TempData["Mensagem"] = $"{removidos} jogo(s) não pago(s) tirado(s) da fila.";
-            return Redirect(Url.Action(nameof(Editar), new { id }) + "#jogos-fila");
+            return RedirectToAction(nameof(Editar), null, new { id }, "jogos-fila");
         }
 
         // ------------------------------------------------------------------
@@ -819,7 +813,7 @@ namespace BolaoVille.Controllers
                 return RedirectToAction(nameof(Historico), new { loteria });
             }
 
-            var cultura = CultureInfo.GetCultureInfo("pt-BR");
+            var cultura = Brasil.Cultura;
             var novidades = resultados
                 .Where(r => r.Sucesso && (r.Novos > 0 || r.CargaCompleta))
                 .Select(r => r.CargaCompleta
@@ -961,15 +955,14 @@ namespace BolaoVille.Controllers
         /// <summary>Próximos concursos divulgados pela Caixa cujo sorteio ainda não passou.</summary>
         private IReadOnlyDictionary<TipoConcurso, ProximoConcurso> ProximosEmAberto()
         {
-            var hoje = ProximoConcursoViewModel.HojeNoBrasil();
+            var hoje = Brasil.Hoje();
             return _resultadosOficiais.ListarProximos()
                 .Where(p => ProximoConcursoViewModel.Criar(p, p.UltimoConcurso, hoje) != null)
                 .ToDictionary(p => p.Loteria);
         }
 
         /// <summary>Resultado oficial (com o rateio) pelo nº do concurso; <c>null</c> sem número ou fora do histórico.</summary>
-        private ConcursoOficial OficialDe(Concurso concurso) =>
-            concurso.NumeroConcurso.HasValue ? _resultadosOficiais.ObterConcurso(concurso.Loteria, concurso.NumeroConcurso.Value) : null;
+        private ConcursoOficial OficialDe(Concurso concurso) => _resultadosOficiais.ObterDoConcurso(concurso);
 
         private bool ResultadoJaNoHistorico(Concurso concurso)
         {

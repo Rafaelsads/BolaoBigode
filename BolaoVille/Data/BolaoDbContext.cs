@@ -82,8 +82,8 @@ namespace BolaoVille.Data
 
             modelo.Entity<ParticipanteEntidade>(e =>
             {
-                e.Property(p => p.Nome).HasMaxLength(120).IsRequired();
-                e.Property(p => p.NomeNormalizado).HasMaxLength(120).IsRequired();
+                e.Property(p => p.Nome).HasMaxLength(NomeParticipante.TamanhoMaximo).IsRequired();
+                e.Property(p => p.NomeNormalizado).HasMaxLength(NomeParticipante.TamanhoMaximo).IsRequired();
                 e.HasIndex(p => p.NomeNormalizado).IsUnique();
             });
 
@@ -100,9 +100,9 @@ namespace BolaoVille.Data
             {
                 // Horário do extrato, sem fuso (como aparece no banco).
                 e.Property(p => p.DataHora).HasColumnType("timestamp without time zone");
-                e.Property(p => p.Documento).HasMaxLength(20).IsRequired();
-                e.Property(p => p.Historico).HasMaxLength(60).IsRequired();
-                e.Property(p => p.NomeExtrato).HasMaxLength(120).IsRequired();
+                e.Property(p => p.Documento).HasMaxLength(PixRecebido.TamanhoDocumento).IsRequired();
+                e.Property(p => p.Historico).HasMaxLength(PixRecebido.TamanhoHistorico).IsRequired();
+                e.Property(p => p.NomeExtrato).HasMaxLength(PixRecebido.TamanhoNomeExtrato).IsRequired();
                 e.Property(p => p.Valor).HasPrecision(12, 2);
                 e.HasIndex(p => new { p.DataHora, p.Documento, p.Valor }).IsUnique();
                 // Os PIX entram na carteira, sem concurso. Só os importados antes disso,
@@ -117,7 +117,7 @@ namespace BolaoVille.Data
                 e.Property(l => l.Tipo).HasConversion<string>().HasMaxLength(20);
                 // Horário de Brasília, sem fuso (como os PIX do extrato).
                 e.Property(l => l.Data).HasColumnType("timestamp without time zone");
-                e.Property(l => l.Descricao).HasMaxLength(200).IsRequired();
+                e.Property(l => l.Descricao).HasMaxLength(LancamentoCarteira.TamanhoDescricao).IsRequired();
                 e.Property(l => l.Valor).HasPrecision(12, 2);
                 e.HasIndex(l => new { l.ParticipanteId, l.Data });
                 // Cada PIX gera uma única entrada; excluir o PIX exclui a entrada.
@@ -230,7 +230,7 @@ namespace BolaoVille.Data
                 e.Property(a => a.Acao).HasConversion<string>().HasMaxLength(40);
                 e.Property(a => a.ConcursoSlug).HasMaxLength(80);
                 e.Property(a => a.ConcursoTitulo).HasMaxLength(80);
-                e.Property(a => a.Participante).HasMaxLength(ParticipanteRepository.TamanhoMaximoNome);
+                e.Property(a => a.Participante).HasMaxLength(NomeParticipante.TamanhoMaximo);
                 e.Property(a => a.Valor).HasPrecision(16, 2);
                 e.Property(a => a.Detalhe).HasMaxLength(RegistroDeAlteracoes.TamanhoDetalhe);
                 e.Property(a => a.Ip).HasMaxLength(45);

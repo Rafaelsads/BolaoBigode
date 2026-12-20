@@ -102,7 +102,7 @@ namespace BolaoVille.Controllers
 
             var nomes = ProcurarNomes(termo);
 
-            if (nomes.Count == 1 || (nomes.Count > 1 && ConcursoRepository.NormalizarNome(nomes[0]) == ConcursoRepository.NormalizarNome(termo)))
+            if (nomes.Count == 1 || (nomes.Count > 1 && NomeParticipante.Normalizar(nomes[0]) == NomeParticipante.Normalizar(termo)))
             {
                 return RedirectToAction(nameof(Participante), new { nome = nomes[0] });
             }
@@ -127,7 +127,7 @@ namespace BolaoVille.Controllers
 
             // O servidor não decodifica a barra (%2F) do endereço; os links do site já a mandam sem codificar.
             nome = nome.Replace("%2F", "/", StringComparison.OrdinalIgnoreCase);
-            var concursos = nome.Length > ParticipanteRepository.TamanhoMaximoNome
+            var concursos = nome.Length > NomeParticipante.TamanhoMaximo
                 ? Array.Empty<Concurso>()
                 : _concursos.ListarDoParticipante(nome);
 
@@ -150,7 +150,7 @@ namespace BolaoVille.Controllers
 
         /// <summary>Um nome a mais que o mostrado, para saber se há mais.</summary>
         private IReadOnlyList<string> ProcurarNomes(string termo) =>
-            termo.Length > ParticipanteRepository.TamanhoMaximoNome
+            termo.Length > NomeParticipante.TamanhoMaximo
                 ? Array.Empty<string>()
                 : _participantes.BuscarNomes(termo, BuscaParticipanteViewModel.MaximoNomes + 1);
 

@@ -67,6 +67,9 @@ namespace BolaoVille.Domain.Carteiras
     /// <summary>Um movimento da carteira: positivo é entrada, negativo é saída.</summary>
     public class LancamentoCarteira
     {
+        /// <summary>Tamanho máximo da descrição (o da coluna no banco).</summary>
+        public const int TamanhoDescricao = 200;
+
         public long Id { get; set; }
 
         /// <summary>Data e hora no horário de Brasília (o PIX usa a do extrato).</summary>

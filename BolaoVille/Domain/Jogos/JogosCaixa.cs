@@ -46,6 +46,22 @@ namespace BolaoVille.Domain.Jogos
             ConsiderarAte = jogo.ConsiderarAte;
         }
 
+        /// <summary>
+        /// Copia os parâmetros informados pelo usuário e aplica as regras da
+        /// <paramref name="modalidade"/> que vêm do <see cref="CatalogoLoterias"/>:
+        /// dezenas por aposta, dezenas sorteadas e a faixa das dezenas.
+        /// </summary>
+        protected JogosCaixa(IJogosCaixa jogo, TipoConcurso modalidade) : this(jogo)
+        {
+            var loteria = CatalogoLoterias.Obter(modalidade);
+            QuantidadeDezenasJogoMinimoNumerosEscolher = loteria.DezenasPorAposta;
+            QuantidadeDezenasSorteadasEmConcurso = loteria.DezenasSorteadas;
+            DezenaMinimaPossivel = loteria.DezenaMinima;
+            DezenaMaximaPossivel = loteria.DezenaMaxima;
+            RandNumeroAleatorioDe = loteria.DezenaMinima;
+            RandNumeroAleatorioAte = loteria.DezenaMaxima;
+        }
+
         public TipoConcurso TipoConcurso { get; set; }
         public int? TotalJogosEnviar { get; set; }
         public int TimeManiaTimeInicio { get; set; }

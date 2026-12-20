@@ -5,7 +5,7 @@
     var p = Model.Participante;
     ViewData["Title"] = p.Nome;
     ViewData["Subtitulo"] = "O nome vale para todos os concursos, a planilha e a carteira.";
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
     var limite = OpcoesBolao.Value.LimiteAportePorConcurso;
 }
 
@@ -75,7 +75,7 @@
             <div class="col-md-8 col-lg-6">
                 <label for="novoNome" class="form-label small mb-1">Nome</label>
                 <input id="novoNome" name="nome" value="@p.Nome" class="form-control" required autocomplete="off"
-                       maxlength="@ParticipanteRepository.TamanhoMaximoNome" />
+                       maxlength="@NomeParticipante.TamanhoMaximo" />
             </div>
             <div class="col-md-auto">
                 <button type="submit" class="btn btn-primary">

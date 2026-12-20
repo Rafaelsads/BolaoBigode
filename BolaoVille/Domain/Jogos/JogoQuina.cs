@@ -1,3 +1,5 @@
+using BolaoVille.Domain.Loterias;
+
 namespace BolaoVille.Domain.Jogos
 {
     /// <summary>
@@ -6,15 +8,10 @@ namespace BolaoVille.Domain.Jogos
     /// </summary>
     public class JogoQuina : JogosCaixa
     {
-        public JogoQuina(IJogosCaixa jogo) : base(jogo)
+        public JogoQuina(IJogosCaixa jogo) : base(jogo, TipoConcurso.Quina)
         {
-            QuantidadeDezenasJogoMinimoNumerosEscolher = 5;
             QuantidadeDezenasJogoMaximoNumerosEscolher = 5;
-            QuantidadeDezenasSorteadasEmConcurso = 5;
             QuantidadeDezenasRepetidasSemPremio = 2;
-            DezenaMaximaPossivel = 80;
-            RandNumeroAleatorioDe = 1;
-            RandNumeroAleatorioAte = 80;
             TotalEmSequenciaMaxima = 1;
         }
     }

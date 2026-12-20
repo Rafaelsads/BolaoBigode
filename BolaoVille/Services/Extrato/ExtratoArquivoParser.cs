@@ -1,3 +1,5 @@
+using BolaoVille.Domain;
+using BolaoVille.Domain.Bolao;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -24,7 +26,7 @@ namespace BolaoVille.Services.Extrato
     /// </summary>
     public static class ExtratoArquivoParser
     {
-        private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+        private static readonly CultureInfo PtBr = Brasil.Cultura;
 
         /// <summary>Pelo conteúdo (o nome do arquivo só desempata o CSV).</summary>
         public static FormatoExtrato Detectar(byte[] inicio, string nomeArquivo)
@@ -200,7 +202,7 @@ namespace BolaoVille.Services.Extrato
 
                 // Com a coluna de nome, histórico e nome já vêm separados.
                 lancamentos.Add(nome.Length > 0
-                    ? new LancamentoExtrato(data.Value, Limitar(Celula(cDoc), 20), Limitar(historico, 60), Limitar(nome, 120), Math.Abs(assinado), assinado >= 0, 0m)
+                    ? new LancamentoExtrato(data.Value, Limitar(Celula(cDoc), PixRecebido.TamanhoDocumento), Limitar(historico, PixRecebido.TamanhoHistorico), Limitar(nome, PixRecebido.TamanhoNomeExtrato), Math.Abs(assinado), assinado >= 0, 0m)
                     : Lancamento(data.Value, Celula(cDoc), historico, assinado));
             }
 
@@ -247,8 +249,7 @@ namespace BolaoVille.Services.Extrato
         /// <summary>"Histórico" → "historico", "Data_Mov" → "data_mov".</summary>
         private static string Normalizar(string texto)
         {
-            var decomposto = (texto ?? string.Empty).Trim().Trim('"').Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
-            var semAcento = new string(decomposto.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray());
+            var semAcento = Textos.SemAcentos((texto ?? string.Empty).Trim().Trim('"').Trim().ToLowerInvariant());
             return Regex.Replace(semAcento.Replace("º", string.Empty).Replace("°", string.Empty), @"\s+", " ").Trim();
         }
 
@@ -285,7 +286,7 @@ namespace BolaoVille.Services.Extrato
         private static LancamentoExtrato Lancamento(DateTime data, string documento, string meio, decimal valor)
         {
             var (historico, nome) = ExtratoCaixaParser.SepararHistoricoENome(Regex.Replace(meio ?? string.Empty, @"\s+", " ").Trim(), cortarNome: false);
-            return new LancamentoExtrato(data, Limitar(documento, 20), Limitar(historico, 60), Limitar(nome, 120), Math.Abs(valor), valor >= 0, 0m);
+            return new LancamentoExtrato(data, Limitar(documento, PixRecebido.TamanhoDocumento), Limitar(historico, PixRecebido.TamanhoHistorico), Limitar(nome, PixRecebido.TamanhoNomeExtrato), Math.Abs(valor), valor >= 0, 0m);
         }
 
         private static ExtratoLido Resultado(List<LancamentoExtrato> lancamentos, List<string> naoReconhecidas)
@@ -337,7 +338,6 @@ namespace BolaoVille.Services.Extrato
 
         private static string Primeiro(params string[] valores) => valores.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
 
-        private static string Limitar(string texto, int tamanho) =>
-            string.IsNullOrEmpty(texto) || texto.Length <= tamanho ? texto ?? string.Empty : texto[..tamanho];
+        private static string Limitar(string texto, int tamanho) => Textos.Cortar(texto ?? string.Empty, tamanho);
     }
 }

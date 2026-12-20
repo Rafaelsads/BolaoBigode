@@ -3,7 +3,7 @@
     var concurso = Model.Concurso;
     ViewData["Title"] = "Vincular participantes";
     ViewData["Subtitulo"] = $"Quem tem saldo na carteira, para entrar em {concurso.Titulo}. O valor vinculado soma ao que a pessoa já tem no concurso e sai da carteira como aposta.";
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
     var limite = Model.LimiteAporte;
     var podeVincular = Model.Impedimento == null && Model.Linhas.Count > 0;
 }

@@ -1,5 +1,5 @@
+using BolaoVille.Domain;
 using System;
-using System.Globalization;
 using BolaoVille.Domain.Loterias;
 using BolaoVille.ViewModels;
 
@@ -35,7 +35,7 @@ public class ProximoConcursoTests
     [Fact]
     public void Valor_pequeno_aparece_por_extenso()
     {
-        Assert.Equal(850m.ToString("C", CultureInfo.GetCultureInfo("pt-BR")), ProximoConcursoViewModel.Resumir(850m));
+        Assert.Equal(850m.ToString("C", Brasil.Cultura), ProximoConcursoViewModel.Resumir(850m));
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class ProximoConcursoTests
     {
         Assert.Equal("hoje", ProximoConcursoViewModel.Criar(Proximo(3095, Hoje), 3094, Hoje).DataTexto);
         Assert.Equal("amanhã", ProximoConcursoViewModel.Criar(Proximo(3095, Hoje.AddDays(1)), 3094, Hoje).DataTexto);
-        Assert.Equal(new DateOnly(2026, 12, 12).ToString("ddd dd/MM", CultureInfo.GetCultureInfo("pt-BR")),
+        Assert.Equal(new DateOnly(2026, 12, 12).ToString("ddd dd/MM", Brasil.Cultura),
             ProximoConcursoViewModel.Criar(Proximo(3095, new DateOnly(2026, 12, 12)), 3094, Hoje).DataTexto);
         Assert.Null(ProximoConcursoViewModel.Criar(Proximo(3095, null), 3094, Hoje).DataTexto);
     }

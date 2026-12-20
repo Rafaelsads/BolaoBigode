@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Carteiras";
     ViewData["Subtitulo"] = "Tudo o que cada participante depositou, gastou e ganhou nos concursos. Os PIX do extrato entram aqui; depois, o saldo é vinculado a cada concurso.";
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
     var entradas = Model.Sum(s => s.Entradas);
     var saidas = Model.Sum(s => s.Saidas);
 }

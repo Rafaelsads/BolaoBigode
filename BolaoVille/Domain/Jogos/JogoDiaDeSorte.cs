@@ -1,16 +1,13 @@
+using BolaoVille.Domain.Loterias;
+
 namespace BolaoVille.Domain.Jogos
 {
     public class JogoDiaDeSorte : JogosCaixa
     {
-        public JogoDiaDeSorte(IJogosCaixa jogo) : base(jogo)
+        public JogoDiaDeSorte(IJogosCaixa jogo) : base(jogo, TipoConcurso.DiaDeSorte)
         {
-            QuantidadeDezenasJogoMinimoNumerosEscolher = 7;
             QuantidadeDezenasJogoMaximoNumerosEscolher = 7;
             QuantidadeDezenasRepetidasSemPremio = 4;
-            QuantidadeDezenasSorteadasEmConcurso = 7;
-            DezenaMaximaPossivel = 31;
-            RandNumeroAleatorioDe = 1;
-            RandNumeroAleatorioAte = 31;
             TotalEmSequenciaMaxima = 3;
         }
     }

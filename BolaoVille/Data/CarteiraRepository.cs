@@ -1,3 +1,4 @@
+using BolaoVille.Domain;
 using BolaoVille.Domain.Auditoria;
 using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Carteiras;
@@ -6,8 +7,8 @@ using Npgsql;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using static BolaoVille.Data.RegistroDeAlteracoes;
+using static BolaoVille.Domain.Textos;
 
 namespace BolaoVille.Data
 {
@@ -42,7 +43,7 @@ namespace BolaoVille.Data
 
         /// <summary>
         /// Dos nomes informados, os já cadastrados como participante, na forma
-        /// de <see cref="ConcursoRepository.NormalizarNome"/> (sem acentos e em minúsculas).
+        /// de <see cref="NomeParticipante.Normalizar"/> (sem acentos e em minúsculas).
         /// </summary>
         IReadOnlySet<string> NomesCadastrados(IEnumerable<string> nomes);
 
@@ -148,13 +149,6 @@ namespace BolaoVille.Data
         {
             _db = db;
             _origem = origem;
-        }
-
-        /// <summary>Agora no horário de Brasília (mesma referência dos PIX do extrato), em segundos inteiros.</summary>
-        public static DateTime AgoraNoBrasil()
-        {
-            var agora = DateTime.UtcNow.AddHours(-3);
-            return new DateTime(agora.Ticks - agora.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Unspecified);
         }
 
         // ------------------------------------------------------------------
@@ -276,15 +270,15 @@ namespace BolaoVille.Data
                 .GroupBy(p => new { p.NomeExtrato, p.ParticipanteId })
                 .Select(g => new { g.Key.NomeExtrato, g.Key.ParticipanteId, Ultimo = g.Max(p => p.ImportadoEm) })
                 .AsEnumerable()
-                .GroupBy(p => ConcursoRepository.NormalizarNome(p.NomeExtrato))
+                .GroupBy(p => NomeParticipante.Normalizar(p.NomeExtrato))
                 .ToDictionary(g => g.Key, g => porId[g.OrderByDescending(p => p.Ultimo).First().ParticipanteId]);
 
             foreach (var nome in pedidos)
             {
-                var normalizado = ConcursoRepository.NormalizarNome(nome);
+                var normalizado = NomeParticipante.Normalizar(nome);
 
                 // Nome no limite do extrato pode ter sido cortado ("Ana Exemplo da Sil"); nome curto é o nome todo.
-                var comecaCom = normalizado.Length >= ConcursoRepository.TamanhoNomeCortadoNoExtrato
+                var comecaCom = normalizado.Length >= NomeParticipante.TamanhoCortadoNoExtrato
                     ? participantes.Where(p => p.NomeNormalizado.StartsWith(normalizado, StringComparison.Ordinal)).Take(2).ToList()
                     : new();
 
@@ -301,7 +295,7 @@ namespace BolaoVille.Data
         {
             var normalizados = (nomes ?? Enumerable.Empty<string>())
                 .Where(n => !string.IsNullOrWhiteSpace(n))
-                .Select(ConcursoRepository.NormalizarNome)
+                .Select(NomeParticipante.Normalizar)
                 .Distinct()
                 .ToList();
 
@@ -344,14 +338,14 @@ namespace BolaoVille.Data
 
             foreach (var item in novos)
             {
-                var participante = participantes[ConcursoRepository.NormalizarNome(item.Participante)];
+                var participante = participantes[NomeParticipante.Normalizar(item.Participante)];
                 var registro = new PixRecebidoEntidade
                 {
                     Participante = participante,
                     DataHora = DateTime.SpecifyKind(item.DataHora, DateTimeKind.Unspecified),
-                    Documento = Limitar(item.Documento.Trim(), 20),
-                    Historico = Limitar(string.IsNullOrWhiteSpace(item.Historico) ? "PIX" : item.Historico.Trim(), 60),
-                    NomeExtrato = Limitar(string.IsNullOrWhiteSpace(item.NomeExtrato) ? item.Participante.Trim() : item.NomeExtrato.Trim(), 120),
+                    Documento = Textos.Cortar(item.Documento.Trim(), PixRecebido.TamanhoDocumento),
+                    Historico = Textos.Cortar(string.IsNullOrWhiteSpace(item.Historico) ? "PIX" : item.Historico.Trim(), PixRecebido.TamanhoHistorico),
+                    NomeExtrato = Textos.Cortar(string.IsNullOrWhiteSpace(item.NomeExtrato) ? item.Participante.Trim() : item.NomeExtrato.Trim(), PixRecebido.TamanhoNomeExtrato),
                     Valor = item.Valor,
                     ImportadoEm = agora
                 };
@@ -371,7 +365,7 @@ namespace BolaoVille.Data
 
             if (novos.Count > 0)
             {
-                var nomes = novos.Select(p => participantes[ConcursoRepository.NormalizarNome(p.Participante)].Nome).ToList();
+                var nomes = novos.Select(p => participantes[NomeParticipante.Normalizar(p.Participante)].Nome).ToList();
                 var ignorados = pix.Count - novos.Count;
 
                 _db.Registrar(_origem, AcaoAdmin.ImportarPix,
@@ -393,8 +387,8 @@ namespace BolaoVille.Data
         {
             var porNormalizado = nomes
                 .Where(n => !string.IsNullOrWhiteSpace(n))
-                .GroupBy(ConcursoRepository.NormalizarNome)
-                .ToDictionary(g => g.Key, g => Regex.Replace(g.Last().Trim(), @"\s+", " "));
+                .GroupBy(NomeParticipante.Normalizar)
+                .ToDictionary(g => g.Key, g => Textos.EspacosSimples(g.Last()));
 
             var chaves = porNormalizado.Keys.ToList();
             var existentes = _db.Participantes.Where(p => chaves.Contains(p.NomeNormalizado)).ToDictionary(p => p.NomeNormalizado);
@@ -444,8 +438,6 @@ namespace BolaoVille.Data
             return true;
         });
 
-        private static string Limitar(string texto, int tamanho) => texto.Length <= tamanho ? texto : texto[..tamanho];
-
         // ------------------------------------------------------------------
         // Saldos e extrato
         // ------------------------------------------------------------------
@@ -464,7 +456,7 @@ namespace BolaoVille.Data
                     UltimoLancamento = g.Max(l => (DateTime?)l.Data)
                 })
                 .AsEnumerable()
-                .OrderBy(s => s.Nome, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true))
+                .OrderBy(s => s.Nome, Brasil.OrdemAlfabetica)
                 .ToList();
 
         public ExtratoCarteira ObterExtrato(int participanteId)
@@ -571,8 +563,7 @@ namespace BolaoVille.Data
             }
 
             var saldos = _db.LancamentosCarteira
-                .GroupBy(l => l.ParticipanteId)
-                .Select(g => new { ParticipanteId = g.Key, Saldo = g.Sum(l => l.Valor) })
+                .SaldosPorParticipante()
                 .Where(s => s.Saldo > 0)
                 .ToDictionary(s => s.ParticipanteId, s => s.Saldo);
             var ids = saldos.Keys.ToList();
@@ -586,7 +577,7 @@ namespace BolaoVille.Data
 
             return cadastros
                 .Select(p => new ParticipanteParaVincular(p.Id, p.Nome, saldos[p.Id], noConcurso.GetValueOrDefault(p.Id), p.Administrador))
-                .OrderBy(s => s.Nome, StringComparer.Create(Cultura, true))
+                .OrderBy(s => s.Nome, Brasil.OrdemAlfabetica)
                 .ToList();
         }
 
@@ -594,93 +585,31 @@ namespace BolaoVille.Data
         // Pagamento de prêmio (concurso encerrado)
         // ------------------------------------------------------------------
 
-        public PagamentoPremio ObterPagamentoPremio(string concursoId)
-        {
-            if (!ConcursoRepository.IdEhValido(concursoId))
-            {
-                return null;
-            }
-
-            var premios = _db.LancamentosCarteira
-                .AsNoTracking()
-                .Where(l => l.Tipo == TipoLancamento.PremioConcurso && l.Concurso.Slug == concursoId)
-                .Select(l => new { l.Valor, l.Data })
-                .ToList();
-
-            return premios.Count == 0
-                ? null
-                : new PagamentoPremio(premios.Count, premios.Sum(p => p.Valor), premios.Max(p => p.Data));
-        }
+        public PagamentoPremio ObterPagamentoPremio(string concursoId) =>
+            ResumirCreditos(concursoId, TipoLancamento.PremioConcurso) is { } r ? new PagamentoPremio(r.Participantes, r.Total, r.Data) : null;
 
         public PagamentoPremio LancarPremios(string concursoId, IReadOnlyDictionary<string, decimal> premios, string descricao)
         {
             ArgumentNullException.ThrowIfNull(premios);
 
-            var concurso = (ConcursoRepository.IdEhValido(concursoId) ? _db.Concursos.FirstOrDefault(c => c.Slug == concursoId) : null)
-                ?? throw new InvalidOperationException("Concurso não encontrado.");
+            var concurso = _db.ObterConcurso(concursoId);
 
-            if (_db.LancamentosCarteira.Any(l => l.ConcursoId == concurso.Id && l.Tipo == TipoLancamento.PremioConcurso))
+            if (_db.JaCreditado(concurso.Id, TipoLancamento.PremioConcurso))
             {
                 throw new InvalidOperationException($"O prêmio de {concurso.Titulo} já foi lançado nas carteiras. Desfaça o pagamento para lançar de novo.");
             }
 
-            var porNormalizado = premios
-                .Where(p => !string.IsNullOrWhiteSpace(p.Key) && p.Value > 0)
-                .GroupBy(p => ConcursoRepository.NormalizarNome(p.Key))
-                .ToDictionary(g => g.Key, g => g.Sum(p => p.Value));
+            var valores = PorParticipante(premios, "Nenhum participante tem prêmio a receber neste concurso.");
+            var cadastros = Cadastrados(valores.Keys);
+            var texto = Textos.Cortar(string.IsNullOrWhiteSpace(descricao) ? $"Prêmio do concurso {concurso.Titulo}" : descricao.Trim(),
+                LancamentoCarteira.TamanhoDescricao);
 
-            if (porNormalizado.Count == 0)
-            {
-                throw new InvalidOperationException("Nenhum participante tem prêmio a receber neste concurso.");
-            }
+            var data = Creditar(concurso, TipoLancamento.PremioConcurso, texto, valores, cadastros, AcaoAdmin.LancarPremio,
+                detalhe: $"{texto}. {Quantos(valores.Count, "participante")}: " +
+                    Valores(valores.Select(p => (cadastros[p.Key].Nome, p.Value))),
+                jaLancado: $"O prêmio de {concurso.Titulo} já foi lançado nas carteiras.");
 
-            var chaves = porNormalizado.Keys.ToList();
-            var participantes = _db.Participantes
-                .Where(p => chaves.Contains(p.NomeNormalizado))
-                .Select(p => new { p.NomeNormalizado, p.Id, p.Nome })
-                .ToDictionary(p => p.NomeNormalizado);
-            var desconhecido = chaves.FirstOrDefault(n => !participantes.ContainsKey(n));
-
-            if (desconhecido != null)
-            {
-                throw new InvalidOperationException($"Participante \"{desconhecido}\" não encontrado.");
-            }
-
-            var data = AgoraNoBrasil();
-            var agora = DateTime.UtcNow;
-            var texto = string.IsNullOrWhiteSpace(descricao) ? $"Prêmio do concurso {concurso.Titulo}" : descricao.Trim();
-            texto = texto.Length <= 200 ? texto : texto[..200];
-
-            foreach (var (normalizado, valor) in porNormalizado)
-            {
-                _db.LancamentosCarteira.Add(new LancamentoCarteiraEntidade
-                {
-                    ParticipanteId = participantes[normalizado].Id,
-                    ConcursoId = concurso.Id,
-                    Tipo = TipoLancamento.PremioConcurso,
-                    Data = data,
-                    Descricao = texto,
-                    Valor = valor,
-                    CriadoEm = agora
-                });
-            }
-
-            _db.Registrar(_origem, AcaoAdmin.LancarPremio, concurso, valor: porNormalizado.Values.Sum(),
-                detalhe: $"{texto}. {Quantos(porNormalizado.Count, "participante")}: " +
-                    Valores(porNormalizado.Select(p => (participantes[p.Key].Nome, p.Value))));
-
-            try
-            {
-                _db.SaveChanges();
-            }
-            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
-            {
-                // Dois envios ao mesmo tempo (ex.: duplo clique): o índice único barrou o segundo pagamento.
-                _db.ChangeTracker.Clear();
-                throw new InvalidOperationException($"O prêmio de {concurso.Titulo} já foi lançado nas carteiras.");
-            }
-
-            return new PagamentoPremio(porNormalizado.Count, porNormalizado.Values.Sum(), data);
+            return new PagamentoPremio(valores.Count, valores.Values.Sum(), data);
         }
 
         public int DesfazerPremios(string concursoId)
@@ -703,7 +632,7 @@ namespace BolaoVille.Data
             }
 
             // O fundo de reserva é distribuído na proporção do prêmio pago: sai primeiro.
-            if (_db.LancamentosCarteira.Any(l => l.ConcursoId == concurso.Id && l.Tipo == TipoLancamento.ReservaConcurso))
+            if (_db.JaCreditado(concurso.Id, TipoLancamento.ReservaConcurso))
             {
                 throw new InvalidOperationException(
                     $"O fundo de reserva de {concurso.Titulo} já foi distribuído nas carteiras. " +
@@ -735,8 +664,7 @@ namespace BolaoVille.Data
             var ids = creditos.Select(c => c.ParticipanteId).ToList();
             var saldos = _db.LancamentosCarteira
                 .Where(l => ids.Contains(l.ParticipanteId))
-                .GroupBy(l => l.ParticipanteId)
-                .Select(g => new { ParticipanteId = g.Key, Saldo = g.Sum(l => l.Valor) })
+                .SaldosPorParticipante()
                 .ToDictionary(s => s.ParticipanteId, s => s.Saldo);
             var usados = creditos
                 .Where(c => saldos.GetValueOrDefault(c.ParticipanteId) < c.Valor)
@@ -783,7 +711,7 @@ namespace BolaoVille.Data
 
         public IReadOnlyDictionary<string, CreditoDoParticipante> ObterCreditosDoParticipante(string nome)
         {
-            var normalizado = ConcursoRepository.NormalizarNome(nome);
+            var normalizado = NomeParticipante.Normalizar(nome);
 
             if (normalizado.Length == 0)
             {
@@ -805,54 +733,29 @@ namespace BolaoVille.Data
                     g.Where(c => c.Tipo == TipoLancamento.ReservaConcurso).Sum(c => c.Valor)));
         }
 
-        public DistribuicaoReserva ObterDistribuicaoReserva(string concursoId)
-        {
-            if (!ConcursoRepository.IdEhValido(concursoId))
-            {
-                return null;
-            }
-
-            var creditos = _db.LancamentosCarteira
-                .AsNoTracking()
-                .Where(l => l.Tipo == TipoLancamento.ReservaConcurso && l.Concurso.Slug == concursoId)
-                .Select(l => new { l.Valor, l.Data })
-                .ToList();
-
-            return creditos.Count == 0
-                ? null
-                : new DistribuicaoReserva(creditos.Count, creditos.Sum(c => c.Valor), creditos.Max(c => c.Data));
-        }
+        public DistribuicaoReserva ObterDistribuicaoReserva(string concursoId) =>
+            ResumirCreditos(concursoId, TipoLancamento.ReservaConcurso) is { } r ? new DistribuicaoReserva(r.Participantes, r.Total, r.Data) : null;
 
         public DistribuicaoReserva DistribuirReserva(string concursoId, IReadOnlyDictionary<string, decimal> valores,
             decimal fundo, decimal despesas, string descricaoDespesas)
         {
             ArgumentNullException.ThrowIfNull(valores);
 
-            var concurso = (ConcursoRepository.IdEhValido(concursoId) ? _db.Concursos.FirstOrDefault(c => c.Slug == concursoId) : null)
-                ?? throw new InvalidOperationException("Concurso não encontrado.");
+            var concurso = _db.ObterConcurso(concursoId);
 
-            if (!_db.LancamentosCarteira.Any(l => l.ConcursoId == concurso.Id && l.Tipo == TipoLancamento.PremioConcurso))
+            if (!_db.JaCreditado(concurso.Id, TipoLancamento.PremioConcurso))
             {
                 throw new InvalidOperationException(
                     $"O prêmio de {concurso.Titulo} ainda não foi lançado nas carteiras: o fundo de reserva é distribuído depois dele.");
             }
 
-            if (_db.LancamentosCarteira.Any(l => l.ConcursoId == concurso.Id && l.Tipo == TipoLancamento.ReservaConcurso))
+            if (_db.JaCreditado(concurso.Id, TipoLancamento.ReservaConcurso))
             {
                 throw new InvalidOperationException(
                     $"O fundo de reserva de {concurso.Titulo} já foi distribuído. Desfaça a distribuição para lançar de novo.");
             }
 
-            var porNormalizado = valores
-                .Where(v => !string.IsNullOrWhiteSpace(v.Key) && v.Value > 0)
-                .GroupBy(v => ConcursoRepository.NormalizarNome(v.Key))
-                .ToDictionary(g => g.Key, g => g.Sum(v => v.Value));
-
-            if (porNormalizado.Count == 0)
-            {
-                throw new InvalidOperationException("Nenhum participante tem valor a receber do fundo de reserva.");
-            }
-
+            var porNormalizado = PorParticipante(valores, "Nenhum participante tem valor a receber do fundo de reserva.");
             var total = porNormalizado.Values.Sum();
 
             if (despesas < 0 || total > fundo - despesas)
@@ -861,55 +764,18 @@ namespace BolaoVille.Data
                     $"A distribuição ({Reais(total)}) passa do saldo do fundo de reserva ({Reais(fundo)} menos {Reais(despesas)} de despesas).");
             }
 
-            var chaves = porNormalizado.Keys.ToList();
-            var participantes = _db.Participantes
-                .Where(p => chaves.Contains(p.NomeNormalizado))
-                .Select(p => new { p.NomeNormalizado, p.Id, p.Nome })
-                .ToDictionary(p => p.NomeNormalizado);
-            var desconhecido = chaves.FirstOrDefault(n => !participantes.ContainsKey(n));
-
-            if (desconhecido != null)
-            {
-                throw new InvalidOperationException($"Participante \"{desconhecido}\" não encontrado.");
-            }
-
-            var data = AgoraNoBrasil();
-            var agora = DateTime.UtcNow;
-            var texto = $"Fundo de reserva do concurso {concurso.Titulo}";
-            texto = texto.Length <= 200 ? texto : texto[..200];
-
-            foreach (var (normalizado, valor) in porNormalizado)
-            {
-                _db.LancamentosCarteira.Add(new LancamentoCarteiraEntidade
-                {
-                    ParticipanteId = participantes[normalizado].Id,
-                    ConcursoId = concurso.Id,
-                    Tipo = TipoLancamento.ReservaConcurso,
-                    Data = data,
-                    Descricao = texto,
-                    Valor = valor,
-                    CriadoEm = agora
-                });
-            }
-
+            var cadastros = Cadastrados(porNormalizado.Keys);
             var restante = fundo - despesas - total;
-            _db.Registrar(_origem, AcaoAdmin.DistribuirReserva, concurso, valor: total,
+
+            var data = Creditar(concurso, TipoLancamento.ReservaConcurso,
+                Textos.Cortar($"Fundo de reserva do concurso {concurso.Titulo}", LancamentoCarteira.TamanhoDescricao),
+                porNormalizado, cadastros, AcaoAdmin.DistribuirReserva,
                 detalhe: $"Fundo de {Reais(fundo)}" +
                     (despesas > 0 ? $", despesas de {Reais(despesas)} ({descricaoDespesas?.Trim()})" : ", sem despesas") +
                     $". {Quantos(porNormalizado.Count, "participante")}: " +
-                    Valores(porNormalizado.Select(p => (participantes[p.Key].Nome, p.Value))) +
-                    (restante > 0 ? $". {Reais(restante)} ficam com o administrador (parte da margem e centavos do arredondamento)" : string.Empty));
-
-            try
-            {
-                _db.SaveChanges();
-            }
-            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
-            {
-                // Dois envios ao mesmo tempo (ex.: duplo clique): o índice único barrou a segunda distribuição.
-                _db.ChangeTracker.Clear();
-                throw new InvalidOperationException($"O fundo de reserva de {concurso.Titulo} já foi distribuído.");
-            }
+                    Valores(porNormalizado.Select(p => (cadastros[p.Key].Nome, p.Value))) +
+                    (restante > 0 ? $". {Reais(restante)} ficam com o administrador (parte da margem e centavos do arredondamento)" : string.Empty),
+                jaLancado: $"O fundo de reserva de {concurso.Titulo} já foi distribuído.");
 
             return new DistribuicaoReserva(porNormalizado.Count, total, data);
         }
@@ -926,6 +792,96 @@ namespace BolaoVille.Data
                 var concurso = _db.Concursos.FirstOrDefault(c => c.Slug == concursoId);
                 return concurso == null ? 0 : DesfazerCreditos(concurso, TipoLancamento.ReservaConcurso, AcaoAdmin.DesfazerReserva, "fundo de reserva");
             });
+        }
+
+        // ------------------------------------------------------------------
+        // Créditos do concurso nas carteiras (prêmio e fundo de reserva)
+        // ------------------------------------------------------------------
+
+        /// <summary>Quantos receberam, o total e a data dos créditos do <paramref name="tipo"/> no concurso; <c>null</c> se não houver.</summary>
+        private (int Participantes, decimal Total, DateTime Data)? ResumirCreditos(string concursoId, TipoLancamento tipo)
+        {
+            if (!ConcursoRepository.IdEhValido(concursoId))
+            {
+                return null;
+            }
+
+            var creditos = _db.LancamentosCarteira
+                .AsNoTracking()
+                .Where(l => l.Tipo == tipo && l.Concurso.Slug == concursoId)
+                .Select(l => new { l.Valor, l.Data })
+                .ToList();
+
+            return creditos.Count == 0 ? null : (creditos.Count, creditos.Sum(c => c.Valor), creditos.Max(c => c.Data));
+        }
+
+        /// <summary>Valor de cada participante pelo nome normalizado (nomes repetidos somam); só os valores positivos.</summary>
+        /// <param name="seVazio">Mensagem quando ninguém tem valor a receber.</param>
+        private static Dictionary<string, decimal> PorParticipante(IReadOnlyDictionary<string, decimal> valores, string seVazio)
+        {
+            var porNormalizado = valores
+                .Where(v => !string.IsNullOrWhiteSpace(v.Key) && v.Value > 0)
+                .GroupBy(v => NomeParticipante.Normalizar(v.Key))
+                .ToDictionary(g => g.Key, g => g.Sum(v => v.Value));
+
+            return porNormalizado.Count > 0 ? porNormalizado : throw new InvalidOperationException(seVazio);
+        }
+
+        /// <summary>Id e nome de cada participante, pelo nome normalizado.</summary>
+        /// <exception cref="InvalidOperationException">Um dos nomes não é de participante cadastrado.</exception>
+        private Dictionary<string, (int Id, string Nome)> Cadastrados(IEnumerable<string> normalizados)
+        {
+            var chaves = normalizados.ToList();
+            var participantes = _db.Participantes
+                .Where(p => chaves.Contains(p.NomeNormalizado))
+                .Select(p => new { p.NomeNormalizado, p.Id, p.Nome })
+                .ToDictionary(p => p.NomeNormalizado, p => (p.Id, p.Nome));
+            var desconhecido = chaves.FirstOrDefault(n => !participantes.ContainsKey(n));
+
+            return desconhecido == null ? participantes : throw new InvalidOperationException($"Participante \"{desconhecido}\" não encontrado.");
+        }
+
+        /// <summary>
+        /// Lança um crédito do concurso (prêmio ou fundo de reserva) na carteira de
+        /// cada participante e registra a alteração.
+        /// </summary>
+        /// <param name="jaLancado">Mensagem quando outro envio ao mesmo tempo (ex.: duplo clique) já lançou os créditos.</param>
+        /// <returns>A data dos lançamentos.</returns>
+        private DateTime Creditar(ConcursoEntidade concurso, TipoLancamento tipo, string descricao,
+            IReadOnlyDictionary<string, decimal> valores, IReadOnlyDictionary<string, (int Id, string Nome)> cadastros,
+            AcaoAdmin acao, string detalhe, string jaLancado)
+        {
+            var data = Brasil.Agora();
+            var agora = DateTime.UtcNow;
+
+            foreach (var (normalizado, valor) in valores)
+            {
+                _db.LancamentosCarteira.Add(new LancamentoCarteiraEntidade
+                {
+                    ParticipanteId = cadastros[normalizado].Id,
+                    ConcursoId = concurso.Id,
+                    Tipo = tipo,
+                    Data = data,
+                    Descricao = descricao,
+                    Valor = valor,
+                    CriadoEm = agora
+                });
+            }
+
+            _db.Registrar(_origem, acao, concurso, valor: valores.Values.Sum(), detalhe: detalhe);
+
+            try
+            {
+                _db.SaveChanges();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+            {
+                // Dois envios ao mesmo tempo (ex.: duplo clique): o índice único barrou o segundo.
+                _db.ChangeTracker.Clear();
+                throw new InvalidOperationException(jaLancado);
+            }
+
+            return data;
         }
 
         // ------------------------------------------------------------------
@@ -990,7 +946,7 @@ namespace BolaoVille.Data
 
                 if (saida.Valor != valor)
                 {
-                    saida.Data = AgoraNoBrasil();
+                    saida.Data = Brasil.Agora();
                 }
 
                 saida.Valor = valor;
@@ -1000,8 +956,7 @@ namespace BolaoVille.Data
 
         public static string DescricaoPix(string historico, string documento)
         {
-            var texto = $"PIX recebido · {historico} · doc. {documento}";
-            return texto.Length <= 200 ? texto : texto[..200];
+            return Textos.Cortar($"PIX recebido · {historico} · doc. {documento}", LancamentoCarteira.TamanhoDescricao);
         }
     }
 }

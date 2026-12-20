@@ -1,12 +1,12 @@
+using BolaoVille.Domain;
 using BolaoVille.Domain.Auditoria;
 using BolaoVille.Domain.Bolao;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Text.RegularExpressions;
 using static BolaoVille.Data.RegistroDeAlteracoes;
+using static BolaoVille.Domain.Textos;
 
 namespace BolaoVille.Data
 {
@@ -70,11 +70,6 @@ namespace BolaoVille.Data
 
     public class ParticipanteRepository : IParticipanteRepository
     {
-        /// <summary>Tamanho da coluna do nome no banco.</summary>
-        public const int TamanhoMaximoNome = 120;
-
-        private static readonly StringComparer OrdemAlfabetica = StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true);
-
         private readonly BolaoDbContext _db;
         private readonly IOrigemAlteracao _origem;
 
@@ -90,7 +85,7 @@ namespace BolaoVille.Data
 
         public IReadOnlyList<string> BuscarNomes(string termo, int maximo)
         {
-            var normalizado = ConcursoRepository.NormalizarNome(termo);
+            var normalizado = NomeParticipante.Normalizar(termo);
 
             if (normalizado.Length == 0 || maximo <= 0)
             {
@@ -128,8 +123,7 @@ namespace BolaoVille.Data
                 .ToDictionary(a => a.ParticipanteId, a => a.Valor);
 
             var saldos = lancamentos
-                .GroupBy(l => l.ParticipanteId)
-                .Select(g => new { ParticipanteId = g.Key, Saldo = g.Sum(l => l.Valor) })
+                .SaldosPorParticipante()
                 .ToDictionary(l => l.ParticipanteId, l => l.Saldo);
 
             var concursos = ConcursosDosParticipantes(participanteId is int unico ? new[] { unico } : null);
@@ -146,7 +140,7 @@ namespace BolaoVille.Data
                     SaldoCarteira = saldos.GetValueOrDefault(p.Id),
                     Administrador = p.Administrador
                 })
-                .OrderBy(p => p.Nome, OrdemAlfabetica)
+                .OrderBy(p => p.Nome, Brasil.OrdemAlfabetica)
                 .ToList();
         }
 
@@ -177,7 +171,7 @@ namespace BolaoVille.Data
             {
                 var curto = participantes[i].NomeNormalizado;
 
-                if (curto.Length < ConcursoRepository.TamanhoNomeCortadoNoExtrato)
+                if (curto.Length < NomeParticipante.TamanhoCortadoNoExtrato)
                 {
                     continue;
                 }
@@ -200,26 +194,26 @@ namespace BolaoVille.Data
                     .Select(i => participantes[i])
                     .OrderByDescending(p => p.NomeNormalizado.Length)
                     .ThenByDescending(p => p.Concursos.Count)
-                    .ThenBy(p => p.Nome, OrdemAlfabetica)))
-                .OrderBy(g => g.Cadastros[0].Nome, OrdemAlfabetica)
+                    .ThenBy(p => p.Nome, Brasil.OrdemAlfabetica)))
+                .OrderBy(g => g.Cadastros[0].Nome, Brasil.OrdemAlfabetica)
                 .ToList();
         }
 
         public ResultadoRenomear Renomear(int participanteId, string novoNome)
         {
-            var nome = Regex.Replace((novoNome ?? string.Empty).Trim(), @"\s+", " ");
+            var nome = Textos.EspacosSimples(novoNome);
 
             if (nome.Length == 0)
             {
                 throw new ArgumentException("Informe o novo nome.");
             }
 
-            if (nome.Length > TamanhoMaximoNome)
+            if (nome.Length > NomeParticipante.TamanhoMaximo)
             {
-                throw new ArgumentException($"O nome pode ter até {TamanhoMaximoNome} caracteres.");
+                throw new ArgumentException($"O nome pode ter até {NomeParticipante.TamanhoMaximo} caracteres.");
             }
 
-            var normalizado = ConcursoRepository.NormalizarNome(nome);
+            var normalizado = NomeParticipante.Normalizar(nome);
             var participante = _db.Participantes.FirstOrDefault(p => p.Id == participanteId)
                 ?? throw new InvalidOperationException("Participante não encontrado.");
             var outroId = _db.Participantes
@@ -274,21 +268,18 @@ namespace BolaoVille.Data
                 // Dois deles no mesmo concurso teriam duas apostas e dois
                 // prêmios para somar: o administrador tira um deles do concurso antes.
                 var concursos = ConcursosDosParticipantes(todos);
-                var deCada = todos.Select(id => (Id: id, Concursos: concursos.GetValueOrDefault(id) ?? Array.Empty<ConcursoDoParticipante>())).ToList();
-
-                for (var i = 0; i < deCada.Count; i++)
+                var emComum = GrupoDeCadastros.De(todos.Select(id => new ResumoParticipante
                 {
-                    for (var j = i + 1; j < deCada.Count; j++)
-                    {
-                        var emComum = deCada[i].Concursos.FirstOrDefault(c => deCada[j].Concursos.Any(o => o.Id == c.Id));
+                    Id = id,
+                    Nome = nomes[id],
+                    Concursos = concursos.GetValueOrDefault(id) ?? Array.Empty<ConcursoDoParticipante>()
+                })).NoMesmoConcurso.FirstOrDefault();
 
-                        if (emComum != null)
-                        {
-                            throw new InvalidOperationException(
-                                $"{nomes[deCada[i].Id]} e {nomes[deCada[j].Id]} estão no mesmo concurso ({emComum.Titulo}). " +
-                                "Tire um dos dois desse concurso e unifique de novo.");
-                        }
-                    }
+                if (emComum != null)
+                {
+                    throw new InvalidOperationException(
+                        $"{emComum.Um.Nome} e {emComum.Outro.Nome} estão no mesmo concurso ({emComum.Concurso.Titulo}). " +
+                        "Tire um dos dois desse concurso e unifique de novo.");
                 }
 
                 var apostas = _db.Apostas.Where(a => remover.Contains(a.ParticipanteId))

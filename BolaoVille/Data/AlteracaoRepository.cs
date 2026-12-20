@@ -1,4 +1,6 @@
+using BolaoVille.Domain;
 using BolaoVille.Domain.Auditoria;
+using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Loterias;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -193,7 +195,7 @@ namespace BolaoVille.Data
     {
         public const int TamanhoDetalhe = 4000;
 
-        public static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("pt-BR");
+        public static readonly CultureInfo Cultura = Brasil.Cultura;
 
         public static void Registrar(this BolaoDbContext db, IOrigemAlteracao origem, AcaoAdmin acao,
             ConcursoEntidade concurso = null, string participante = null, decimal? valor = null, string detalhe = null)
@@ -204,7 +206,7 @@ namespace BolaoVille.Data
                 Acao = acao,
                 ConcursoSlug = concurso?.Slug,
                 ConcursoTitulo = concurso?.Titulo,
-                Participante = Limitar(participante, ParticipanteRepository.TamanhoMaximoNome),
+                Participante = Limitar(participante, NomeParticipante.TamanhoMaximo),
                 Valor = valor,
                 Detalhe = Limitar(detalhe, TamanhoDetalhe),
                 Ip = Limitar(origem?.Ip, 45)
@@ -219,24 +221,15 @@ namespace BolaoVille.Data
 
         public static string Percentual(decimal valor) => valor.ToString("0.##", Cultura) + "%";
 
-        public static string NomeLoteria(TipoConcurso loteria) =>
-            CatalogoLoterias.Existe(loteria) ? CatalogoLoterias.Obter(loteria).Nome : loteria.ToString();
+        public static string NomeLoteria(TipoConcurso loteria) => CatalogoLoterias.NomeDe(loteria);
 
         public static string Dezenas(IEnumerable<int> dezenas) =>
             dezenas == null || !dezenas.Any() ? "—" : string.Join(" ", dezenas.Select(d => d.ToString("00", Cultura)));
 
-        /// <summary>"1 PIX", "2 lançamentos".</summary>
-        public static string Quantos(int quantidade, string singular, string plural = null) =>
-            $"{quantidade} {(quantidade == 1 ? singular : plural ?? singular + "s")}";
-
-        /// <summary>"A", "A e B", "A, B e C".</summary>
-        public static string Lista(IReadOnlyList<string> nomes) =>
-            nomes.Count <= 1 ? string.Join("", nomes) : string.Join(", ", nomes.Take(nomes.Count - 1)) + " e " + nomes[^1];
-
         /// <summary>"Nome R$ 10,00; Outro R$ 5,00", em ordem alfabética.</summary>
         public static string Valores(IEnumerable<(string Nome, decimal Valor)> valores) =>
             string.Join("; ", valores
-                .OrderBy(v => v.Nome, StringComparer.Create(Cultura, true))
+                .OrderBy(v => v.Nome, Brasil.OrdemAlfabetica)
                 .Select(v => $"{v.Nome} {Reais(v.Valor)}"));
 
         private static string Limitar(string texto, int tamanho) =>

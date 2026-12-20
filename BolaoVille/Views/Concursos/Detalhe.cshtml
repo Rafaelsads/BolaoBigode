@@ -1,7 +1,7 @@
 @model BolaoVille.ViewModels.ConcursoViewModel
 @{
     ViewData["Title"] = Model.Concurso.Titulo;
-    ViewData["Loteria"] = CatalogoLoterias.Existe(Model.Concurso.Loteria) ? CatalogoLoterias.Obter(Model.Concurso.Loteria) : null;
+    ViewData["Loteria"] = CatalogoLoterias.ObterOuNulo(Model.Concurso.Loteria);
 }
 
 @section PageActions {

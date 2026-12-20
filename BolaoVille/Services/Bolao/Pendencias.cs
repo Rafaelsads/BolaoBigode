@@ -2,7 +2,6 @@ using BolaoVille.Domain;
 using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Conferencia;
 using BolaoVille.Domain.Loterias;
-using BolaoVille.Services.Conferencia;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -39,7 +38,7 @@ namespace BolaoVille.Services.Bolao
     /// </summary>
     public static class Pendencias
     {
-        private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("pt-BR");
+        private static readonly CultureInfo Cultura = Brasil.Cultura;
 
         /// <summary>
         /// Concursos que o painel olha: os em andamento e os encerrados que usam a
@@ -116,7 +115,7 @@ namespace BolaoVille.Services.Bolao
                 var jogo = concurso.ValorPorJogo;
                 var jogos = jogo > 0 ? (long)decimal.Floor(concurso.ARealizar / jogo) : 0;
                 var detalhe = jogo <= 0 ? string.Empty
-                    : jogos > 0 ? $" (dá para {Quantos(jogos, "jogo", "jogos")} de {Moeda(jogo)})"
+                    : jogos > 0 ? $" (dá para {Textos.Quantos(jogos, "jogo", "jogos")} de {Moeda(jogo)})"
                     : $" (menos que um jogo de {Moeda(jogo)})";
                 itens.Add(new Pendencia("bi-piggy-bank", $"Falta apostar {Moeda(concurso.ARealizar)} do arrecadado{detalhe}.", "dados"));
             }
@@ -161,7 +160,7 @@ namespace BolaoVille.Services.Bolao
         private static void Resultado(Concurso concurso, ContextoPendencias contexto, List<Pendencia> itens)
         {
             if (!string.IsNullOrWhiteSpace(concurso.Resultado)
-                || !CatalogoLoterias.Existe(concurso.Loteria) || !CatalogoLoterias.Obter(concurso.Loteria).PermiteConferencia)
+                || !CatalogoLoterias.PermiteConferencia(concurso.Loteria))
             {
                 return;
             }
@@ -225,14 +224,14 @@ namespace BolaoVille.Services.Bolao
             if (concurso.ApostasEfetivadas > lidas)
             {
                 itens.Add(new Pendencia("bi-file-earmark-pdf",
-                    $"Faltam comprovantes de {Quantos(concurso.ApostasEfetivadas - lidas, "aposta", "apostas")}: " +
-                    $"{Quantos(concurso.ApostasEfetivadas, "aposta efetivada", "apostas efetivadas")} e {lidas.ToString("N0", Cultura)} nos PDFs enviados.",
+                    $"Faltam comprovantes de {Textos.Quantos(concurso.ApostasEfetivadas - lidas, "aposta", "apostas")}: " +
+                    $"{Textos.Quantos(concurso.ApostasEfetivadas, "aposta efetivada", "apostas efetivadas")} e {lidas.ToString("N0", Cultura)} nos PDFs enviados.",
                     "comprovantes"));
             }
             else
             {
                 itens.Add(new Pendencia("bi-pencil-square",
-                    $"Os PDFs enviados têm {Quantos(lidas, "aposta", "apostas")}, e as apostas efetivadas são " +
+                    $"Os PDFs enviados têm {Textos.Quantos(lidas, "aposta", "apostas")}, e as apostas efetivadas são " +
                     $"{concurso.ApostasEfetivadas.ToString("N0", Cultura)}: atualize as apostas efetivadas.",
                     "dados"));
             }
@@ -241,8 +240,5 @@ namespace BolaoVille.Services.Bolao
         private static string Moeda(decimal valor) => valor.ToString("C", Cultura);
 
         private static string Data(DateOnly data) => data.ToString("dd/MM/yyyy", Cultura);
-
-        private static string Quantos(long quantidade, string singular, string plural) =>
-            $"{quantidade.ToString("N0", Cultura)} {(quantidade == 1 ? singular : plural)}";
     }
 }

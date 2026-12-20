@@ -1,3 +1,4 @@
+using BolaoVille.Domain;
 using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Loterias;
 using System;
@@ -46,15 +47,14 @@ namespace BolaoVille.ViewModels
                 Situacao = situacao,
                 Ano = ano,
                 Modalidades = todos.Select(c => c.Loteria).Distinct()
-                    .OrderBy(NomeDaModalidade, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true))
+                    .OrderBy(NomeDaModalidade, Brasil.OrdemAlfabetica)
                     .ToList(),
                 Anos = todos.Where(c => c.DataSorteio.HasValue).Select(c => c.DataSorteio.Value.Year).Distinct()
                     .OrderByDescending(a => a).ToList()
             };
         }
 
-        public static string NomeDaModalidade(TipoConcurso tipo) =>
-            CatalogoLoterias.Existe(tipo) ? CatalogoLoterias.Obter(tipo).Nome : tipo.ToString();
+        public static string NomeDaModalidade(TipoConcurso tipo) => CatalogoLoterias.NomeDe(tipo);
 
         public static string NomeDaSituacao(SituacaoConcurso situacao) => situacao switch
         {

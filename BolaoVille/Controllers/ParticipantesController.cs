@@ -1,4 +1,5 @@
 using BolaoVille.Data;
+using BolaoVille.Domain;
 using BolaoVille.Domain.Bolao;
 using BolaoVille.ViewModels;
 using Microsoft.AspNetCore.Authorization;
@@ -102,7 +103,7 @@ namespace BolaoVille.Controllers
             try
             {
                 var resultado = _participantes.Unificar(manterId, ids);
-                TempData["Mensagem"] = $"Cadastros unificados: {Transferido(resultado)} de {Lista(resultado.Removidos)} passaram para {resultado.Mantido}.";
+                TempData["Mensagem"] = $"Cadastros unificados: {Transferido(resultado)} de {Textos.Lista(resultado.Removidos)} passaram para {resultado.Mantido}.";
                 return RedirectToAction(nameof(Index), null, $"p{manterId}");
             }
             catch (InvalidOperationException ex)
@@ -131,7 +132,7 @@ namespace BolaoVille.Controllers
                 try
                 {
                     var resultado = _participantes.Unificar(grupo.Cadastros[0].Id, new[] { grupo.Cadastros[1].Id });
-                    unificados.Add($"{Lista(resultado.Removidos)} em {resultado.Mantido}");
+                    unificados.Add($"{Textos.Lista(resultado.Removidos)} em {resultado.Mantido}");
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -144,7 +145,7 @@ namespace BolaoVille.Controllers
                 ? "Nenhum par para unificar de uma vez."
                 : unificados.Count == 1
                     ? $"1 par unificado: {unificados[0]}."
-                    : $"{unificados.Count} pares unificados: {Lista(unificados)}.";
+                    : $"{unificados.Count} pares unificados: {Textos.Lista(unificados)}.";
 
             if (restantes > 0)
             {
@@ -225,11 +226,7 @@ namespace BolaoVille.Controllers
                 partes.Add(resultado.Lancamentos == 1 ? "1 lançamento da carteira" : $"{resultado.Lancamentos} lançamentos da carteira");
             }
 
-            return partes.Count == 0 ? "os dados" : Lista(partes);
+            return partes.Count == 0 ? "os dados" : Textos.Lista(partes);
         }
-
-        /// <summary>"A", "A e B", "A, B e C".</summary>
-        private static string Lista(IReadOnlyList<string> itens) =>
-            itens.Count <= 1 ? string.Concat(itens) : string.Join(", ", itens.Take(itens.Count - 1)) + " e " + itens[^1];
     }
 }

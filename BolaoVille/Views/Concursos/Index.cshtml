@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Concursos";
     ViewData["Subtitulo"] = "Todos os bolões, com participantes, jogos e comprovantes.";
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
 }
 
 @section PageActions {
@@ -108,7 +108,7 @@ else
             {
                 <a class="bb-concurso-item @CatalogoLoterias.ClasseCss(c.Loteria)" asp-controller="Concursos" asp-action="Detalhe" asp-route-id="@c.Id">
                     <span class="bb-concurso-item__icone" aria-hidden="true">
-                        <i class="bi @(CatalogoLoterias.Existe(c.Loteria) ? CatalogoLoterias.Obter(c.Loteria).Icone : "bi-dice-5")"></i>
+                        <i class="bi @(CatalogoLoterias.ObterOuNulo(c.Loteria)?.Icone ?? "bi-dice-5")"></i>
                     </span>
                     <span class="bb-concurso-item__texto">
                         <strong>@c.Titulo</strong>

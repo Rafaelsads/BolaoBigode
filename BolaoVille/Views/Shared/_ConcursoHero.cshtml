@@ -6,10 +6,10 @@
 *@
 @{
     var c = Model.Concurso;
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
-    var loteria = CatalogoLoterias.Existe(c.Loteria) ? CatalogoLoterias.Obter(c.Loteria) : null;
+    var cultura = Brasil.Cultura;
+    var loteria = CatalogoLoterias.ObterOuNulo(c.Loteria);
     var comAcoes = ViewData["HeroAcoes"] is true;
-    var hoje = ProximoConcursoViewModel.HojeNoBrasil();
+    var hoje = Brasil.Hoje();
     // "Ganho" só quando o prêmio do concurso é o total apurado nas faixas;
     // senão o valor é a estimativa e o total ganho aparece à parte.
     var totalGanho = Model.Conferencia != null && c.PremiosFaixa.Count > 0 ? Model.Conferencia.TotalPremio : (decimal?)null;

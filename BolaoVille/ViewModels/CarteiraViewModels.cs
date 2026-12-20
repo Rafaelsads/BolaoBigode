@@ -26,7 +26,7 @@ namespace BolaoVille.ViewModels
         public DateTime? Data { get; set; }
 
         [Display(Name = "Descrição")]
-        [StringLength(200)]
+        [StringLength(LancamentoCarteira.TamanhoDescricao)]
         public string Descricao { get; set; }
     }
 }

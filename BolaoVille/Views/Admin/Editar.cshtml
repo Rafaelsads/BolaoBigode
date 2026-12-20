@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = Model.Novo ? "Novo concurso" : $"Editar: {Model.Atual?.Titulo ?? Model.Titulo}";
     ViewData["Subtitulo"] = "Os dados ficam visíveis para os participantes na página do concurso.";
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
     var atual = Model.Atual;
     // Limite de aporte por concurso (cláusula 3): só avisa, os valores não mudam.
     var limite = OpcoesBolao.Value.LimiteAportePorConcurso;
@@ -298,7 +298,7 @@
                                     </div>
                                     <p class="bb-hint mb-0">
                                         O script inclui só os @jogosNaoPagos.Count jogo(s) não pago(s): cole no console do navegador
-                                        na página de apostas da @(CatalogoLoterias.Existe(atual.Loteria) ? CatalogoLoterias.Obter(atual.Loteria).Nome : "loteria") no site da Caixa.
+                                        na página de apostas da @(CatalogoLoterias.ObterOuNulo(atual.Loteria)?.Nome ?? "loteria") no site da Caixa.
                                     </p>
                                 }
                                 <p class="bb-hint">
@@ -350,21 +350,22 @@
                     </h2>
                 </div>
                 <div class="bb-card__body">
-                    @if (!atual.LancaNaCarteira)
+                    @{ var bloqueioVinculacao = atual.Vinculacao(Model.PremioPago); }
+                    @if (bloqueioVinculacao == BloqueioVinculacao.AnteriorACarteira)
                     {
                         <p class="small text-body-secondary">
                             <i class="bi bi-lock" aria-hidden="true"></i>
                             Concurso anterior à carteira: os valores dele vieram dos PIX importados no próprio concurso e não mudam mais.
                         </p>
                     }
-                    else if (Model.PremioPago)
+                    else if (bloqueioVinculacao == BloqueioVinculacao.PremioPago)
                     {
                         <p class="small text-body-secondary">
                             <i class="bi bi-lock" aria-hidden="true"></i>
                             O prêmio deste concurso já foi lançado nas carteiras: os participantes não mudam mais.
                         </p>
                     }
-                    else if (atual.Situacao == SituacaoConcurso.Encerrado)
+                    else if (bloqueioVinculacao == BloqueioVinculacao.Encerrado)
                     {
                         <p class="small text-body-secondary">
                             <i class="bi bi-lock" aria-hidden="true"></i>
@@ -848,7 +849,7 @@
                         </thead>
                         <tbody>
                             @{ var linhaParticipante = 0; }
-                            @foreach (var p in atual.Participantes.OrderBy(p => p.Nome, StringComparer.Create(cultura, true)))
+                            @foreach (var p in atual.Participantes.OrderBy(p => p.Nome, Brasil.OrdemAlfabetica))
                             {
                                 var formId = "participante-" + linhaParticipante++;
                                 var excedente = p.Excedente(limite);

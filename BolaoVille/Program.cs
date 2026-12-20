@@ -1,5 +1,6 @@
 using BolaoVille.Controllers;
 using BolaoVille.Data;
+using BolaoVille.Domain;
 using BolaoVille.Domain.Loterias;
 using BolaoVille.Infraestrutura;
 using BolaoVille.Services.Bolao;
@@ -225,7 +226,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 // Valores, datas e moeda sempre no padrão brasileiro.
-var culturaBrasil = CultureInfo.GetCultureInfo("pt-BR");
+var culturaBrasil = Brasil.Cultura;
 CultureInfo.DefaultThreadCurrentCulture = culturaBrasil;
 CultureInfo.DefaultThreadCurrentUICulture = culturaBrasil;
 app.UseRequestLocalization("pt-BR");

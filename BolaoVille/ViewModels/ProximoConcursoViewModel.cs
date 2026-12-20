@@ -1,3 +1,4 @@
+using BolaoVille.Domain;
 using BolaoVille.Domain.Loterias;
 using System;
 using System.Globalization;
@@ -7,7 +8,7 @@ namespace BolaoVille.ViewModels
     /// <summary>Próximo concurso de uma modalidade ("jogo em aberto" na Caixa), pronto para exibir.</summary>
     public class ProximoConcursoViewModel
     {
-        private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("pt-BR");
+        private static readonly CultureInfo Cultura = Brasil.Cultura;
 
         public ProximoConcurso Proximo { get; init; }
 
@@ -39,10 +40,6 @@ namespace BolaoVille.ViewModels
                 }
             };
         }
-
-        /// <summary>Hoje no horário de Brasília (sem horário de verão desde 2019).</summary>
-        public static DateOnly HojeNoBrasil(TimeProvider relogio = null) =>
-            DateOnly.FromDateTime((relogio ?? TimeProvider.System).GetUtcNow().UtcDateTime.AddHours(-3));
 
         /// <summary>Estimativa resumida, como a Caixa divulga: "R$ 1 bilhão", "R$ 130 milhões", "R$ 1,5 milhão", "R$ 600 mil".</summary>
         public string ValorEstimadoTexto => Resumir(Proximo.ValorEstimado);

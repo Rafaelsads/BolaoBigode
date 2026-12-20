@@ -162,7 +162,7 @@ namespace BolaoVille.Controllers
             }
 
             TempData["Mensagem"] = mensagem;
-            return Redirect(Url.Action("Editar", "Admin", new { id = concurso.Id }) + "#jogos-fila");
+            return RedirectToAction(nameof(AdminController.Editar), "Admin", new { id = concurso.Id }, "jogos-fila");
         }
 
         [HttpGet]

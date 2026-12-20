@@ -64,7 +64,7 @@ internal static class Apoio
     {
         banco.ImportarPix(pix);
         banco.Vincular(concursoId, pix
-            .GroupBy(p => ConcursoRepository.NormalizarNome(p.Participante))
+            .GroupBy(p => NomeParticipante.Normalizar(p.Participante))
             .Select(g => (g.Key, g.Sum(p => p.Valor)))
             .ToArray());
     }
@@ -81,7 +81,7 @@ internal static class Apoio
 
     private static int ParticipanteId(BolaoDbContext db, string nome)
     {
-        var normalizado = ConcursoRepository.NormalizarNome(nome);
+        var normalizado = NomeParticipante.Normalizar(nome);
         return db.Participantes.Single(p => p.NomeNormalizado == normalizado).Id;
     }
 
@@ -111,7 +111,7 @@ internal static class Apoio
             throw new InvalidOperationException("Use TornarAnteriorACarteira antes: concursos da carteira recebem o valor pela vinculação.");
         }
 
-        var normalizado = ConcursoRepository.NormalizarNome(nome);
+        var normalizado = NomeParticipante.Normalizar(nome);
         var participante = db.Participantes.SingleOrDefault(p => p.NomeNormalizado == normalizado);
 
         if (participante == null)

@@ -1,3 +1,4 @@
+using BolaoVille.Domain.Conferencia;
 using BolaoVille.Domain.Loterias;
 using System;
 using System.Collections.Generic;
@@ -16,6 +17,21 @@ namespace BolaoVille.Domain.Bolao
 
         /// <summary>Sorteio realizado.</summary>
         Encerrado = 2
+    }
+
+    /// <summary>Por que um concurso não aceita vincular participantes com o saldo da carteira.</summary>
+    public enum BloqueioVinculacao
+    {
+        Nenhum,
+
+        /// <summary>Concurso anterior à carteira: os valores vêm dos PIX importados nele.</summary>
+        AnteriorACarteira,
+
+        /// <summary>O prêmio já foi lançado nas carteiras: os participantes não mudam mais.</summary>
+        PremioPago,
+
+        /// <summary>O sorteio já aconteceu: ninguém mais entra.</summary>
+        Encerrado
     }
 
     /// <summary>
@@ -114,7 +130,7 @@ namespace BolaoVille.Domain.Bolao
         {
             get
             {
-                if (!CatalogoLoterias.Existe(Loteria) || !CatalogoLoterias.Obter(Loteria).PermiteConferencia)
+                if (!CatalogoLoterias.PermiteConferencia(Loteria))
                 {
                     return null;
                 }
@@ -123,7 +139,7 @@ namespace BolaoVille.Domain.Bolao
 
                 try
                 {
-                    return Jogos.Sum(j => Services.Conferencia.Combinatoria.Combinacoes(ListaNumeros.Ler(j).Count, porAposta));
+                    return Jogos.Sum(j => Combinatoria.Combinacoes(ListaNumeros.Ler(j).Count, porAposta));
                 }
                 catch (Exception ex) when (ex is FormatException or OverflowException)
                 {
@@ -226,6 +242,29 @@ namespace BolaoVille.Domain.Bolao
             Premio * PercentualRelativo(participante) / 100m;
 
         /// <summary>
+        /// Parte do participante em <paramref name="premio"/>, truncada no centavo
+        /// (a soma das partes nunca passa do prêmio): o valor pago na carteira.
+        /// </summary>
+        public decimal ParteDoPremio(ParticipanteConcurso participante, decimal premio) =>
+            TruncarNoCentavo(premio * PercentualRelativo(participante) / 100m);
+
+        /// <summary>
+        /// Se o concurso aceita vincular participantes com o saldo da carteira: só
+        /// os concursos da carteira, sem o prêmio pago e antes do sorteio.
+        /// </summary>
+        public static BloqueioVinculacao Vinculacao(bool lancaNaCarteira, bool premioPago, SituacaoConcurso situacao) =>
+            !lancaNaCarteira ? BloqueioVinculacao.AnteriorACarteira
+            : premioPago ? BloqueioVinculacao.PremioPago
+            : situacao == SituacaoConcurso.Encerrado ? BloqueioVinculacao.Encerrado
+            : BloqueioVinculacao.Nenhum;
+
+        /// <inheritdoc cref="Vinculacao(bool, bool, SituacaoConcurso)"/>
+        public BloqueioVinculacao Vinculacao(bool premioPago) => Vinculacao(LancaNaCarteira, premioPago, Situacao);
+
+        /// <summary>Despreza as frações de centavo: o que é pago nunca passa do valor a dividir.</summary>
+        public static decimal TruncarNoCentavo(decimal valor) => Math.Round(valor, 2, MidpointRounding.ToZero);
+
+        /// <summary>
         /// Participantes cujo valor apostado passa do limite de
         /// aporte por concurso (cláusula 3), em ordem alfabética. O administrador
         /// é isento. Só avisa: os valores e o rateio não mudam.
@@ -233,11 +272,11 @@ namespace BolaoVille.Domain.Bolao
         public IReadOnlyList<ParticipanteConcurso> AcimaDoLimite(decimal limite) =>
             Participantes
                 .Where(p => p.Excedente(limite) > 0)
-                .OrderBy(p => p.Nome, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true))
+                .OrderBy(p => p.Nome, Brasil.OrdemAlfabetica)
                 .ToList();
 
         [JsonIgnore]
-        public string Nome => CatalogoLoterias.Existe(Loteria) ? CatalogoLoterias.Obter(Loteria).Nome : Loteria.ToString();
+        public string Nome => CatalogoLoterias.NomeDe(Loteria);
     }
 
     public class ParticipanteConcurso
@@ -263,6 +302,9 @@ namespace BolaoVille.Domain.Bolao
     /// <summary>PIX recebido de um participante, lido do extrato (nos concursos anteriores à carteira).</summary>
     public class PixRecebido
     {
+        /// <summary>Tamanhos das colunas no banco: o que vem do extrato é cortado neles.</summary>
+        public const int TamanhoDocumento = 20, TamanhoHistorico = 60, TamanhoNomeExtrato = 120;
+
         public long Id { get; set; }
 
         public DateTime DataHora { get; set; }

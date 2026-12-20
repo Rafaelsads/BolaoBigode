@@ -1,6 +1,6 @@
+using BolaoVille.Domain;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -456,7 +456,7 @@ public class RegistroAlteracoesTests
 
     private static MemoryStream Pdf(string texto) => new(System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 " + texto));
 
-    private static string Reais(decimal valor) => valor.ToString("C", CultureInfo.GetCultureInfo("pt-BR"));
+    private static string Reais(decimal valor) => valor.ToString("C", Brasil.Cultura);
 }
 
 /// <summary>IP de quem fez a alteração, a partir da requisição.</summary>

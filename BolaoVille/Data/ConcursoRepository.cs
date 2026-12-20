@@ -1,17 +1,18 @@
+using BolaoVille.Domain;
 using BolaoVille.Domain.Auditoria;
 using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Carteiras;
+using BolaoVille.Domain.Jogos;
 using BolaoVille.Domain.Loterias;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.RegularExpressions;
 using static BolaoVille.Data.RegistroDeAlteracoes;
+using static BolaoVille.Domain.Textos;
 
 namespace BolaoVille.Data
 {
@@ -44,7 +45,7 @@ namespace BolaoVille.Data
         /// <summary>
         /// Concursos com aposta do participante, do sorteio mais recente para o mais
         /// antigo. O nome vale sem diferença de acentos, maiúsculas e espaços
-        /// (<see cref="ConcursoRepository.NormalizarNome"/>).
+        /// (<see cref="NomeParticipante.Normalizar"/>).
         /// </summary>
         IReadOnlyList<Concurso> ListarDoParticipante(string nome);
 
@@ -163,12 +164,6 @@ namespace BolaoVille.Data
         private static readonly Regex IdValido = new("^[a-z0-9][a-z0-9-]{0,79}$", RegexOptions.Compiled);
         private static readonly Regex ArquivoValido = new("^([a-f0-9]{32})\\.pdf$", RegexOptions.Compiled);
 
-        /// <summary>
-        /// A Caixa corta o nome do pagador em 18 caracteres. A partir deste
-        /// tamanho, o nome do extrato pode ser o começo de um nome maior.
-        /// </summary>
-        internal const int TamanhoNomeCortadoNoExtrato = 15;
-
         private readonly BolaoDbContext _db;
         private readonly IOrigemAlteracao _origem;
 
@@ -184,7 +179,7 @@ namespace BolaoVille.Data
 
         public IReadOnlyList<Concurso> ListarDoParticipante(string nome)
         {
-            var normalizado = NormalizarNome(nome);
+            var normalizado = NomeParticipante.Normalizar(nome);
 
             if (normalizado.Length == 0)
             {
@@ -197,9 +192,7 @@ namespace BolaoVille.Data
         /// <summary>Do sorteio mais recente para o mais antigo; sem data, os cadastrados por último primeiro.</summary>
         private static IReadOnlyList<Concurso> Ordenados(IQueryable<ConcursoEntidade> consulta) =>
             consulta
-                .OrderByDescending(c => c.DataSorteio.HasValue)
-                .ThenByDescending(c => c.DataSorteio)
-                .ThenByDescending(c => c.CriadoEm)
+                .MaisRecentesPrimeiro()
                 .AsEnumerable()
                 .Select(ParaDominio)
                 .ToList();
@@ -223,9 +216,7 @@ namespace BolaoVille.Data
         {
             var slug = _db.Concursos
                 .Where(c => c.Situacao != SituacaoConcurso.Encerrado)
-                .OrderByDescending(c => c.DataSorteio.HasValue)
-                .ThenByDescending(c => c.DataSorteio)
-                .ThenByDescending(c => c.CriadoEm)
+                .MaisRecentesPrimeiro()
                 .Select(c => c.Slug)
                 .FirstOrDefault();
 
@@ -235,9 +226,7 @@ namespace BolaoVille.Data
         public Concurso ObterAtual()
         {
             var slug = _db.Concursos
-                .OrderByDescending(c => c.DataSorteio.HasValue)
-                .ThenByDescending(c => c.DataSorteio)
-                .ThenByDescending(c => c.CriadoEm)
+                .MaisRecentesPrimeiro()
                 .Select(c => c.Slug)
                 .FirstOrDefault();
 
@@ -391,14 +380,16 @@ namespace BolaoVille.Data
         /// <param name="oQue">O que seria alterado (para a mensagem).</param>
         private void GarantirPremioNaoPago(ConcursoEntidade concurso, string oQue)
         {
-            if (_db.LancamentosCarteira.Any(l => l.ConcursoId == concurso.Id && l.Tipo == TipoLancamento.PremioConcurso))
+            if (_db.JaCreditado(concurso.Id, TipoLancamento.PremioConcurso))
             {
-                throw new InvalidOperationException(
-                    $"O prêmio de {concurso.Titulo} já foi lançado nas carteiras, então não dá para alterar {oQue}: " +
-                    "o pagamento ficaria diferente da divisão do prêmio. Se precisar corrigir, use \"Desfazer pagamento\" " +
-                    "(em Pagamento do prêmio), faça a correção e lance o prêmio de novo.");
+                throw PremioJaPago(concurso, oQue);
             }
         }
+
+        private static InvalidOperationException PremioJaPago(ConcursoEntidade concurso, string oQue) => new(
+            $"O prêmio de {concurso.Titulo} já foi lançado nas carteiras, então não dá para alterar {oQue}: " +
+            "o pagamento ficaria diferente da divisão do prêmio. Se precisar corrigir, use \"Desfazer pagamento\" " +
+            "(em Pagamento do prêmio), faça a correção e lance o prêmio de novo.");
 
         /// <summary>Tudo ou nada: veja <see cref="Transacoes.EmTransacao{T}"/>.</summary>
         private T EmTransacao<T>(Func<T> acao) => _db.EmTransacao(acao);
@@ -415,7 +406,7 @@ namespace BolaoVille.Data
 
             return EmTransacao(() =>
             {
-                var concurso = ObterEntidade(id);
+                var concurso = _db.ObterConcurso(id);
                 GarantirAceitaVinculacao(concurso);
 
                 // Duas vinculações ao mesmo tempo (duplo clique, duas abas) esperam uma
@@ -477,12 +468,11 @@ namespace BolaoVille.Data
 
                 var negativos = _db.LancamentosCarteira
                     .Where(l => ids.Contains(l.ParticipanteId))
-                    .GroupBy(l => l.ParticipanteId)
-                    .Select(g => new { ParticipanteId = g.Key, Saldo = g.Sum(l => l.Valor) })
+                    .SaldosPorParticipante()
                     .Where(s => s.Saldo < 0)
                     .AsEnumerable()
                     .Select(s => (Nome: nomes[s.ParticipanteId], s.Saldo))
-                    .OrderBy(s => s.Nome, StringComparer.Create(Cultura, true))
+                    .OrderBy(s => s.Nome, Brasil.OrdemAlfabetica)
                     .ToList();
 
                 return new ResultadoVinculacao(pedidos.Count, total, negativos);
@@ -498,7 +488,7 @@ namespace BolaoVille.Data
 
             EmTransacao(() =>
             {
-                var concurso = ObterEntidade(id);
+                var concurso = _db.ObterConcurso(id);
 
                 if (!concurso.LancaNaCarteira)
                 {
@@ -508,7 +498,7 @@ namespace BolaoVille.Data
 
                 GarantirPremioNaoPago(concurso, "os participantes");
 
-                var normalizado = NormalizarNome(nome);
+                var normalizado = NomeParticipante.Normalizar(nome);
                 var aposta = _db.Apostas.Include(a => a.Participante)
                     .FirstOrDefault(a => a.ConcursoId == concurso.Id && a.Participante.NomeNormalizado == normalizado)
                     ?? throw new InvalidOperationException($"{nome?.Trim()} não está neste concurso. Vincule o participante primeiro.");
@@ -535,19 +525,21 @@ namespace BolaoVille.Data
         /// </summary>
         private void GarantirAceitaVinculacao(ConcursoEntidade concurso)
         {
-            if (!concurso.LancaNaCarteira)
-            {
-                throw new InvalidOperationException("Este concurso é anterior à carteira: os participantes não podem ser vinculados nele.");
-            }
+            var premioPago = _db.JaCreditado(concurso.Id, TipoLancamento.PremioConcurso);
 
-            if (concurso.Situacao == SituacaoConcurso.Encerrado)
+            switch (Concurso.Vinculacao(concurso.LancaNaCarteira, premioPago, concurso.Situacao))
             {
-                throw new InvalidOperationException(
-                    "O concurso está encerrado: o sorteio já aconteceu, então ninguém mais entra nele. " +
-                    "Se precisar corrigir um valor, altere-o na lista de participantes do concurso.");
-            }
+                case BloqueioVinculacao.AnteriorACarteira:
+                    throw new InvalidOperationException("Este concurso é anterior à carteira: os participantes não podem ser vinculados nele.");
 
-            GarantirPremioNaoPago(concurso, "os participantes");
+                case BloqueioVinculacao.PremioPago:
+                    throw PremioJaPago(concurso, "os participantes");
+
+                case BloqueioVinculacao.Encerrado:
+                    throw new InvalidOperationException(
+                        "O concurso está encerrado: o sorteio já aconteceu, então ninguém mais entra nele. " +
+                        "Se precisar corrigir um valor, altere-o na lista de participantes do concurso.");
+            }
         }
 
         /// <summary>Valor apostado pelo participante no concurso; zero se ele não está nele.</summary>
@@ -555,8 +547,8 @@ namespace BolaoVille.Data
 
         public void RemoverParticipante(string id, string nome) => EmTransacao(() =>
         {
-            var normalizado = NormalizarNome(nome);
-            var concurso = ObterEntidade(id);
+            var normalizado = NomeParticipante.Normalizar(nome);
+            var concurso = _db.ObterConcurso(id);
             var participante = _db.Participantes.Where(p => p.NomeNormalizado == normalizado).Select(p => new { p.Id, p.Nome }).FirstOrDefault();
 
             if (participante == null)
@@ -605,10 +597,6 @@ namespace BolaoVille.Data
             _db.SaveChanges();
         }
 
-        private ConcursoEntidade ObterEntidade(string id) =>
-            (IdEhValido(id) ? _db.Concursos.FirstOrDefault(c => c.Slug == id) : null)
-            ?? throw new InvalidOperationException("Concurso não encontrado.");
-
         // ------------------------------------------------------------------
         // Comprovantes
         // ------------------------------------------------------------------
@@ -618,7 +606,7 @@ namespace BolaoVille.Data
         {
             ArgumentNullException.ThrowIfNull(conteudo);
 
-            var concurso = ObterEntidade(id);
+            var concurso = _db.ObterConcurso(id);
             var ordem = _db.Jogos.Where(j => j.ConcursoId == concurso.Id).Max(j => (int?)j.Ordem) ?? 0;
             var numero = string.IsNullOrWhiteSpace(numeroCompra) ? null : numeroCompra.Trim();
 
@@ -704,7 +692,7 @@ namespace BolaoVille.Data
                     return;
                 }
 
-                var concurso = ObterEntidade(id);
+                var concurso = _db.ObterConcurso(id);
 
                 // A chave estrangeira remove em cascata o conteúdo e os jogos lidos do PDF;
                 // os jogos da fila pagos por ele voltam a "não pago". Outro comprovante
@@ -734,9 +722,7 @@ namespace BolaoVille.Data
             _db.Concursos
                 .AsNoTracking()
                 .Where(c => c.Loteria == loteria && c.Situacao != SituacaoConcurso.Encerrado)
-                .OrderByDescending(c => c.DataSorteio.HasValue)
-                .ThenByDescending(c => c.DataSorteio)
-                .ThenByDescending(c => c.CriadoEm)
+                .MaisRecentesPrimeiro()
                 .Select(c => new ConcursoEmAberto(c.Slug, c.Titulo, c.DataSorteio, c.Situacao))
                 .ToList();
 
@@ -761,12 +747,12 @@ namespace BolaoVille.Data
 
         private ResultadoFila AdicionarNaFilaUmaVez(string id, IReadOnlyList<string> jogos)
         {
-            var concurso = ObterEntidade(id);
+            var concurso = _db.ObterConcurso(id);
             var naFila = _db.JogosFila
                 .Where(f => f.ConcursoId == concurso.Id)
                 .Select(f => f.Dezenas)
                 .AsEnumerable()
-                .Select(ChaveJogo)
+                .Select(CombinacaoHelper.ObterChave)
                 .ToHashSet();
             var ordem = _db.JogosFila.Where(f => f.ConcursoId == concurso.Id).Max(f => (int?)f.Ordem) ?? 0;
             var agora = DateTime.UtcNow;
@@ -776,7 +762,7 @@ namespace BolaoVille.Data
             {
                 var dezenas = LerDezenas(jogo)?.OrderBy(d => d).ToArray();
 
-                if (dezenas == null || dezenas.Length == 0 || !naFila.Add(ChaveJogo(dezenas)))
+                if (dezenas == null || dezenas.Length == 0 || !naFila.Add(CombinacaoHelper.ObterChave(dezenas)))
                 {
                     continue;
                 }
@@ -823,13 +809,13 @@ namespace BolaoVille.Data
                 .OrderBy(j => j.Ordem)
                 .Select(j => new { j.Id, j.Dezenas })
                 .AsEnumerable()
-                .GroupBy(j => ChaveJogo(j.Dezenas))
+                .GroupBy(j => CombinacaoHelper.ObterChave(j.Dezenas))
                 .ToDictionary(g => g.Key, g => new Queue<long>(g.Select(j => j.Id)));
             var pagos = 0;
 
             foreach (var item in pendentes)
             {
-                if (livres.TryGetValue(ChaveJogo(item.Dezenas), out var jogos) && jogos.Count > 0)
+                if (livres.TryGetValue(CombinacaoHelper.ObterChave(item.Dezenas), out var jogos) && jogos.Count > 0)
                 {
                     item.JogoId = jogos.Dequeue();
                     pagos++;
@@ -844,9 +830,6 @@ namespace BolaoVille.Data
             return pagos;
         }
 
-        /// <summary>Dezenas em ordem crescente: o mesmo jogo, em qualquer ordem, tem a mesma chave.</summary>
-        private static string ChaveJogo(IEnumerable<int> dezenas) => string.Join(",", dezenas.OrderBy(d => d));
-
         // ------------------------------------------------------------------
         // Prêmios por faixa
         // ------------------------------------------------------------------
@@ -855,7 +838,7 @@ namespace BolaoVille.Data
         {
             ArgumentNullException.ThrowIfNull(valores);
 
-            var concurso = ObterEntidade(id);
+            var concurso = _db.ObterConcurso(id);
             GarantirPremioNaoPago(concurso, "os valores dos prêmios por faixa");
             var existentes = _db.PremiosFaixa.Where(p => p.ConcursoId == concurso.Id).ToList();
 
@@ -993,14 +976,6 @@ namespace BolaoVille.Data
             return texto.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                         .Select(int.Parse)
                         .ToArray();
-        }
-
-        /// <summary>Minúsculas, sem acentos e com espaços simples: "  José  Silva" → "jose silva".</summary>
-        public static string NormalizarNome(string nome)
-        {
-            var decomposto = (nome ?? string.Empty).Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
-            var semAcento = new string(decomposto.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray());
-            return Regex.Replace(semAcento, @"\s+", " ");
         }
     }
 }

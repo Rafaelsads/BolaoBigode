@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = "Histórico de sorteios";
     ViewData["Subtitulo"] = "Resultados oficiais usados nas estatísticas da geração de jogos e na conferência.";
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
     var loteria = Model.Loteria;
     var animais = loteria.Tipo == TipoConcurso.JogoDosAnimais;
     ViewData["Loteria"] = loteria;
@@ -79,7 +79,7 @@
                         <dd class="col-sm-8">
                             @if (Model.UltimaAtualizacao is DateTime quando)
                             {
-                                <text>@quando.AddHours(-3).ToString("dd/MM/yyyy HH:mm", cultura)</text>
+                                <text>@Brasil.DeUtc(quando).ToString("dd/MM/yyyy HH:mm", cultura)</text>
                                 @if (atualizacao != null && !atualizacao.Sucesso)
                                 {
                                     <span class="d-block text-danger">Falhou: @atualizacao.Erro</span>

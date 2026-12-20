@@ -1,3 +1,4 @@
+using BolaoVille.Domain;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -51,7 +52,7 @@ namespace BolaoVille.Services.Extrato
     /// </summary>
     public static class ExtratoCaixaParser
     {
-        private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
+        private static readonly CultureInfo PtBr = Brasil.Cultura;
 
         /// <summary>
         /// data - hora  documento  (histórico + favorecido + CPF)  valor C/D  saldo C/D

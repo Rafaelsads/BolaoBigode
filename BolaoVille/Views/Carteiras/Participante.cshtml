@@ -3,7 +3,7 @@
     var extrato = Model.Extrato;
     ViewData["Title"] = "Carteira de " + extrato.Nome;
     ViewData["Subtitulo"] = "Entradas (PIX, depósitos avulsos, prêmios e créditos) e saídas (apostas e débitos), com o saldo após cada lançamento.";
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
 }
 
 @section PageActions {
@@ -164,7 +164,7 @@
             </div>
             <div class="col-md-3">
                 <label for="novaDescricao" class="form-label small mb-1">Descrição</label>
-                <input id="novaDescricao" name="Novo.Descricao" class="form-control form-control-sm" maxlength="200" placeholder="Ex.: acerto em dinheiro" />
+                <input id="novaDescricao" name="Novo.Descricao" class="form-control form-control-sm" maxlength="@LancamentoCarteira.TamanhoDescricao" placeholder="Ex.: acerto em dinheiro" />
             </div>
             <div class="col-md-2">
                 <button type="submit" class="btn btn-sm btn-outline-primary w-100">

@@ -1,6 +1,7 @@
 using BolaoVille.Data;
 using BolaoVille.Domain;
 using BolaoVille.Domain.Bolao;
+using BolaoVille.Domain.Carteiras;
 using BolaoVille.Services.Bolao;
 using BolaoVille.Services.Extrato;
 using BolaoVille.ViewModels;
@@ -9,7 +10,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 
@@ -213,7 +213,7 @@ namespace BolaoVille.Controllers
                 linha.JaImportadoEm = jaImportados[i];
                 linha.Selecionado = jaImportados[i] == null && (marcarNovos || linha.Selecionado);
                 linha.ParticipanteNovo = !string.IsNullOrWhiteSpace(linha.Participante)
-                    && !cadastrados.Contains(ConcursoRepository.NormalizarNome(linha.Participante));
+                    && !cadastrados.Contains(NomeParticipante.Normalizar(linha.Participante));
             }
         }
 
@@ -243,9 +243,9 @@ namespace BolaoVille.Controllers
                 return $"O valor passa do limite de {ValorMaximo:C}.";
             }
 
-            if (string.IsNullOrWhiteSpace(linha.Participante) || linha.Participante.Trim().Length > ParticipanteRepository.TamanhoMaximoNome)
+            if (string.IsNullOrWhiteSpace(linha.Participante) || linha.Participante.Trim().Length > NomeParticipante.TamanhoMaximo)
             {
-                return $"Informe o nome do participante (até {ParticipanteRepository.TamanhoMaximoNome} caracteres).";
+                return $"Informe o nome do participante (até {NomeParticipante.TamanhoMaximo} caracteres).";
             }
 
             return null;
@@ -288,7 +288,7 @@ namespace BolaoVille.Controllers
             return View(new CarteiraParticipanteViewModel
             {
                 Extrato = extrato,
-                Novo = new LancamentoManualViewModel { ParticipanteId = id, Data = CarteiraRepository.AgoraNoBrasil() }
+                Novo = new LancamentoManualViewModel { ParticipanteId = id, Data = Brasil.Agora() }
             });
         }
 
@@ -308,7 +308,7 @@ namespace BolaoVille.Controllers
             {
                 TempData["Erro"] = valorInvalido
                     ? $"Lançamento não feito: {lido.Errors[0].ErrorMessage}"
-                    : "Confira os dados do lançamento: valor maior que zero, data válida e descrição de até 200 caracteres.";
+                    : $"Confira os dados do lançamento: valor maior que zero, data válida e descrição de até {LancamentoCarteira.TamanhoDescricao} caracteres.";
                 return RedirectToAction(nameof(Participante), new { id = modelo.ParticipanteId });
             }
 
@@ -316,7 +316,7 @@ namespace BolaoVille.Controllers
 
             try
             {
-                _carteiras.LancarManual(modelo.ParticipanteId, modelo.Data ?? CarteiraRepository.AgoraNoBrasil(), modelo.Descricao, valor);
+                _carteiras.LancarManual(modelo.ParticipanteId, modelo.Data ?? Brasil.Agora(), modelo.Descricao, valor);
                 TempData["Mensagem"] = (modelo.Entrada ? "Crédito" : "Débito") + $" de {Math.Abs(valor):C} lançado.";
 
                 var saldo = _carteiras.ObterSaldo(modelo.ParticipanteId);
@@ -379,10 +379,7 @@ namespace BolaoVille.Controllers
                 return NotFound();
             }
 
-            var oficial = concurso.NumeroConcurso.HasValue
-                ? _resultadosOficiais.ObterConcurso(concurso.Loteria, concurso.NumeroConcurso.Value)
-                : null;
-            var conferencia = _servico.Conferir(concurso, oficial).Conferencia;
+            var conferencia = _servico.Conferir(concurso, _resultadosOficiais.ObterDoConcurso(concurso)).Conferencia;
             var impedimento = ConcursoService.ImpedimentoPagamentoPremio(concurso, conferencia);
 
             if (impedimento != null)
@@ -403,7 +400,7 @@ namespace BolaoVille.Controllers
             try
             {
                 var saldos = ConcursoService.CalcularPremios(concurso);
-                var cultura = CultureInfo.GetCultureInfo("pt-BR");
+                var cultura = Brasil.Cultura;
                 var descricao = $"Rateio do prêmio de {concurso.Premio.ToString("C", cultura)} " +
                     $"({(concurso.PercentualParticipantes / 100m).ToString("P0", cultura)} aos participantes)";
                 var pagamento = _carteiras.LancarPremios(concurso.Id, saldos.ToDictionary(s => s.Nome, s => s.Valor), descricao);
@@ -475,7 +472,7 @@ namespace BolaoVille.Controllers
             }
 
             var impedimento = ConcursoService.ImpedimentoDistribuicaoReserva(
-                concurso, _carteiras.ObterPagamentoPremio(concurso.Id) != null, ProximoConcursoViewModel.HojeNoBrasil());
+                concurso, _carteiras.ObterPagamentoPremio(concurso.Id) != null, Brasil.Hoje());
             var fundo = ConcursoService.FundoReserva(concurso);
             var gasto = despesas ?? 0m;
             var descricao = descricaoDespesas?.Trim();
@@ -543,6 +540,6 @@ namespace BolaoVille.Controllers
         }
 
         private IActionResult VoltarAoConcurso(string concursoId, string cartao = "pagamento-premio") =>
-            Redirect(Url.Action("Editar", "Admin", new { id = concursoId }) + "#" + cartao);
+            RedirectToAction(nameof(AdminController.Editar), "Admin", new { id = concursoId }, cartao);
     }
 }

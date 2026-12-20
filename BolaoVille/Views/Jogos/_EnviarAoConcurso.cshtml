@@ -2,7 +2,7 @@
 @{
     var jogos = Model.Jogo.JogosDaSorte ?? new List<string>();
     var concursos = Model.ConcursosEmAberto;
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
 
     string Rotulo(BolaoVille.Data.ConcursoEmAberto concurso)
     {

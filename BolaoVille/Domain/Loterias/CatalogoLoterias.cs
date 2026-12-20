@@ -73,6 +73,15 @@ namespace BolaoVille.Domain.Loterias
 
         public static bool Existe(TipoConcurso tipo) => Loterias.ContainsKey(tipo);
 
+        /// <summary>A modalidade; <c>null</c> quando ela não existe no catálogo.</summary>
+        public static Loteria ObterOuNulo(TipoConcurso tipo) => Loterias.GetValueOrDefault(tipo);
+
+        /// <summary>Nome da modalidade ("Mega-Sena"); o do código quando ela não existe no catálogo.</summary>
+        public static string NomeDe(TipoConcurso tipo) => ObterOuNulo(tipo)?.Nome ?? tipo.ToString();
+
+        /// <summary>Se os jogos da modalidade são conferidos com o resultado (o Jogo dos Animais não é).</summary>
+        public static bool PermiteConferencia(TipoConcurso tipo) => ObterOuNulo(tipo)?.PermiteConferencia == true;
+
         /// <summary>Classes CSS das cores da modalidade; vazio quando ela não existe no catálogo.</summary>
         public static string ClasseCss(TipoConcurso tipo) =>
             Loterias.TryGetValue(tipo, out var loteria) ? loteria.ClasseCss : string.Empty;

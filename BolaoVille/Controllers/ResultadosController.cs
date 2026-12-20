@@ -1,4 +1,5 @@
 using BolaoVille.Data;
+using BolaoVille.Domain;
 using BolaoVille.Domain.Loterias;
 using BolaoVille.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -45,7 +46,7 @@ namespace BolaoVille.Controllers
                 ? modelo.Pagina.Itens[0].Numero
                 : _resultados.Listar(loteria, 1, 1).Itens.FirstOrDefault()?.Numero ?? 0;
             modelo.Proximo = ProximoConcursoViewModel.Criar(
-                _resultados.ListarProximos().FirstOrDefault(p => p.Loteria == loteria), ultimo, ProximoConcursoViewModel.HojeNoBrasil());
+                _resultados.ListarProximos().FirstOrDefault(p => p.Loteria == loteria), ultimo, Brasil.Hoje());
 
             return View(modelo);
         }

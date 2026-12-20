@@ -1,6 +1,6 @@
 using BolaoVille.Domain.Bolao;
+using BolaoVille.Domain.Jogos;
 using BolaoVille.Domain.Loterias;
-using BolaoVille.Services.Geracao;
 using BolaoVille.Services.Resultados;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -80,6 +80,17 @@ namespace BolaoVille.Data
 
     public static class ResultadosOficiaisDosConcursos
     {
+        /// <summary>
+        /// Resultado oficial de um concurso do bolão, pelo nº da Caixa; <c>null</c>
+        /// quando o concurso não tem o nº ou ele não está no histórico.
+        /// </summary>
+        public static ConcursoOficial ObterDoConcurso(this IResultadosOficiais resultados, Concurso concurso)
+        {
+            ArgumentNullException.ThrowIfNull(resultados);
+
+            return concurso?.NumeroConcurso is int numero ? resultados.ObterConcurso(concurso.Loteria, numero) : null;
+        }
+
         /// <summary>
         /// Resultado oficial de cada concurso do bolão que tem o nº da Caixa, numa
         /// consulta por modalidade, pelo identificador do concurso. Os que não estão

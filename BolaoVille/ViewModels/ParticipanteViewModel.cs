@@ -78,13 +78,13 @@ namespace BolaoVille.ViewModels
             ArgumentNullException.ThrowIfNull(concursos);
             ArgumentNullException.ThrowIfNull(servico);
 
-            var normalizado = ConcursoRepository.NormalizarNome(nome);
+            var normalizado = NomeParticipante.Normalizar(nome);
             var linhas = new List<ParticipacaoNoConcurso>();
             string nomeCadastro = null;
 
             foreach (var concurso in concursos)
             {
-                var participante = concurso.Participantes.FirstOrDefault(p => ConcursoRepository.NormalizarNome(p.Nome) == normalizado);
+                var participante = concurso.Participantes.FirstOrDefault(p => NomeParticipante.Normalizar(p.Nome) == normalizado);
 
                 if (participante == null)
                 {
@@ -135,7 +135,7 @@ namespace BolaoVille.ViewModels
                 return (0, OrigemPremio.SemConferencia);
             }
 
-            var parte = Math.Round(conferencia.TotalPremio * concurso.PercentualRelativo(participante) / 100m, 2, MidpointRounding.ToZero);
+            var parte = concurso.ParteDoPremio(participante, conferencia.TotalPremio);
             return (parte, conferencia.PossuiValoresIndefinidos ? OrigemPremio.AConfirmar : OrigemPremio.Ganho);
         }
     }
@@ -168,6 +168,6 @@ namespace BolaoVille.ViewModels
 
         /// <summary>O termo tem pelo menos <see cref="MinimoLetras"/> letras ou números (espaços não contam).</summary>
         public static bool PodeProcurar(string termo) =>
-            ConcursoRepository.NormalizarNome(termo).Count(c => c != ' ') >= MinimoLetras;
+            NomeParticipante.Normalizar(termo).Count(c => c != ' ') >= MinimoLetras;
     }
 }

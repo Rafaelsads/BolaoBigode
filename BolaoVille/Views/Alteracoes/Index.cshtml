@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Registro de alterações";
     ViewData["Subtitulo"] = "O que foi alterado em concursos, PIX, participantes, saldos, prêmios e carteiras, com data, hora e o IP de quem alterou.";
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
     var pagina = Model.Pagina;
     var filtro = Model.Concurso?.Id;
     const int LimiteDetalhe = 160;

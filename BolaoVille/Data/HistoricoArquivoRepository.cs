@@ -1,5 +1,5 @@
-﻿using BolaoVille.Domain.Loterias;
-using BolaoVille.Services.Geracao;
+﻿using BolaoVille.Domain.Jogos;
+using BolaoVille.Domain.Loterias;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

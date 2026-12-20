@@ -2,7 +2,7 @@
 @{
     ViewData["Title"] = "Conferir PIX do extrato";
     ViewData["Subtitulo"] = "Marque os PIX que entram na carteira de cada participante. Nome e valor podem ser corrigidos antes de importar.";
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
     var selecionaveis = Model.Linhas.Count(l => l.JaImportadoEm == null);
     var novos = Model.Linhas.Count(l => l.JaImportadoEm == null && l.ParticipanteNovo);
 }

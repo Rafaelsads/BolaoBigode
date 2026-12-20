@@ -1,3 +1,5 @@
+using BolaoVille.Data;
+using BolaoVille.Domain;
 using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Conferencia;
 using BolaoVille.Domain.Loterias;
@@ -34,11 +36,7 @@ namespace BolaoVille.ViewModels
         /// </param>
         public static ConcursoViewModel Criar(Concurso concurso, ConcursoService servico, Data.IResultadosOficiais resultados = null)
         {
-            var encontrado = concurso.NumeroConcurso.HasValue && resultados != null
-                ? resultados.ObterConcurso(concurso.Loteria, concurso.NumeroConcurso.Value)
-                : null;
-
-            return CriarComOficial(concurso, servico, encontrado);
+            return CriarComOficial(concurso, servico, resultados?.ObterDoConcurso(concurso));
         }
 
         /// <param name="encontrado">
@@ -64,7 +62,7 @@ namespace BolaoVille.ViewModels
                 ResultadoOficial = oficial,
                 RateioOficial = ConcursoService.RateioValePara(concurso, encontrado),
                 Participantes = concurso.Participantes
-                    .OrderBy(p => p.Nome, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true))
+                    .OrderBy(p => p.Nome, Brasil.OrdemAlfabetica)
                     .Select(p => new LinhaParticipante(
                         p.Nome,
                         p.ValorApostado,
@@ -204,8 +202,7 @@ namespace BolaoVille.ViewModels
             concurso != null
             && concurso.Jogos.Count > 0
             && !string.IsNullOrWhiteSpace(concurso.Resultado)
-            && CatalogoLoterias.Existe(concurso.Loteria)
-            && CatalogoLoterias.Obter(concurso.Loteria).PermiteConferencia;
+            && CatalogoLoterias.PermiteConferencia(concurso.Loteria);
 
         public static ConcursoFormViewModel De(Concurso c) => new()
         {
@@ -364,7 +361,7 @@ namespace BolaoVille.ViewModels
         public decimal ValorConferencia => Concurso.Premio * PercentualConferencia / 100m;
 
         /// <summary>Quando a planilha foi montada, no horário de Brasília (sem horário de verão desde 2019).</summary>
-        public DateTime GeradaEm { get; init; } = DateTime.UtcNow.AddHours(-3);
+        public DateTime GeradaEm { get; init; } = Brasil.DeUtc(DateTime.UtcNow);
     }
 
     /// <summary>

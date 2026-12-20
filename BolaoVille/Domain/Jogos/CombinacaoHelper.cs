@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 
-namespace BolaoVille.Services.Geracao
+namespace BolaoVille.Domain.Jogos
 {
     /// <summary>
     /// Centraliza a normalização das combinações para que a comparação entre

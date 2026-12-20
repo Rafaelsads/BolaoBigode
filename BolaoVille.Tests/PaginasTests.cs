@@ -1,3 +1,4 @@
+using BolaoVille.Domain;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
@@ -81,7 +82,7 @@ public sealed class PaginasTests : IDisposable
         new($"/Admin/Editar/{Aberto}", "Davi Avulso"),
         new($"/Admin/Editar/{Encerrado}", "Bruno Teste"),
         new($"/Admin/VincularParticipantes/{Aberto}", "Bruno Teste"),
-        new($"/Admin/VincularParticipantes/{Encerrado}", "O concurso está encerrado"),
+        new($"/Admin/VincularParticipantes/{Encerrado}", "já foi lançado nas carteiras"),
         new("/Carteiras", "Importar PIX do extrato"),
         new("/Participantes", "Eva Exemplo de Sou"),
         new($"/Participantes/Editar/{_ana}", "Ana Exemplo"),
@@ -305,7 +306,7 @@ public sealed class PaginasTests : IDisposable
         using var cliente = NovoCliente();
 
         // Sorteio em 01/12/2026: reclamações até 31/12/2026 (cláusula 14); depois, valores aceitos.
-        var acabou = ProximoConcursoViewModel.HojeNoBrasil() > new DateOnly(2026, 12, 31);
+        var acabou = Brasil.Hoje() > new DateOnly(2026, 12, 31);
 
         var encerrado = await cliente.GetStringAsync($"/Concursos/Detalhe/{Encerrado}");
         Assert.Contains(acabou ? "Valores aceitos" : "Reclamações até 31/12/2026", encerrado);
@@ -429,7 +430,7 @@ public sealed class PaginasTests : IDisposable
 
         // No concurso encerrado em 01/12/2026, o fundo espera o fim do prazo (31/12/2026).
         var natal = Texto(await cliente.GetStringAsync($"/Admin/Editar/{Encerrado}"));
-        Assert.Contains(ProximoConcursoViewModel.HojeNoBrasil() > new DateOnly(2026, 12, 31)
+        Assert.Contains(Brasil.Hoje() > new DateOnly(2026, 12, 31)
             ? "Distribuir fundo de reserva"
             : "O fundo de reserva pode ser distribuído a partir de 01/01/2027", natal);
     }
@@ -867,9 +868,9 @@ public sealed class PaginasTests : IDisposable
         Assert.DoesNotContain(Concursos(r => r.Obter(Aberto)).Participantes, p => p.Nome == "Bruno Teste");
         Assert.Equal(1.27m, Carteiras(r => r.ObterSaldo(bruno)));
 
-        // No concurso encerrado, a tela avisa e não deixa vincular.
+        // No concurso encerrado e com o prêmio pago, a tela avisa e não deixa vincular.
         var encerrado = Texto(await cliente.GetStringAsync($"/Admin/VincularParticipantes/{Encerrado}"));
-        Assert.Contains("O concurso está encerrado", encerrado);
+        Assert.Contains("já foi lançado nas carteiras", encerrado);
         Assert.DoesNotContain("Vincular ao concurso", encerrado);
     }
 

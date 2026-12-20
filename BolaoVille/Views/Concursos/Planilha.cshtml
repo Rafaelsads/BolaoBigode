@@ -1,7 +1,7 @@
 @model BolaoVille.ViewModels.PlanilhaViewModel
 @{
     var c = Model.Concurso;
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
     ViewData["Title"] = "Planilha · " + c.Titulo;
     ViewData["Subtitulo"] = c.Nome + (c.DataSorteio.HasValue ? " · sorteio em " + c.DataSorteio.Value.ToString("dd/MM/yyyy", cultura) : null);
 }

@@ -47,9 +47,7 @@ namespace BolaoVille.Services.Geracao
         {
             _configuracao = configuracao ?? throw new ArgumentNullException(nameof(configuracao));
             _random = random ?? Random.Shared;
-            _nomeLoteria = CatalogoLoterias.Existe(configuracao.TipoConcurso)
-                ? CatalogoLoterias.Obter(configuracao.TipoConcurso).Nome
-                : "loteria";
+            _nomeLoteria = CatalogoLoterias.ObterOuNulo(configuracao.TipoConcurso)?.Nome ?? "loteria";
             _dezenaMinima = configuracao.DezenaMinimaPossivel;
             _dezenaMaxima = configuracao.DezenaMaximaPossivel;
             _dezenasPorJogo = configuracao.QuantidadeDezenasJogoMaximoNumerosEscolher;

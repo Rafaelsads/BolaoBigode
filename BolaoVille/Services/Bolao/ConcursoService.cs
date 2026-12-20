@@ -7,8 +7,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text;
-using System.Text.RegularExpressions;
 
 namespace BolaoVille.Services.Bolao
 {
@@ -28,9 +26,7 @@ namespace BolaoVille.Services.Bolao
         /// </summary>
         public static string CriarId(string titulo, IEnumerable<string> existentes)
         {
-            var decomposto = (titulo ?? string.Empty).ToLowerInvariant().Normalize(NormalizationForm.FormD);
-            var semAcento = new string(decomposto.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray());
-            var baseId = Regex.Replace(semAcento, "[^a-z0-9]+", "-").Trim('-');
+            var baseId = Textos.ParaUrl(titulo);
 
             if (baseId.Length == 0)
             {
@@ -166,9 +162,9 @@ namespace BolaoVille.Services.Bolao
             }
 
             return concurso.Participantes
-                .Select(p => new PremioParticipante(p.Nome, Math.Round(concurso.PremioEstimado(p), 2, MidpointRounding.ToZero)))
+                .Select(p => new PremioParticipante(p.Nome, concurso.ParteDoPremio(p, concurso.Premio)))
                 .Where(s => s.Valor > 0)
-                .OrderBy(s => s.Nome, StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true))
+                .OrderBy(s => s.Nome, Brasil.OrdemAlfabetica)
                 .ToList();
         }
 
@@ -179,7 +175,7 @@ namespace BolaoVille.Services.Bolao
         public static decimal FundoReserva(Concurso concurso)
         {
             ArgumentNullException.ThrowIfNull(concurso);
-            return Math.Max(0, Math.Round(concurso.PremioReserva, 2, MidpointRounding.ToZero));
+            return Math.Max(0, Concurso.TruncarNoCentavo(concurso.PremioReserva));
         }
 
         /// <summary>
@@ -200,9 +196,9 @@ namespace BolaoVille.Services.Bolao
             }
 
             return concurso.Participantes
-                .Select(p => new PremioParticipante(p.Nome, Math.Round(valor * p.ValorApostado / baseRateio, 2, MidpointRounding.ToZero)))
+                .Select(p => new PremioParticipante(p.Nome, Concurso.TruncarNoCentavo(valor * p.ValorApostado / baseRateio)))
                 .Where(s => s.Valor > 0)
-                .OrderBy(s => s.Nome, StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true))
+                .OrderBy(s => s.Nome, Brasil.OrdemAlfabetica)
                 .ToList();
         }
 
@@ -215,7 +211,7 @@ namespace BolaoVille.Services.Bolao
         public static string ImpedimentoDistribuicaoReserva(Concurso concurso, bool premioPago, DateOnly hoje)
         {
             ArgumentNullException.ThrowIfNull(concurso);
-            var cultura = CultureInfo.GetCultureInfo("pt-BR");
+            var cultura = Brasil.Cultura;
 
             if (concurso.Situacao != SituacaoConcurso.Encerrado)
             {
@@ -270,7 +266,7 @@ namespace BolaoVille.Services.Bolao
                 return null;
             }
 
-            var cultura = CultureInfo.GetCultureInfo("pt-BR");
+            var cultura = Brasil.Cultura;
 
             if (conferencia.TotalPremio <= 0)
             {
@@ -299,7 +295,7 @@ namespace BolaoVille.Services.Bolao
         public (ConferenciaResultado Conferencia, string Erro) Conferir(Concurso concurso, ConcursoOficial oficial = null)
         {
             if (concurso == null || string.IsNullOrWhiteSpace(concurso.Resultado) || concurso.Jogos.Count == 0
-                || !CatalogoLoterias.Existe(concurso.Loteria) || !CatalogoLoterias.Obter(concurso.Loteria).PermiteConferencia)
+                || !CatalogoLoterias.PermiteConferencia(concurso.Loteria))
             {
                 return (null, null);
             }

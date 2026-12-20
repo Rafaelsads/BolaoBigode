@@ -6,7 +6,7 @@
 @{
     ViewData["Title"] = "Conferir resultado";
     ViewData["Subtitulo"] = "Os jogos de cada concurso do bolão conferidos com o resultado do sorteio e os prêmios ganhos.";
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var cultura = Brasil.Cultura;
     string Moeda(decimal valor) => valor.ToString("C", cultura);
     string Pct(decimal valor) => (valor / 100m).ToString("P2", cultura);
     string PctCurto(decimal valor) => valor.ToString("0.##", cultura) + "%";

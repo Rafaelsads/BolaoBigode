@@ -1,3 +1,4 @@
+using BolaoVille.Domain;
 using BolaoVille.Domain.Bolao;
 using System;
 using System.Collections.Generic;
@@ -12,7 +13,7 @@ namespace BolaoVille.ViewModels
 
         public IReadOnlyList<GrupoDeCadastros> Duplicados { get; init; } = Array.Empty<GrupoDeCadastros>();
 
-        private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("pt-BR");
+        private static readonly CultureInfo Cultura = Brasil.Cultura;
 
         /// <summary>
         /// Concursos, último concurso, valor apostado e carteira de um cadastro: o
