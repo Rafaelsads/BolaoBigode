@@ -9,7 +9,7 @@
 }
 
 @section PageActions {
-    <a class="btn btn-sm btn-outline-secondary" asp-action="Editar" asp-route-id="@concurso.Id" asp-fragment="participantes">
+    <a class="btn btn-sm btn-outline-secondary" asp-controller="Admin" asp-action="Editar" asp-route-id="@concurso.Id" asp-fragment="participantes">
         <i class="bi bi-arrow-left" aria-hidden="true"></i>
         Voltar ao concurso
     </a>

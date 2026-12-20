@@ -91,7 +91,7 @@
                             }
                         </dd>
                     </dl>
-                    <form asp-controller="Admin" asp-action="AtualizarResultados" asp-route-loteria="@loteria.Tipo" method="post" data-bb-processar>
+                    <form asp-controller="HistoricoSorteios" asp-action="AtualizarResultados" asp-route-loteria="@loteria.Tipo" method="post" data-bb-processar>
                         <button type="submit" class="btn btn-primary">
                             <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
                             Atualizar agora
@@ -113,7 +113,7 @@
             </div>
         }
 
-        <form asp-controller="Admin" asp-action="ImportarResultados" asp-route-loteria="@loteria.Tipo" method="post"
+        <form asp-controller="HistoricoSorteios" asp-action="ImportarResultados" asp-route-loteria="@loteria.Tipo" method="post"
               enctype="multipart/form-data" class="bb-card mb-4" data-bb-processar>
             <div class="bb-card__header">
                 <h2 class="bb-card__titulo">
@@ -137,7 +137,7 @@
             </div>
         </form>
 
-        <form asp-controller="Admin" asp-action="AdicionarSorteio" method="post" class="bb-card" data-bb-processar>
+        <form asp-controller="HistoricoSorteios" asp-action="AdicionarSorteio" method="post" class="bb-card" data-bb-processar>
             <div class="bb-card__header">
                 <h2 class="bb-card__titulo">
                     <i class="bi bi-plus-circle" aria-hidden="true"></i>
@@ -235,7 +235,7 @@
                     @* Nas modalidades com API, a atualização recolocaria o concurso removido. *@
                     if (!loteria.TemApi)
                     {
-                    <form asp-controller="Admin" asp-action="RemoverUltimoSorteio" asp-route-loteria="@loteria.Tipo" method="post"
+                    <form asp-controller="HistoricoSorteios" asp-action="RemoverUltimoSorteio" asp-route-loteria="@loteria.Tipo" method="post"
                           class="mt-3" data-bb-confirmar="Remover o sorteio mais recente (#@Model.Recentes[0].Sequencia) do histórico da @loteria.Nome?">
                         <button type="submit" class="btn btn-sm btn-outline-danger">
                             <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>

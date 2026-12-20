@@ -157,7 +157,7 @@
                             <p class="small text-success mb-0 mt-2">
                                 <i class="bi bi-check-circle" aria-hidden="true"></i>
                                 Este resultado já está no
-                                <a asp-action="Historico" asp-route-loteria="@Model.Loteria">histórico de sorteios</a>.
+                                <a asp-controller="HistoricoSorteios" asp-action="Historico" asp-route-loteria="@Model.Loteria">histórico de sorteios</a>.
                             </p>
                         }
                         else
@@ -170,7 +170,7 @@
                                 Usa o número do concurso e a data acima.
                                 <span data-bb-so-loteria="@TipoConcurso.DuplaSena" data-bb-so-loteria-campo="#Loteria" hidden="@(Model.Loteria != TipoConcurso.DuplaSena)">
                                     Na Dupla Sena, inclua os dois sorteios na tela
-                                    <a asp-action="Historico" asp-route-loteria="@TipoConcurso.DuplaSena">Histórico de sorteios</a>.
+                                    <a asp-controller="HistoricoSorteios" asp-action="Historico" asp-route-loteria="@TipoConcurso.DuplaSena">Histórico de sorteios</a>.
                                 </span>
                             </p>
                             <span asp-validation-for="IncluirNoHistorico" class="text-danger small"></span>
@@ -320,8 +320,8 @@
         @if (atual?.Fila.Any(f => !f.Pago) == true)
         {
             @* Os botões da fila ficam dentro do formulário principal e apontam para estes pelo atributo form. *@
-            <form id="form-remover-fila" asp-controller="Admin" asp-action="RemoverDaFila" asp-route-id="@Model.Id" method="post" hidden></form>
-            <form id="form-remover-nao-pagos" asp-controller="Admin" asp-action="RemoverNaoPagosDaFila" asp-route-id="@Model.Id" method="post" hidden
+            <form id="form-remover-fila" asp-controller="JogosDoConcurso" asp-action="RemoverDaFila" asp-route-id="@Model.Id" method="post" hidden></form>
+            <form id="form-remover-nao-pagos" asp-controller="JogosDoConcurso" asp-action="RemoverNaoPagosDaFila" asp-route-id="@Model.Id" method="post" hidden
                   data-bb-confirmar="Tirar da fila os @atual.Fila.Count(f => !f.Pago) jogo(s) ainda não pagos?"></form>
         }
     </div>
@@ -378,7 +378,7 @@
                             Os PIX do extrato entram na <a asp-controller="Carteiras" asp-action="Index" asp-fragment="importar-pix">carteira</a>
                             de cada participante. Aqui você escolhe quanto do saldo de cada um entra neste concurso: o valor sai da carteira como aposta.
                         </p>
-                        <a class="btn btn-primary" asp-action="VincularParticipantes" asp-route-id="@Model.Id">
+                        <a class="btn btn-primary" asp-controller="ParticipantesDoConcurso" asp-action="VincularParticipantes" asp-route-id="@Model.Id">
                             <i class="bi bi-person-check" aria-hidden="true"></i>
                             Vincular participantes
                         </a>
@@ -575,7 +575,7 @@
                     </h2>
                 </div>
                 <div class="bb-card__body">
-                    <form asp-controller="Admin" asp-action="EnviarComprovante" asp-route-id="@Model.Id"
+                    <form asp-controller="JogosDoConcurso" asp-action="EnviarComprovante" asp-route-id="@Model.Id"
                           method="post" enctype="multipart/form-data" data-bb-processar>
                         <label for="arquivoPdf" class="form-label">Arquivo PDF</label>
                         <input type="file" id="arquivoPdf" name="arquivo" class="form-control" accept="application/pdf,.pdf" required />
@@ -606,7 +606,7 @@
                                             </span>
                                         </span>
                                     </a>
-                                    <form asp-controller="Admin" asp-action="ExcluirComprovante" asp-route-id="@Model.Id"
+                                    <form asp-controller="JogosDoConcurso" asp-action="ExcluirComprovante" asp-route-id="@Model.Id"
                                           asp-route-arquivo="@comprovante.Arquivo" method="post"
                                           data-bb-confirmar="Remover o comprovante @comprovante.NomeOriginal e os @comprovante.QuantidadeJogos jogo(s) lidos dele?">
                                         <button type="submit" class="btn btn-sm btn-outline-danger" title="Remover">
@@ -626,7 +626,7 @@
                                 @atual.JogosSemComprovante jogo(s) foram digitados antes da leitura dos comprovantes e não
                                 vêm de nenhum PDF. Depois de enviar os comprovantes, remova-os para não contar em dobro.
                             </p>
-                            <form asp-controller="Admin" asp-action="RemoverJogosSemComprovante" asp-route-id="@Model.Id" method="post"
+                            <form asp-controller="JogosDoConcurso" asp-action="RemoverJogosSemComprovante" asp-route-id="@Model.Id" method="post"
                                   data-bb-confirmar="Remover os @atual.JogosSemComprovante jogo(s) sem comprovante?">
                                 <button type="submit" class="btn btn-sm btn-outline-danger">
                                     <i class="bi bi-trash" aria-hidden="true"></i>
@@ -797,7 +797,7 @@
             </span>
             @if (atual.LancaNaCarteira && !Model.PremioPago && atual.Situacao != SituacaoConcurso.Encerrado)
             {
-                <a class="btn btn-sm btn-primary" asp-action="VincularParticipantes" asp-route-id="@Model.Id">
+                <a class="btn btn-sm btn-primary" asp-controller="ParticipantesDoConcurso" asp-action="VincularParticipantes" asp-route-id="@Model.Id">
                     <i class="bi bi-person-check" aria-hidden="true"></i>
                     Vincular participantes
                 </a>
@@ -886,7 +886,7 @@
                                     <td class="text-end text-nowrap">
                                         @if (editaValores)
                                         {
-                                            <form id="@formId" asp-controller="Admin" asp-action="AlterarValorParticipante" asp-route-id="@Model.Id" method="post" class="d-inline">
+                                            <form id="@formId" asp-controller="ParticipantesDoConcurso" asp-action="AlterarValorParticipante" asp-route-id="@Model.Id" method="post" class="d-inline">
                                                 <input type="hidden" name="nome" value="@p.Nome" />
                                                 <button type="submit" class="btn btn-sm btn-outline-primary" title="Salvar o valor de @p.Nome">
                                                     <i class="bi bi-check-lg" aria-hidden="true"></i><span class="visually-hidden">Salvar</span>
@@ -895,7 +895,7 @@
                                         }
                                         @if (!Model.PremioPago)
                                         {
-                                            <form asp-controller="Admin" asp-action="RemoverParticipante" asp-route-id="@Model.Id" method="post" class="d-inline"
+                                            <form asp-controller="ParticipantesDoConcurso" asp-action="RemoverParticipante" asp-route-id="@Model.Id" method="post" class="d-inline"
                                                   data-bb-confirmar="@(atual.LancaNaCarteira
                                                       ? $"Tirar {p.Nome} do concurso? Os {p.ValorApostado.ToString("C", cultura)} voltam para a carteira."
                                                       : $"Remover {p.Nome} do concurso (inclusive os PIX dele)?")">

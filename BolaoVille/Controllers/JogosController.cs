@@ -118,13 +118,13 @@ namespace BolaoVille.Controllers
             if (concurso.Loteria != tipoConcurso)
             {
                 TempData["Erro"] = $"O concurso {concurso.Titulo} é da {loteria.Nome}; os jogos não foram enviados.";
-                return RedirectToAction("Editar", "Admin", new { id = concurso.Id });
+                return this.VoltarAoConcurso(concurso.Id);
             }
 
             if (concurso.Situacao == SituacaoConcurso.Encerrado)
             {
                 TempData["Erro"] = $"O concurso {concurso.Titulo} está encerrado; os jogos não foram enviados.";
-                return RedirectToAction("Editar", "Admin", new { id = concurso.Id });
+                return this.VoltarAoConcurso(concurso.Id);
             }
 
             List<string> lidos;
@@ -136,7 +136,7 @@ namespace BolaoVille.Controllers
             {
                 _logger.LogWarning("Jogos inválidos enviados à fila: {Mensagem}", ex.Message);
                 TempData["Erro"] = "Os jogos não foram enviados: " + ex.Message;
-                return RedirectToAction("Editar", "Admin", new { id = concurso.Id });
+                return this.VoltarAoConcurso(concurso.Id);
             }
 
             if (lidos.Count == 0 || lidos.Count > MaximoJogosPorEnvio)
@@ -144,7 +144,7 @@ namespace BolaoVille.Controllers
                 TempData["Erro"] = lidos.Count == 0
                     ? "Nenhum jogo para enviar. Gere os números e envie de novo."
                     : $"Envie no máximo {MaximoJogosPorEnvio} jogos de uma vez.";
-                return RedirectToAction("Editar", "Admin", new { id = concurso.Id });
+                return this.VoltarAoConcurso(concurso.Id);
             }
 
             var resultado = _concursos.AdicionarNaFila(concurso.Id, lidos);
@@ -162,7 +162,7 @@ namespace BolaoVille.Controllers
             }
 
             TempData["Mensagem"] = mensagem;
-            return RedirectToAction(nameof(AdminController.Editar), "Admin", new { id = concurso.Id }, "jogos-fila");
+            return this.VoltarAoConcurso(concurso.Id, "jogos-fila");
         }
 
         [HttpGet]

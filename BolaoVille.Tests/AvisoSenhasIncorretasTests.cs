@@ -13,7 +13,7 @@ public class AvisoSenhasIncorretasTests
     [Fact]
     public void Uma_tentativa_mostra_o_ip_e_o_horario_de_brasilia()
     {
-        var aviso = AdminController.AvisoSenhasIncorretas(new[] { Tentativa(11, "203.0.113.7") });
+        var aviso = AcessoController.AvisoSenhasIncorretas(new[] { Tentativa(11, "203.0.113.7") });
 
         Assert.StartsWith("1 tentativa de entrar com senha incorreta desde a última entrada (a mais recente em 19/12/2026 08:30, do IP 203.0.113.7).", aviso);
     }
@@ -21,7 +21,7 @@ public class AvisoSenhasIncorretasTests
     [Fact]
     public void Varias_de_ips_diferentes_dizem_quantos_ips()
     {
-        var aviso = AdminController.AvisoSenhasIncorretas(new[] { Tentativa(12, "203.0.113.7"), Tentativa(11, "198.51.100.2"), Tentativa(10, null) });
+        var aviso = AcessoController.AvisoSenhasIncorretas(new[] { Tentativa(12, "203.0.113.7"), Tentativa(11, "198.51.100.2"), Tentativa(10, null) });
 
         Assert.StartsWith("3 tentativas de entrar com senha incorreta desde a última entrada (a mais recente em 19/12/2026 09:30, de 2 IPs diferentes).", aviso);
     }

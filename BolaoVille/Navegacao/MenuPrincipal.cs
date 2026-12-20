@@ -33,7 +33,7 @@ namespace BolaoVille.Navegacao
                 itens.Add(Item(GrupoAdmin, "Carteiras", "bi-wallet2", "Carteiras", "Index"));
                 itens.Add(Item(GrupoAdmin, "Participantes", "bi-people", "Participantes", "Index"));
                 itens.Add(Item(GrupoAdmin, "Registro de alterações", "bi-journal-text", "Alteracoes", "Index"));
-                itens.Add(Item(GrupoAdmin, "Histórico de sorteios", "bi-clock-history", "Admin", "Historico"));
+                itens.Add(Item(GrupoAdmin, "Histórico de sorteios", "bi-clock-history", "HistoricoSorteios", "Historico"));
                 itens.Add(Item(GrupoAdmin, "Transformar string", "bi-arrow-left-right", "Ferramentas", "TransformarString"));
                 itens.AddRange(CatalogoLoterias.Todas.Select(ItemLoteria));
             }
@@ -77,6 +77,12 @@ namespace BolaoVille.Navegacao
         {
             var rota = contexto.RouteData.Values;
             var controllerAtual = rota["controller"]?.ToString() ?? string.Empty;
+
+            // As partes da tela do concurso (participantes, jogos) acendem "Gerenciar concursos".
+            if (controllerAtual is "ParticipantesDoConcurso" or "JogosDoConcurso")
+            {
+                controllerAtual = "Admin";
+            }
             var actionAtual = rota["action"]?.ToString() ?? string.Empty;
             var tipoAtual = contexto.HttpContext.Request.Query["TipoConcurso"].ToString();
 

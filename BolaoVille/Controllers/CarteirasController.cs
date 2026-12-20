@@ -540,6 +540,6 @@ namespace BolaoVille.Controllers
         }
 
         private IActionResult VoltarAoConcurso(string concursoId, string cartao = "pagamento-premio") =>
-            RedirectToAction(nameof(AdminController.Editar), "Admin", new { id = concursoId }, cartao);
+            RedirecionamentosAdmin.VoltarAoConcurso(this, concursoId, cartao);
     }
 }

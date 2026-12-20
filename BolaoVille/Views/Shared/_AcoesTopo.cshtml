@@ -5,7 +5,7 @@
     <span class="badge text-bg-warning d-none d-xl-inline">
         <i class="bi bi-shield-lock" aria-hidden="true"></i> Administrador
     </span>
-    <form asp-controller="Admin" asp-action="Sair" method="post" class="d-inline">
+    <form asp-controller="Acesso" asp-action="Sair" method="post" class="d-inline">
         <button type="submit" class="btn bb-btn-escuro btn-sm" title="Sair da administração">
             <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
             <span>Sair</span>
@@ -14,7 +14,7 @@
 }
 else
 {
-    <a class="btn bb-btn-escuro btn-sm" asp-controller="Admin" asp-action="Entrar" title="Área do administrador">
+    <a class="btn bb-btn-escuro btn-sm" asp-controller="Acesso" asp-action="Entrar" title="Área do administrador">
         <i class="bi bi-person-lock" aria-hidden="true"></i>
         <span>Admin</span>
     </a>

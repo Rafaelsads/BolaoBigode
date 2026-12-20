@@ -101,7 +101,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(opcoes =>
 {
     opcoes.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    opcoes.AddPolicy(AdminController.PoliticaLogin, contexto =>
+    opcoes.AddPolicy(AcessoController.PoliticaLogin, contexto =>
         RateLimitPartition.GetFixedWindowLimiter(
             contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1) }));
