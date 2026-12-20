@@ -259,6 +259,164 @@
   }
 
   /* ------------------------------------------------------------------------
+     Agrupar participantes: com a chave ligada, cada linha ganha uma caixa. Os
+     cadastros marcados vão para o modal, onde se escolhe o nome que fica e se
+     confirma a união (a mesma unificação dos possíveis duplicados). Cadastros
+     num mesmo concurso não podem ser unidos: o modal avisa e não deixa confirmar.
+     ------------------------------------------------------------------------ */
+  function iniciarAgrupar() {
+    var chave = document.querySelector('[data-bb-agrupar]');
+    var modal = document.getElementById('modalAgrupar');
+    var tabela = chave ? document.querySelector(chave.getAttribute('data-bb-agrupar')) : null;
+    var abrir = document.querySelector('[data-bb-agrupar-abrir]');
+    if (!chave || !modal || !tabela || !abrir) {
+      return;
+    }
+
+    var quantos = abrir.querySelector('[data-bb-agrupar-quantos]');
+    var dica = document.querySelector('[data-bb-agrupar-dica]');
+    var lista = modal.querySelector('[data-bb-agrupar-lista]');
+    var conflitos = modal.querySelector('[data-bb-agrupar-conflitos]');
+    var confirmar = modal.querySelector('[data-bb-agrupar-confirmar]');
+    var caixas = tabela.querySelectorAll('[data-bb-agrupar-item]');
+
+    function marcadas() {
+      return Array.prototype.filter.call(caixas, function (caixa) {
+        return caixa.checked;
+      });
+    }
+
+    function atualizar() {
+      var total = marcadas().length;
+      quantos.textContent = '(' + total + ')';
+      abrir.disabled = total < 2;
+    }
+
+    function ligar(ligado) {
+      tabela.classList.toggle('bb-agrupando', ligado);
+      abrir.hidden = !ligado;
+      if (dica) {
+        dica.hidden = !ligado;
+      }
+      if (!ligado) {
+        caixas.forEach(function (caixa) {
+          caixa.checked = false;
+        });
+      }
+      atualizar();
+    }
+
+    function lerConcursos(linha) {
+      try {
+        return JSON.parse(linha.getAttribute('data-bb-concursos') || '[]');
+      } catch (erro) {
+        return [];
+      }
+    }
+
+    // Nomes vêm do cadastro: entram como texto, nunca como HTML.
+    function opcao(cadastro, proposto) {
+      var item = document.createElement('div');
+      var radio = document.createElement('input');
+      var oculto = document.createElement('input');
+      var rotulo = document.createElement('label');
+      var nome = document.createElement('span');
+      var resumo = document.createElement('span');
+
+      item.className = 'form-check';
+      radio.className = 'form-check-input';
+      radio.type = 'radio';
+      radio.name = 'manterId';
+      radio.value = cadastro.id;
+      radio.id = 'manter-' + cadastro.id;
+      radio.required = true;
+      radio.checked = cadastro === proposto;
+      oculto.type = 'hidden';
+      oculto.name = 'ids';
+      oculto.value = cadastro.id;
+      rotulo.className = 'form-check-label';
+      rotulo.htmlFor = radio.id;
+      nome.className = 'fw-semibold';
+      nome.textContent = cadastro.nome;
+      resumo.className = 'd-block small text-body-secondary';
+      resumo.textContent = cadastro.resumo;
+
+      rotulo.appendChild(nome);
+      rotulo.appendChild(resumo);
+      item.appendChild(radio);
+      item.appendChild(oculto);
+      item.appendChild(rotulo);
+      return item;
+    }
+
+    abrir.addEventListener('click', function () {
+      var cadastros = marcadas().map(function (caixa) {
+        var linha = caixa.closest('tr');
+        return {
+          id: caixa.value,
+          nome: linha.getAttribute('data-bb-nome') || '',
+          resumo: linha.getAttribute('data-bb-resumo') || '',
+          concursos: lerConcursos(linha)
+        };
+      });
+      if (cadastros.length < 2) {
+        return;
+      }
+
+      // Proposto para ficar: o nome mais completo (o mais longo), como nos possíveis duplicados.
+      var proposto = cadastros.reduce(function (maior, cadastro) {
+        return cadastro.nome.trim().length > maior.nome.trim().length ? cadastro : maior;
+      });
+
+      lista.textContent = '';
+      cadastros.forEach(function (cadastro) {
+        lista.appendChild(opcao(cadastro, proposto));
+      });
+
+      // Dois cadastros no mesmo concurso teriam duas apostas nele: o site recusa a união.
+      var avisos = [];
+      cadastros.forEach(function (um, i) {
+        cadastros.slice(i + 1).forEach(function (outro) {
+          um.concursos.forEach(function (concurso) {
+            var emComum = outro.concursos.some(function (dele) {
+              return dele[0] === concurso[0];
+            });
+            if (emComum) {
+              avisos.push(um.nome + ' e ' + outro.nome + ' estão em ' + concurso[1] + ': tire um deles desse concurso antes de unir.');
+            }
+          });
+        });
+      });
+
+      conflitos.textContent = '';
+      avisos.forEach(function (texto) {
+        var paragrafo = document.createElement('p');
+        paragrafo.className = 'mb-1';
+        paragrafo.textContent = texto;
+        conflitos.appendChild(paragrafo);
+      });
+      conflitos.hidden = avisos.length === 0;
+      confirmar.disabled = avisos.length > 0;
+
+      if (window.bootstrap && window.bootstrap.Modal) {
+        window.bootstrap.Modal.getOrCreateInstance(modal).show();
+      }
+    });
+
+    chave.addEventListener('change', function () {
+      ligar(chave.checked);
+    });
+    tabela.addEventListener('change', function (evento) {
+      if (evento.target.matches('[data-bb-agrupar-item]')) {
+        atualizar();
+      }
+    });
+
+    // O navegador pode restaurar a chave e as caixas ao voltar para a página.
+    ligar(chave.checked);
+  }
+
+  /* ------------------------------------------------------------------------
      Vincular participantes ao concurso: "Preencher com o saldo" e "Zerar",
      o total a vincular e o saldo que fica em cada carteira (negativo em
      vermelho). Mesmas regras de leitura de ValorDigitado (C#).
@@ -499,6 +657,7 @@
     iniciarEnviarAoMudar();
     iniciarMarcarTodos();
     iniciarVinculacao();
+    iniciarAgrupar();
     iniciarConferencia();
     iniciarProximoConcurso();
     iniciarTextosPorLoteria();

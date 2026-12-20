@@ -2356,6 +2356,29 @@ body.bb-so-planilha {
   text-decoration: underline;
 }
 
+/* 5.y Participantes: agrupar cadastros da mesma pessoa -------------------- */
+.bb-agrupar__barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem 1rem;
+}
+
+/* A coluna das caixas só aparece com "Agrupar participantes" ligado. */
+.bb-agrupar__marca {
+  display: none;
+  width: 2.5rem;
+}
+
+.bb-agrupando .bb-agrupar__marca {
+  display: table-cell;
+}
+
+.bb-agrupar__lista .form-check + .form-check {
+  margin-top: .625rem;
+}
+
 /* 5.y Participantes: cadastros duplicados --------------------------------- */
 .bb-duplicados > li + li {
   margin-top: .75rem;

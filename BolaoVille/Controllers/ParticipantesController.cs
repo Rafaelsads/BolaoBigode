@@ -83,14 +83,20 @@ namespace BolaoVille.Controllers
 
         /// <param name="manterId">O cadastro escolhido para ficar.</param>
         /// <param name="ids">Os cadastros a juntar nele (pode incluir o próprio <paramref name="manterId"/>).</param>
+        /// <param name="secao">
+        /// De onde veio o pedido, para voltar a ela se algo der errado: "todos" (os
+        /// cadastros marcados em "Agrupar participantes") ou os possíveis duplicados.
+        /// </param>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Unificar(int manterId, int[] ids)
+        public IActionResult Unificar(int manterId, int[] ids, string secao = null)
         {
+            var voltar = secao == "todos" ? "todos" : "duplicados";
+
             if (manterId <= 0 || ids == null || !ids.Any(id => id != manterId))
             {
                 TempData["Erro"] = "Escolha o nome que fica e marque os cadastros da mesma pessoa para juntar a ele.";
-                return RedirectToAction(nameof(Index), null, "duplicados");
+                return RedirectToAction(nameof(Index), null, voltar);
             }
 
             try
@@ -102,7 +108,7 @@ namespace BolaoVille.Controllers
             catch (InvalidOperationException ex)
             {
                 TempData["Erro"] = ex.Message;
-                return RedirectToAction(nameof(Index), null, "duplicados");
+                return RedirectToAction(nameof(Index), null, voltar);
             }
         }
 

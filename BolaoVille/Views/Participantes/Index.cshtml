@@ -62,7 +62,7 @@
     }
 </section>
 
-<section class="bb-card">
+<section class="bb-card" id="todos">
     <div class="bb-card__header">
         <h2 class="bb-card__titulo">
             <i class="bi bi-people" aria-hidden="true"></i>
@@ -71,11 +71,27 @@
         </h2>
         @if (Model.Participantes.Count > 0)
         {
-            <div class="bb-busca">
-                <label for="buscaCadastro" class="visually-hidden">Procurar participante</label>
-                <i class="bi bi-search" aria-hidden="true"></i>
-                <input type="search" id="buscaCadastro" class="form-control form-control-sm"
-                       placeholder="Procurar nome" autocomplete="off" data-bb-filtro="#tabelaCadastro" />
+            <div class="bb-agrupar__barra">
+                @if (Model.Participantes.Count > 1)
+                {
+                    @* Agrupar: marca os cadastros da mesma pessoa (mesmo com nomes diferentes) e une todos de uma vez. *@
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" role="switch" id="agruparParticipantes"
+                               data-bb-agrupar="#tabelaCadastro" aria-controls="tabelaCadastro" />
+                        <label class="form-check-label small" for="agruparParticipantes">Agrupar participantes</label>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-primary" data-bb-agrupar-abrir hidden disabled
+                            title="Marque ao menos dois cadastros da mesma pessoa">
+                        <i class="bi bi-intersect" aria-hidden="true"></i>
+                        Unir selecionados <span data-bb-agrupar-quantos>(0)</span>
+                    </button>
+                }
+                <div class="bb-busca">
+                    <label for="buscaCadastro" class="visually-hidden">Procurar participante</label>
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input type="search" id="buscaCadastro" class="form-control form-control-sm"
+                           placeholder="Procurar nome" autocomplete="off" data-bb-filtro="#tabelaCadastro" />
+                </div>
             </div>
         }
     </div>
@@ -96,6 +112,7 @@
                     <caption class="visually-hidden">Participantes; o nome abre a tela para renomear</caption>
                     <thead>
                         <tr>
+                            <th scope="col" class="bb-agrupar__marca"><span class="visually-hidden">Selecionar</span></th>
                             <th scope="col">Participante</th>
                             <th scope="col">Último concurso</th>
                             <th scope="col" class="text-end">Concursos</th>
@@ -107,7 +124,13 @@
                         @foreach (var p in Model.Participantes)
                         {
                             var ultimo = p.Concursos.Count > 0 ? p.Concursos[0] : null;
-                            <tr id="p@(p.Id)" data-bb-filtro-texto="@p.Nome">
+                            <tr id="p@(p.Id)" data-bb-filtro-texto="@p.Nome" data-bb-nome="@p.Nome"
+                                data-bb-resumo="@ParticipantesViewModel.Resumo(p)"
+                                data-bb-concursos="@System.Text.Json.JsonSerializer.Serialize(p.Concursos.Select(c => new[] { c.Id, c.Titulo }))">
+                                <td class="bb-agrupar__marca">
+                                    <input class="form-check-input" type="checkbox" value="@p.Id" data-bb-agrupar-item
+                                           id="agrupar-@p.Id" aria-label="Selecionar @p.Nome" />
+                                </td>
                                 <th scope="row">
                                     <a asp-action="Editar" asp-route-id="@p.Id">@p.Nome</a>
                                     @if (p.Administrador)
@@ -125,6 +148,44 @@
                 </table>
             </div>
             <p class="bb-hint bb-card__nota" data-bb-filtro-vazio hidden>Nenhum participante com esse nome.</p>
+            <p class="bb-hint bb-card__nota" data-bb-agrupar-dica hidden>
+                Marque os cadastros que são da mesma pessoa (use a busca para achar cada nome; as marcas ficam) e clique em
+                "Unir selecionados". Você escolhe o nome que fica antes de confirmar.
+            </p>
         }
     </div>
 </section>
+
+@if (Model.Participantes.Count > 1)
+{
+    @* Preenchido pelo app.js com os cadastros marcados; envia para a mesma unificação dos duplicados. *@
+    <div class="modal fade" id="modalAgrupar" tabindex="-1" aria-labelledby="modalAgruparTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-scrollable">
+            <form asp-action="Unificar" method="post" class="modal-content" data-bb-agrupar-form data-bb-processar>
+                <input type="hidden" name="secao" value="todos" />
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="modalAgruparTitulo">Unir cadastros</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-body-secondary">
+                        Escolha o nome que fica. As apostas, os PIX e a carteira dos outros cadastros passam para ele, e os
+                        outros são apagados. Os valores dos concursos não mudam.
+                    </p>
+                    <fieldset>
+                        <legend class="form-label fw-semibold fs-6">Nome que fica</legend>
+                        <div class="bb-agrupar__lista" data-bb-agrupar-lista></div>
+                    </fieldset>
+                    <div class="small text-danger mt-3" data-bb-agrupar-conflitos hidden></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" data-bb-agrupar-confirmar>
+                        <i class="bi bi-intersect" aria-hidden="true"></i>
+                        Confirmar união de cadastros
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+}

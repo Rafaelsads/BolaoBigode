@@ -248,6 +248,58 @@ public sealed class PaginasTests : IDisposable
     }
 
     [Fact]
+    public async Task Participantes_agrupar_une_os_cadastros_marcados_mesmo_com_nomes_diferentes()
+    {
+        // A mesma pessoa com nomes que não são o começo um do outro: não aparecem nos possíveis duplicados.
+        _banco.ImportarPix(Apoio.PixUnico("Alesandro S.", 5m), Apoio.PixUnico("Alessandro", 3m),
+            Apoio.PixUnico("Alessandro da Silva Santana", 7m));
+        var cadastros = Participantes(r => r.Listar());
+        int Id(string nome) => cadastros.Single(p => p.Nome == nome).Id;
+        var santana = Id("Alessandro da Silva Santana");
+        using var cliente = NovoCliente();
+        await Entrar(cliente);
+
+        // A lista traz a chave, uma caixa por cadastro (com os concursos dele, para o aviso no modal) e o modal.
+        var lista = await cliente.GetStringAsync("/Participantes");
+        Assert.Contains("id=\"agruparParticipantes\"", lista);
+        Assert.Contains($"id=\"agrupar-{santana}\"", lista);
+        Assert.Contains("Confirmar união de cadastros", lista);
+        Assert.Contains("name=\"secao\" value=\"todos\"", lista);
+        Assert.Contains($"data-bb-concursos=\"[[&quot;{Aberto}&quot;,&quot;Mega da Virada&quot;]", lista);
+
+        using (var unir = await Enviar(cliente, "/Participantes/Unificar", new List<KeyValuePair<string, string>>
+            {
+                new("secao", "todos"),
+                new("manterId", $"{santana}"),
+                new("ids", $"{Id("Alesandro S.")}"),
+                new("ids", $"{Id("Alessandro")}"),
+                new("ids", $"{santana}")
+            }))
+        {
+            Assert.Equal($"/Participantes#p{santana}", unir.Headers.Location?.OriginalString);
+        }
+
+        Assert.Contains("passaram para Alessandro da Silva Santana", await cliente.GetStringAsync("/Participantes"));
+        Assert.Equal(cadastros.Count - 2, Participantes(r => r.Listar()).Count);
+        Assert.Equal(15m, Carteiras(r => r.ObterSaldo(santana)));
+
+        // Dois cadastros no mesmo concurso: nada muda e a tela volta para a lista de todos.
+        using (var recusado = await Enviar(cliente, "/Participantes/Unificar", new List<KeyValuePair<string, string>>
+            {
+                new("secao", "todos"),
+                new("manterId", $"{Id("Ana Exemplo")}"),
+                new("ids", $"{Id("Ana Exemplo")}"),
+                new("ids", $"{Id("Carla Modelo")}")
+            }))
+        {
+            Assert.Equal("/Participantes#todos", recusado.Headers.Location?.OriginalString);
+        }
+
+        Assert.Contains("estão no mesmo concurso", await cliente.GetStringAsync("/Participantes"));
+        Assert.Equal(cadastros.Count - 2, Participantes(r => r.Listar()).Count);
+    }
+
+    [Fact]
     public async Task Prazo_de_reclamacoes_aparece_so_no_concurso_encerrado()
     {
         using var cliente = NovoCliente();

@@ -6,34 +6,11 @@
     costuma haver cotas divididas ou outra pessoa com o mesmo começo de nome).
 *@
 @{
-    var cultura = CultureInfo.GetCultureInfo("pt-BR");
     var grupo = "grupo" + string.Join("-", Model.Cadastros.Select(c => c.Id));
     var par = Model.Cadastros.Count == 2;
     var confirmar = par
         ? "Unificar os dois cadastros? O nome escolhido fica com as apostas, os PIX e a carteira do outro, e o outro cadastro é apagado."
         : "Unificar os cadastros marcados? O nome escolhido fica com as apostas, os PIX e a carteira deles, e esses cadastros são apagados.";
-}
-
-@functions {
-    // Concursos, último concurso, valor apostado e carteira de um cadastro.
-    private static string Resumo(ResumoParticipante p, CultureInfo cultura)
-    {
-        var partes = new List<string> { p.Concursos.Count == 1 ? "1 concurso" : $"{p.Concursos.Count} concursos" };
-
-        if (p.Concursos.Count > 0)
-        {
-            partes.Add("último: " + p.Concursos[0].Titulo);
-        }
-
-        partes.Add("apostou " + p.Apostado.ToString("C", cultura));
-
-        if (p.TemCarteira)
-        {
-            partes.Add("carteira " + p.SaldoCarteira.ToString("C", cultura));
-        }
-
-        return string.Join(" · ", partes);
-    }
 }
 
 <form asp-controller="Participantes" asp-action="Unificar" method="post"
@@ -52,7 +29,7 @@
                         <span class="fw-semibold">@p.Nome</span>
                         <a class="bb-unificar__abrir" asp-controller="Participantes" asp-action="Editar" asp-route-id="@p.Id"
                            title="Abrir o cadastro de @p.Nome"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="visually-hidden">Abrir o cadastro de @p.Nome</span></a>
-                        <span class="d-block small text-body-secondary">@Resumo(p, cultura)</span>
+                        <span class="d-block small text-body-secondary">@ParticipantesViewModel.Resumo(p)</span>
                     </label>
                 </div>
             }
@@ -86,7 +63,7 @@
                                 <span class="fw-semibold">@p.Nome</span>
                                 <a class="bb-unificar__abrir" asp-controller="Participantes" asp-action="Editar" asp-route-id="@p.Id"
                                    title="Abrir o cadastro de @p.Nome"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="visually-hidden">Abrir o cadastro de @p.Nome</span></a>
-                                <span class="d-block small text-body-secondary">@Resumo(p, cultura)</span>
+                                <span class="d-block small text-body-secondary">@ParticipantesViewModel.Resumo(p)</span>
                             </td>
                         </tr>
                     }
