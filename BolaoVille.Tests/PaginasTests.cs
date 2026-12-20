@@ -636,6 +636,33 @@ public sealed class PaginasTests : IDisposable
     }
 
     [Fact]
+    public async Task Planilha_no_celular_mostra_aposta_e_premio_estimado_antes_da_planilha_completa()
+    {
+        using var cliente = NovoCliente();
+
+        foreach (var endereco in new[] { $"/planilha/{Aberto}", $"/Concursos/Planilha/{Aberto}" })
+        {
+            var texto = Texto(await cliente.GetStringAsync(endereco));
+            var inicio = texto.IndexOf("bb-planilha-celular d-md-none", StringComparison.Ordinal);
+            var fim = texto.IndexOf("Planilha completa", StringComparison.Ordinal);
+            Assert.True(inicio > 0 && fim > inicio, $"{endereco}: a versão do celular não veio antes da planilha completa.");
+
+            // Só participante, aposta e prêmio estimado: Ana tem R$ 14 de R$ 32, 14 × 85 ÷ 32 = 37,1875% dos R$ 600 milhões.
+            var celular = texto[inicio..fim];
+            Assert.Contains("<th scope=\"col\">Participante</th> <th scope=\"col\" class=\"text-end\">Aposta</th> " +
+                "<th scope=\"col\" class=\"text-end\">Prêmio estimado</th>", celular);
+            Assert.Contains("<th scope=\"row\">Ana Exemplo</th> <td class=\"text-end\">R$ 14,00</td> " +
+                "<td class=\"text-end bb-planilha-celular__premio\">R$ 223.125.000,00</td>", celular);
+            Assert.Contains("<th scope=\"row\">Total (4)</th> <td class=\"text-end\">R$ 32,00</td>", celular);
+            Assert.DoesNotContain("%", celular);
+
+            // A planilha completa continua inteira depois, com um só valor por participante.
+            Assert.Contains("<th scope=\"row\">R$ Total arrecadado</th><td>R$ 32,00</td>", texto[fim..]);
+            Assert.DoesNotContain("Saldo em conta", texto);
+        }
+    }
+
+    [Fact]
     public async Task Extrato_em_ofx_vai_para_a_revisao_dos_pix_e_arquivo_estranho_e_recusado()
     {
         using var cliente = NovoCliente();

@@ -1634,6 +1634,64 @@ html[data-bs-theme="dark"] .bb-pix {
   overflow-x: auto;
 }
 
+/* Planilha no celular: participante, aposta e prêmio estimado em cima; a planilha completa depois. */
+.bb-planilha-celular {
+  margin-bottom: 1.25rem;
+}
+
+.bb-planilha-celular__tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .875rem;
+}
+
+.bb-planilha-celular__tabela th,
+.bb-planilha-celular__tabela td {
+  padding: .5rem .25rem;
+  border-bottom: 1px solid var(--bb-border);
+  vertical-align: top;
+}
+
+.bb-planilha-celular__tabela thead th {
+  font-size: .75rem;
+  font-weight: 600;
+  color: var(--bb-text-muted);
+}
+
+.bb-planilha-celular__tabela tbody th {
+  font-weight: 600;
+}
+
+.bb-planilha-celular__tabela td {
+  white-space: nowrap;
+}
+
+.bb-planilha-celular__premio {
+  color: var(--bb-primary);
+  font-weight: 600;
+}
+
+.bb-planilha-celular__tabela tfoot th,
+.bb-planilha-celular__tabela tfoot td {
+  font-weight: 700;
+  border-top: 2px solid var(--bb-border);
+  border-bottom: 0;
+}
+
+.bb-planilha-celular__nota {
+  margin: .5rem 0 0;
+  font-size: .75rem;
+  color: var(--bb-text-muted);
+}
+
+.bb-planilha-celular__secao {
+  margin: 0 0 .5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--bb-border);
+  font-size: .9375rem;
+  font-weight: 700;
+}
+
 /* Página só com a planilha (/planilha): a folha, sem o menu do site. */
 body.bb-so-planilha {
   min-height: 100dvh;

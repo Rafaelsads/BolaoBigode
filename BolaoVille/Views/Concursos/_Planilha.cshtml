@@ -12,16 +12,65 @@
     string Pct(decimal v) => (v / 100m).ToString("P2", cultura);
     var bolao = Model.Bolao;
     var titulo = $"{bolao.Nome} · {c.Titulo}";
+    var comoTitulo = ViewData["PlanilhaComoTitulo"] is true;
 }
 
 <div class="bb-planilha">
-    @if (ViewData["PlanilhaComoTitulo"] is true)
+    @if (comoTitulo)
     {
         <h1 class="bb-planilha__titulo">@titulo</h1>
     }
     else
     {
         <h2 class="bb-planilha__titulo">@titulo</h2>
+    }
+
+    @* Celular: primeiro o que cada um procura (quanto apostou e quanto ganharia); a planilha completa vem depois.
+       No computador e na impressão, só a planilha. *@
+    <section class="bb-planilha-celular d-md-none bb-nao-imprimir" aria-label="Participantes">
+        @if (Model.Dados.Participantes.Count == 0)
+        {
+            <p class="bb-planilha-celular__nota">Nenhum participante ainda.</p>
+        }
+        else
+        {
+            <table class="bb-planilha-celular__tabela">
+                <caption class="visually-hidden">Aposta e prêmio estimado de cada participante</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Participante</th>
+                        <th scope="col" class="text-end">Aposta</th>
+                        <th scope="col" class="text-end">Prêmio estimado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Dados.Participantes)
+                    {
+                        <tr>
+                            <th scope="row">@p.Nome</th>
+                            <td class="text-end">@Moeda(p.ValorApostado)</td>
+                            <td class="text-end bb-planilha-celular__premio">@Moeda(p.PremioEstimado)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th scope="row">Total (@Model.Dados.Participantes.Count)</th>
+                        <td class="text-end">@Moeda(c.TotalArrecadado)</td>
+                        <td class="text-end">@Moeda(Model.Dados.Participantes.Sum(p => p.PremioEstimado))</td>
+                    </tr>
+                </tfoot>
+            </table>
+            <p class="bb-planilha-celular__nota">Prêmio estimado = parte de cada um no prêmio de <span class="text-nowrap">@Moeda(c.Premio)</span>.</p>
+        }
+    </section>
+    @if (comoTitulo)
+    {
+        <h2 class="bb-planilha-celular__secao d-md-none bb-nao-imprimir">Planilha completa</h2>
+    }
+    else
+    {
+        <h3 class="bb-planilha-celular__secao d-md-none bb-nao-imprimir">Planilha completa</h3>
     }
 
     <div class="bb-planilha__grade">
