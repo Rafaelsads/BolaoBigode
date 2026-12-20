@@ -124,7 +124,7 @@ namespace BolaoVille.Data
 
             var apostado = apostas
                 .GroupBy(a => a.ParticipanteId)
-                .Select(g => new { ParticipanteId = g.Key, Valor = g.Sum(a => a.Valor) })
+                .Select(g => new { ParticipanteId = g.Key, Valor = g.Sum(a => a.ValorApostado) })
                 .ToDictionary(a => a.ParticipanteId, a => a.Valor);
 
             var saldos = lancamentos
@@ -271,7 +271,7 @@ namespace BolaoVille.Data
                     throw new InvalidOperationException("Participante não encontrado.");
                 }
 
-                // Dois deles no mesmo concurso teriam duas apostas, dois avulsos e dois
+                // Dois deles no mesmo concurso teriam duas apostas e dois
                 // prêmios para somar: o administrador tira um deles do concurso antes.
                 var concursos = ConcursosDosParticipantes(todos);
                 var deCada = todos.Select(id => (Id: id, Concursos: concursos.GetValueOrDefault(id) ?? Array.Empty<ConcursoDoParticipante>())).ToList();
@@ -340,12 +340,14 @@ namespace BolaoVille.Data
 
         /// <summary>
         /// Concursos de cada participante (todos, ou só os de <paramref name="ids"/>):
-        /// os com aposta, PIX ou lançamento na carteira.
+        /// os com aposta, PIX importado no concurso (os antigos) ou lançamento na carteira.
         /// </summary>
         private Dictionary<int, IReadOnlyList<ConcursoDoParticipante>> ConcursosDosParticipantes(IReadOnlyCollection<int> ids)
         {
             var vinculos = _db.Apostas.Select(a => new { a.ParticipanteId, a.ConcursoId })
-                .Union(_db.PixRecebidos.Select(p => new { p.ParticipanteId, p.ConcursoId }))
+                .Union(_db.PixRecebidos
+                    .Where(p => p.ConcursoId != null)
+                    .Select(p => new { p.ParticipanteId, ConcursoId = p.ConcursoId.Value }))
                 .Union(_db.LancamentosCarteira
                     .Where(l => l.ConcursoId != null)
                     .Select(l => new { l.ParticipanteId, ConcursoId = l.ConcursoId.Value }));

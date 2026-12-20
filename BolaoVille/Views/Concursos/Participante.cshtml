@@ -5,7 +5,6 @@
     var cultura = CultureInfo.GetCultureInfo("pt-BR");
     string Moeda(decimal valor) => valor.ToString("C", cultura);
     string Pct(decimal valor) => (valor / 100m).ToString("P2", cultura);
-    var temSaldoEmConta = Model.TotalSaldoEmConta > 0;
     var temReserva = Model.Concursos.Any(c => c.Reserva > 0);
     var encerrados = Model.Concursos.Count(c => c.Concurso.Situacao == SituacaoConcurso.Encerrado);
     var hoje = ProximoConcursoViewModel.HojeNoBrasil();
@@ -89,7 +88,7 @@
             <p class="bb-kpi__topo"><i class="bi bi-cash-stack" aria-hidden="true"></i><span>Total apostado</span></p>
             <p class="bb-kpi__valor">@Moeda(Model.TotalApostado)</p>
             <p class="bb-kpi__detalhe">
-                @(temSaldoEmConta ? $"PIX e dinheiro, mais {Moeda(Model.TotalSaldoEmConta)} de saldo em conta" : "PIX e dinheiro")
+                Somando todos os concursos
             </p>
         </article>
     </div>
@@ -116,11 +115,7 @@
                 <thead>
                     <tr>
                         <th scope="col">Concurso</th>
-                        <th scope="col" class="text-end">Apostado</th>
-                        @if (temSaldoEmConta)
-                        {
-                            <th scope="col" class="text-end" title="Saldo da carteira usado no concurso">Saldo em conta</th>
-                        }
+                        <th scope="col" class="text-end">Valor apostado</th>
                         <th scope="col" class="text-end">% do prêmio</th>
                         <th scope="col" class="text-end">Prêmio</th>
                     </tr>
@@ -144,11 +139,7 @@
                                     </span>
                                 }
                             </th>
-                            <td class="text-end" data-rotulo="Apostado">@Moeda(linha.Apostado)</td>
-                            @if (temSaldoEmConta)
-                            {
-                                <td class="text-end" data-rotulo="Saldo em conta">@Moeda(linha.SaldoEmConta)</td>
-                            }
+                            <td class="text-end" data-rotulo="Valor apostado">@Moeda(linha.ValorApostado)</td>
                             <td class="text-end" data-rotulo="% do prêmio">@Pct(linha.Percentual)</td>
                             <td class="text-end" data-rotulo="Prêmio"><div>@{ Premio(linha); }</div></td>
                         </tr>
@@ -157,11 +148,7 @@
                 <tfoot>
                     <tr class="fw-semibold">
                         <th scope="row">Total</th>
-                        <td class="text-end" data-rotulo="Apostado">@Moeda(Model.TotalApostado)</td>
-                        @if (temSaldoEmConta)
-                        {
-                            <td class="text-end" data-rotulo="Saldo em conta">@Moeda(Model.TotalSaldoEmConta)</td>
-                        }
+                        <td class="text-end" data-rotulo="Valor apostado">@Moeda(Model.TotalApostado)</td>
                         <td></td>
                         <td class="text-end" data-rotulo="Prêmios">@Moeda(Model.TotalPremios)</td>
                     </tr>

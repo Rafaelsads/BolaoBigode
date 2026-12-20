@@ -79,7 +79,10 @@ namespace BolaoVille.Domain.Bolao
         /// </summary>
         public Dictionary<int, decimal> PremiosFaixa { get; set; } = new();
 
-        /// <summary>PIX importados do extrato bancário.</summary>
+        /// <summary>
+        /// PIX importados direto no concurso, nos concursos anteriores à carteira.
+        /// Hoje os PIX entram na carteira e o valor chega ao concurso pela vinculação.
+        /// </summary>
         public List<PixRecebido> Pix { get; set; } = new();
 
         public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
@@ -87,9 +90,9 @@ namespace BolaoVille.Domain.Bolao
         public DateTime AtualizadoEm { get; set; } = DateTime.UtcNow;
 
         /// <summary>
-        /// PIX, avulso e aposta deste concurso entram na carteira dos
-        /// participantes (somente leitura: definido na criação do concurso;
-        /// os concursos anteriores à carteira ficam de fora).
+        /// Os participantes são vinculados com o saldo da carteira, e a aposta
+        /// sai dela (somente leitura: definido na criação do concurso; os
+        /// concursos anteriores à carteira ficam de fora).
         /// </summary>
         public bool LancaNaCarteira { get; set; }
 
@@ -97,17 +100,9 @@ namespace BolaoVille.Domain.Bolao
         // Valores calculados (não são gravados)
         // ------------------------------------------------------------------
 
-        /// <summary>Valor disponível para jogos: recebido + saldos em conta usados.</summary>
+        /// <summary>Valor disponível para jogos: a soma do valor apostado por cada participante.</summary>
         [JsonIgnore]
-        public decimal TotalArrecadado => TotalRecebido + TotalSaldoEmConta;
-
-        /// <summary>Dinheiro novo neste concurso (PIX + avulso).</summary>
-        [JsonIgnore]
-        public decimal TotalRecebido => Participantes.Sum(p => p.Apostado);
-
-        /// <summary>Saldos das carteiras dos participantes usados neste concurso.</summary>
-        [JsonIgnore]
-        public decimal TotalSaldoEmConta => Participantes.Sum(p => p.SaldoEmConta);
+        public decimal TotalArrecadado => Participantes.Sum(p => p.ValorApostado);
 
         /// <summary>
         /// Apostas simples dos jogos pagos na Caixa (lidos dos comprovantes): um jogo
@@ -170,7 +165,7 @@ namespace BolaoVille.Domain.Bolao
         /// <summary>
         /// Margem: excedente de jogos que o administrador paga além do valor
         /// arrecadado (ex.: R$ 1.000 em jogos e R$ 900 recebidos = R$ 100).
-        /// Diminui sozinha quando chegam novos PIX. No rateio, é a cota de
+        /// Diminui sozinha quando entram mais valores no concurso. No rateio, é a cota de
         /// quem pagou o excedente.
         /// </summary>
         [JsonIgnore]
@@ -217,9 +212,9 @@ namespace BolaoVille.Domain.Bolao
 
         /// <summary>
         /// Participação (%) do participante no prêmio:
-        /// (apostado + saldo em conta) × percentual dos participantes ÷ (total arrecadado + margem).
+        /// valor apostado × percentual dos participantes ÷ (total arrecadado + margem).
         /// </summary>
-        public decimal PercentualRelativo(ParticipanteConcurso participante) => Percentual(participante.Cota);
+        public decimal PercentualRelativo(ParticipanteConcurso participante) => Percentual(participante.ValorApostado);
 
         private decimal Percentual(decimal valor)
         {
@@ -231,7 +226,7 @@ namespace BolaoVille.Domain.Bolao
             Premio * PercentualRelativo(participante) / 100m;
 
         /// <summary>
-        /// Participantes cuja cota (apostado + saldo em conta) passa do limite de
+        /// Participantes cujo valor apostado passa do limite de
         /// aporte por concurso (cláusula 3), em ordem alfabética. O administrador
         /// é isento. Só avisa: os valores e o rateio não mudam.
         /// </summary>
@@ -249,25 +244,11 @@ namespace BolaoVille.Domain.Bolao
     {
         public string Nome { get; set; }
 
-        /// <summary>Total apostado (PIX + avulso).</summary>
-        public decimal Apostado { get; set; }
-
-        /// <summary>Soma dos PIX recebidos do participante.</summary>
-        public decimal ValorPix { get; set; }
-
-        /// <summary>Valor recebido fora do PIX.</summary>
-        public decimal ValorAvulso { get; set; }
-
         /// <summary>
-        /// Saldo da carteira do participante usado neste concurso (carregado
-        /// na tela "Saldos em conta"). Nos concursos anteriores à carteira, é
-        /// o antigo "Result Ant.": prêmio do concurso anterior reinvestido.
+        /// Valor apostado no concurso: a participação no rateio. Nos concursos
+        /// da carteira, é o que saiu dela na vinculação.
         /// </summary>
-        public decimal SaldoEmConta { get; set; }
-
-        /// <summary>Participação no rateio: apostado + saldo em conta.</summary>
-        [JsonIgnore]
-        public decimal Cota => Apostado + SaldoEmConta;
+        public decimal ValorApostado { get; set; }
 
         /// <summary>
         /// Cadastro marcado como do administrador: isento do limite de aporte por
@@ -275,11 +256,11 @@ namespace BolaoVille.Domain.Bolao
         /// </summary>
         public bool Administrador { get; set; }
 
-        /// <summary>Quanto a cota passa do limite de aporte por concurso; zero dentro do limite ou para o administrador.</summary>
-        public decimal Excedente(decimal limite) => LimiteAporte.Excedente(Cota, limite, Administrador);
+        /// <summary>Quanto o valor apostado passa do limite de aporte por concurso; zero dentro do limite ou para o administrador.</summary>
+        public decimal Excedente(decimal limite) => LimiteAporte.Excedente(ValorApostado, limite, Administrador);
     }
 
-    /// <summary>PIX recebido de um participante, lido do extrato.</summary>
+    /// <summary>PIX recebido de um participante, lido do extrato (nos concursos anteriores à carteira).</summary>
     public class PixRecebido
     {
         public long Id { get; set; }

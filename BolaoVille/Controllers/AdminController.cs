@@ -2,10 +2,10 @@ using BolaoVille.Data;
 using BolaoVille.Domain;
 using BolaoVille.Domain.Auditoria;
 using BolaoVille.Domain.Bolao;
+using BolaoVille.Domain.Carteiras;
 using BolaoVille.Domain.Loterias;
 using BolaoVille.Services.Bolao;
 using BolaoVille.Services.Comprovantes;
-using BolaoVille.Services.Extrato;
 using BolaoVille.Services.Resultados;
 using BolaoVille.ViewModels;
 using Microsoft.AspNetCore.Authentication;
@@ -34,12 +34,11 @@ namespace BolaoVille.Controllers
     {
         public const string PoliticaLogin = "login";
         private const long TamanhoMaximoPdf = 20 * 1024 * 1024;
-        private const long TamanhoMaximoExtrato = 15 * 1024 * 1024;
+        private const long TamanhoMaximoPlanilha = 15 * 1024 * 1024;
 
         private readonly IConcursoRepository _concursos;
         private readonly ICarteiraRepository _carteiras;
         private readonly IHistoricoSorteiosAdmin _historico;
-        private readonly ILeitorExtrato _leitorExtrato;
         private readonly ILeitorComprovante _leitorComprovante;
         private readonly IResultadosOficiais _resultadosOficiais;
         private readonly ConcursoService _servico;
@@ -53,7 +52,6 @@ namespace BolaoVille.Controllers
             IConcursoRepository concursos,
             ICarteiraRepository carteiras,
             IHistoricoSorteiosAdmin historico,
-            ILeitorExtrato leitorExtrato,
             ILeitorComprovante leitorComprovante,
             IResultadosOficiais resultadosOficiais,
             ConcursoService servico,
@@ -68,7 +66,6 @@ namespace BolaoVille.Controllers
             _concursos = concursos;
             _carteiras = carteiras;
             _historico = historico;
-            _leitorExtrato = leitorExtrato;
             _leitorComprovante = leitorComprovante;
             _resultadosOficiais = resultadosOficiais;
             _servico = servico;
@@ -291,7 +288,7 @@ namespace BolaoVille.Controllers
             }
 
             var mensagem = modelo.Novo
-                ? "Concurso criado. Agora importe os PIX do extrato e envie os comprovantes."
+                ? "Concurso criado. Agora vincule os participantes (com o saldo da carteira) e envie os comprovantes."
                 : "Concurso salvo.";
 
             if (resultadoOficial != null)
@@ -425,12 +422,15 @@ namespace BolaoVille.Controllers
         }
 
         // ------------------------------------------------------------------
-        // Saldo em conta: saldos das carteiras usados no concurso
+        // Vincular participantes: o saldo da carteira vira aposta no concurso
         // ------------------------------------------------------------------
 
-        /// <summary>Participantes com saldo na carteira para usar neste concurso.</summary>
+        /// <summary>
+        /// Participantes com saldo na carteira, por nome, com o valor a vincular
+        /// já preenchido com o saldo de cada um.
+        /// </summary>
         [HttpGet]
-        public IActionResult SaldosEmConta(string id)
+        public IActionResult VincularParticipantes(string id)
         {
             var concurso = _concursos.Obter(id);
 
@@ -439,23 +439,17 @@ namespace BolaoVille.Controllers
                 return NotFound();
             }
 
-            return View(new SaldosEmContaViewModel
-            {
-                Concurso = concurso,
-                Saldos = _carteiras.ListarSaldosParaConcurso(concurso.Id),
-                Erro = ImpedimentoSaldosEmConta(concurso),
-                LimiteAporte = _limiteAporte
-            });
+            return View(MontarVinculacao(concurso));
         }
 
         /// <summary>
-        /// Carrega no concurso todo o saldo disponível de cada participante
-        /// (recalculado aqui, não vem do formulário). O saldo sai da carteira
-        /// junto com a aposta. Carregar de novo acerta os valores pelos saldos atuais.
+        /// Vincula ao concurso o valor informado de cada participante: soma ao que
+        /// ele já tem no concurso e sai da carteira como aposta, mesmo que passe do
+        /// saldo. Com algum valor inválido, nada é vinculado e a tela volta com o problema.
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult CarregarSaldosEmConta(string id)
+        public IActionResult VincularParticipantes(string id, List<LinhaVinculacao> linhas)
         {
             var concurso = _concursos.Obter(id);
 
@@ -464,82 +458,93 @@ namespace BolaoVille.Controllers
                 return NotFound();
             }
 
-            var impedimento = ImpedimentoSaldosEmConta(concurso);
+            linhas ??= new List<LinhaVinculacao>();
+            var problemas = new Dictionary<int, (string Problema, string Digitado)>();
 
-            if (impedimento != null)
+            for (var i = 0; i < linhas.Count; i++)
             {
-                TempData["Erro"] = impedimento;
-                return RedirectToAction(nameof(SaldosEmConta), new { id });
+                var campo = $"{nameof(linhas)}[{i}].{nameof(LinhaVinculacao.Valor)}";
+
+                if (ModelState.TryGetValue(campo, out var lido) && lido.Errors.Count > 0)
+                {
+                    // O texto digitado volta como estava, para corrigir.
+                    problemas[i] = (lido.Errors[0].ErrorMessage, lido.AttemptedValue);
+                }
+                else if (linhas[i].Valor < 0 || linhas[i].Valor > ValorDigitado.ValorMaximo)
+                {
+                    problemas[i] = ($"Informe um valor entre zero e {ValorDigitado.ValorMaximo:C}.", null);
+                }
             }
 
-            var saldos = _carteiras.ListarSaldosParaConcurso(concurso.Id).Where(s => s.Disponivel > 0).ToList();
-
-            if (saldos.Count == 0)
+            if (problemas.Count > 0)
             {
-                TempData["Erro"] = "Nenhum participante tem saldo na carteira.";
-                return RedirectToAction(nameof(SaldosEmConta), new { id });
+                var modelo = MontarVinculacao(concurso, linhas, problemas);
+                modelo.Erro = $"{Quantos(problemas.Count, "valor")} com problema. Nada foi vinculado: corrija e salve de novo.";
+                return View(modelo);
             }
 
             try
             {
-                _concursos.DefinirSaldosEmConta(concurso.Id, saldos.ToDictionary(s => s.ParticipanteId, s => s.Disponivel));
+                var resultado = _concursos.VincularParticipantes(concurso.Id, linhas
+                    .Select(l => new ValorParaVincular(l.ParticipanteId, l.Valor, l.NoConcursoAntes))
+                    .ToList());
+
+                TempData["Mensagem"] = $"{Quantos(resultado.Participantes, "participante vinculado", "participantes vinculados")} " +
+                    $"a {concurso.Titulo}, total de {resultado.Total:C}. O valor saiu da carteira de cada um como aposta.";
+
+                if (resultado.Negativos.Count > 0)
+                {
+                    TempData["Erro"] = "Atenção: a carteira ficou negativa para " +
+                        string.Join("; ", resultado.Negativos.Select(n => $"{n.Nome} ({n.Saldo:C})")) +
+                        ". O valor vinculado passou do saldo: o participante deve a diferença ao bolão.";
+                }
             }
             catch (InvalidOperationException ex)
             {
                 TempData["Erro"] = ex.Message;
-                return RedirectToAction(nameof(SaldosEmConta), new { id });
+                return RedirectToAction(nameof(VincularParticipantes), new { id });
             }
-
-            TempData["Mensagem"] = $"Saldo em conta de {saldos.Count} participante(s) carregado no concurso, total de {saldos.Sum(s => s.Disponivel):C}. " +
-                "O valor saiu das carteiras junto com a aposta.";
 
             return Redirect(Url.Action(nameof(Editar), new { id }) + "#participantes");
         }
 
-        /// <summary>Tira do concurso os saldos em conta, que voltam para as carteiras.</summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult RemoverSaldosEmConta(string id)
+        /// <summary>
+        /// Tela de vinculação. Sem <paramref name="linhas"/>, cada valor vem com o
+        /// saldo da carteira; com elas (formulário com problema), mantém o digitado.
+        /// </summary>
+        private VincularParticipantesViewModel MontarVinculacao(Concurso concurso, IReadOnlyList<LinhaVinculacao> linhas = null,
+            IReadOnlyDictionary<int, (string Problema, string Digitado)> problemas = null)
         {
-            var concurso = _concursos.Obter(id);
+            var digitados = (linhas ?? Array.Empty<LinhaVinculacao>())
+                .Select((l, i) => (l.ParticipanteId, l.Valor, Problema: problemas?.GetValueOrDefault(i) ?? default))
+                .GroupBy(x => x.ParticipanteId)
+                .ToDictionary(g => g.Key, g => g.First());
 
-            if (concurso == null)
+            return new VincularParticipantesViewModel
             {
-                return NotFound();
-            }
-
-            var impedimento = ImpedimentoSaldosEmConta(concurso);
-
-            if (impedimento != null)
-            {
-                TempData["Erro"] = impedimento;
-            }
-            else
-            {
-                try
-                {
-                    _concursos.DefinirSaldosEmConta(concurso.Id, new Dictionary<int, decimal>());
-                    TempData["Mensagem"] = $"Saldos em conta removidos do concurso: {concurso.TotalSaldoEmConta:C} voltaram para as carteiras.";
-                }
-                catch (InvalidOperationException ex)
-                {
-                    TempData["Erro"] = ex.Message;
-                }
-            }
-
-            return RedirectToAction(nameof(SaldosEmConta), new { id });
+                Concurso = concurso,
+                Impedimento = ImpedimentoVinculacao(concurso),
+                LimiteAporte = _limiteAporte,
+                Linhas = _carteiras.ListarParaVincular(concurso.Id)
+                    .Select(c => digitados.TryGetValue(c.ParticipanteId, out var d)
+                        ? new LinhaVinculacaoTela(c, d.Valor, d.Problema.Digitado, d.Problema.Problema)
+                        : new LinhaVinculacaoTela(c, c.ValorSugerido, null, null))
+                    .ToList()
+            };
         }
 
-        /// <summary>
-        /// Só concursos da carteira, ainda não encerrados, recebem saldos: nos
-        /// anteriores o saldo não sairia da carteira; nos encerrados mudaria o rateio já feito.
-        /// </summary>
-        private static string ImpedimentoSaldosEmConta(Concurso concurso) =>
+        /// <summary>Por que o concurso não recebe vinculações; <c>null</c> quando recebe.</summary>
+        private string ImpedimentoVinculacao(Concurso concurso) =>
             !concurso.LancaNaCarteira
-                ? "Este concurso é anterior à carteira: os saldos em conta não podem ser carregados nele."
+                ? "Este concurso é anterior à carteira: os participantes não podem ser vinculados nele."
                 : concurso.Situacao == SituacaoConcurso.Encerrado
-                    ? "O concurso está encerrado: os saldos em conta não podem mais mudar."
-                    : null;
+                    ? "O concurso está encerrado: o sorteio já aconteceu, então ninguém mais entra nele."
+                    : _carteiras.ObterPagamentoPremio(concurso.Id) != null
+                        ? $"O prêmio de {concurso.Titulo} já foi lançado nas carteiras: os participantes não mudam mais."
+                        : null;
+
+        private static string Quantos(int quantidade, string singular, string plural = null) =>
+            $"{quantidade} {(quantidade == 1 ? singular : plural ?? singular + "s")}";
 
         /// <summary>Situação do pagamento do prêmio e do fundo de reserva nas carteiras, para a tela do concurso.</summary>
         private void PreencherPagamentoPremio(ConcursoFormViewModel modelo, string concursoId)
@@ -558,322 +563,34 @@ namespace BolaoVille.Controllers
         }
 
         // ------------------------------------------------------------------
-        // PIX do extrato bancário e participantes
+        // Participantes do concurso
         // ------------------------------------------------------------------
 
-        /// <summary>
-        /// Lê o extrato e mostra os PIX recebidos para revisão: PDF (por OCR), OFX
-        /// ou CSV (texto pronto, com o nome inteiro do pagador).
-        /// </summary>
+        /// <summary>Troca o valor do participante no concurso; a aposta na carteira acompanha.</summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [RequestSizeLimit(TamanhoMaximoExtrato + 64 * 1024)]
-        [RequestFormLimits(MultipartBodyLengthLimit = TamanhoMaximoExtrato + 64 * 1024)]
-        public IActionResult LerExtrato(string id, IFormFile arquivo)
-        {
-            var concurso = _concursos.Obter(id);
-
-            if (concurso == null)
-            {
-                return NotFound();
-            }
-
-            if (arquivo == null || arquivo.Length == 0 || arquivo.Length > TamanhoMaximoExtrato)
-            {
-                TempData["Erro"] = "Selecione o extrato em PDF, OFX ou CSV (até 15 MB).";
-                return RedirectToAction(nameof(Editar), new { id });
-            }
-
-            if (_carteiras.ObterPagamentoPremio(concurso.Id) != null)
-            {
-                TempData["Erro"] = $"O prêmio de {concurso.Titulo} já foi lançado nas carteiras, então os PIX dele não mudam mais. " +
-                    "Importe os PIX novos no concurso seguinte.";
-                return RedirectToAction(nameof(Editar), new { id });
-            }
-
-            ExtratoLido extrato;
-
-            try
-            {
-                using var conteudo = new MemoryStream();
-                using (var enviado = arquivo.OpenReadStream())
-                {
-                    enviado.CopyTo(conteudo);
-                }
-
-                var bytes = conteudo.ToArray();
-                var formato = ExtratoArquivoParser.Detectar(bytes.Take(4096).ToArray(), arquivo.FileName);
-
-                switch (formato)
-                {
-                    case FormatoExtrato.Pdf:
-                        conteudo.Position = 0;
-                        extrato = _leitorExtrato.Ler(conteudo);
-                        break;
-                    case FormatoExtrato.Ofx:
-                        extrato = ExtratoArquivoParser.InterpretarOfx(ExtratoArquivoParser.LerTexto(bytes));
-                        break;
-                    case FormatoExtrato.Csv:
-                        extrato = ExtratoArquivoParser.InterpretarCsv(ExtratoArquivoParser.LerTexto(bytes));
-                        break;
-                    default:
-                        TempData["Erro"] = "O arquivo enviado não é um extrato em PDF, OFX ou CSV.";
-                        return RedirectToAction(nameof(Editar), new { id });
-                }
-            }
-            catch (InvalidOperationException ex)
-            {
-                TempData["Erro"] = ex.Message;
-                return RedirectToAction(nameof(Editar), new { id });
-            }
-
-            var recebidos = extrato.PixRecebidos.OrderBy(l => l.DataHora).ToList();
-            var modelo = new RevisarPixViewModel
-            {
-                ConcursoId = concurso.Id,
-                Cliente = extrato.Cliente,
-                Periodo = extrato.Periodo,
-                OutrosLancamentos = extrato.Lancamentos.Count - recebidos.Count,
-                LinhasNaoReconhecidas = extrato.LinhasNaoReconhecidas.ToList(),
-                Linhas = recebidos
-                    .Select(l => new LinhaPixRevisao
-                    {
-                        DataHora = l.DataHora,
-                        Documento = l.Documento,
-                        Historico = l.Historico,
-                        NomeExtrato = l.Nome,
-                        Participante = l.Nome,
-                        Valor = l.Valor,
-                        SaldoConfere = l.SaldoConfere
-                    })
-                    .ToList()
-            };
-
-            // Já vem com o participante cadastrado (evita criar "Ana Exemplo da Sil" ao lado de "Ana Exemplo da Silva").
-            var reconhecidos = _concursos.ReconhecerParticipantes(modelo.Linhas.Select(l => l.NomeExtrato));
-            foreach (var linha in modelo.Linhas)
-            {
-                if (linha.NomeExtrato != null && reconhecidos.GetValueOrDefault(linha.NomeExtrato) is string existente)
-                {
-                    linha.Participante = existente;
-                }
-            }
-
-            PrepararRevisao(modelo, concurso, marcarNovos: true);
-            return View("RevisarPix", modelo);
-        }
-
-        /// <summary>
-        /// Importa os PIX marcados na revisão. Com algum PIX marcado com valor ou
-        /// nome inválido, nada é importado e a revisão volta com o problema apontado.
-        /// </summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult ImportarPix(RevisarPixViewModel modelo)
-        {
-            var concurso = string.IsNullOrWhiteSpace(modelo?.ConcursoId) ? null : _concursos.Obter(modelo.ConcursoId);
-
-            if (concurso == null)
-            {
-                return NotFound();
-            }
-
-            modelo.Linhas ??= new List<LinhaPixRevisao>();
-
-            for (var i = 0; i < modelo.Linhas.Count; i++)
-            {
-                if (modelo.Linhas[i].Selecionado)
-                {
-                    modelo.Linhas[i].Problema = ProblemaNaLinhaPix(modelo.Linhas[i], i);
-                }
-            }
-
-            var selecionados = modelo.Linhas.Where(l => l.Selecionado).ToList();
-
-            if (selecionados.Count == 0)
-            {
-                TempData["Erro"] = "Nenhum PIX foi marcado para importação.";
-                return RedirectToAction(nameof(Editar), new { id = concurso.Id });
-            }
-
-            var comProblema = selecionados.Count(l => l.Problema != null);
-
-            if (comProblema > 0)
-            {
-                modelo.Erro = $"{comProblema} PIX marcado(s) com problema. Nada foi importado: corrija ou desmarque e importe de novo.";
-                PrepararRevisao(modelo, concurso, marcarNovos: false);
-                return View("RevisarPix", modelo);
-            }
-
-            try
-            {
-                var resultado = _concursos.ImportarPix(concurso.Id, selecionados
-                    .Select(l => new PixParaImportar(l.DataHora, l.Documento, l.Historico, l.NomeExtrato, l.Participante.Trim(), l.Valor))
-                    .ToList());
-
-                TempData["Mensagem"] = $"{resultado.Importados} PIX importado(s), total de {resultado.ValorImportado:C}, lançado(s) como entrada na carteira de cada participante."
-                    + (resultado.JaImportados > 0 ? $" {resultado.JaImportados} já estava(m) importado(s) e foi(ram) ignorado(s)." : string.Empty);
-            }
-            catch (InvalidOperationException ex)
-            {
-                TempData["Erro"] = ex.Message;
-            }
-
-            return RedirectToAction(nameof(Editar), new { id = concurso.Id });
-        }
-
-        /// <summary>
-        /// Concurso de destino, PIX já importados e participantes novos da
-        /// revisão. Com <paramref name="marcarNovos"/>, marca para importar os
-        /// ainda não importados; senão, mantém a marcação feita pelo administrador.
-        /// </summary>
-        private void PrepararRevisao(RevisarPixViewModel modelo, Concurso concurso, bool marcarNovos)
-        {
-            modelo.ConcursoId = concurso.Id;
-            modelo.ConcursoTitulo = concurso.Titulo;
-
-            var linhas = modelo.Linhas;
-            var jaImportados = _concursos.PixJaImportados(linhas
-                .Select(l => new PixParaImportar(l.DataHora, l.Documento, l.Historico, l.NomeExtrato, l.Participante, l.Valor))
-                .ToList());
-            var cadastrados = _concursos.NomesCadastrados(linhas.Select(l => l.Participante));
-
-            for (var i = 0; i < linhas.Count; i++)
-            {
-                var linha = linhas[i];
-                linha.JaImportadoEm = jaImportados[i];
-                linha.Selecionado = jaImportados[i] == null && (marcarNovos || linha.Selecionado);
-                linha.ParticipanteNovo = !string.IsNullOrWhiteSpace(linha.Participante)
-                    && !cadastrados.Contains(ConcursoRepository.NormalizarNome(linha.Participante));
-            }
-
-            modelo.LimiteAporte = _limiteAporte;
-            modelo.AcimaDoLimite = AcimaDoLimiteNaRevisao(linhas, concurso);
-        }
-
-        /// <summary>
-        /// Participantes que, com os PIX marcados, passam do limite de aporte no
-        /// concurso (cláusula 3): a cota de hoje no concurso mais os PIX marcados
-        /// com o mesmo nome. Só avisa, a importação continua permitida. Cada linha
-        /// desses participantes guarda o total com que ele fica.
-        /// </summary>
-        private List<ParticipanteAcimaDoLimite> AcimaDoLimiteNaRevisao(List<LinhaPixRevisao> linhas, Concurso concurso)
-        {
-            var marcadas = linhas
-                .Where(l => l.Selecionado && l.Valor > 0 && !string.IsNullOrWhiteSpace(l.Participante))
-                .GroupBy(l => ConcursoRepository.NormalizarNome(l.Participante))
-                .ToList();
-
-            if (_limiteAporte <= 0 || marcadas.Count == 0)
-            {
-                return new List<ParticipanteAcimaDoLimite>();
-            }
-
-            var cotas = concurso.Participantes
-                .Where(p => !string.IsNullOrWhiteSpace(p.Nome))
-                .GroupBy(p => ConcursoRepository.NormalizarNome(p.Nome))
-                .ToDictionary(g => g.Key, g => g.Sum(p => p.Cota));
-            var administradores = _concursos.NomesDeAdministradores(marcadas.Select(g => g.First().Participante));
-            var acima = new List<ParticipanteAcimaDoLimite>();
-
-            foreach (var grupo in marcadas)
-            {
-                var total = cotas.GetValueOrDefault(grupo.Key) + grupo.Sum(l => l.Valor);
-
-                if (LimiteAporte.Excedente(total, _limiteAporte, administradores.Contains(grupo.Key)) > 0)
-                {
-                    foreach (var linha in grupo)
-                    {
-                        linha.TotalNoConcurso = total;
-                    }
-
-                    acima.Add(new ParticipanteAcimaDoLimite(grupo.First().Participante.Trim(), total));
-                }
-            }
-
-            return acima.OrderBy(a => a.Nome, StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true)).ToList();
-        }
-
-        /// <summary>Problema que impede importar a linha marcada; <c>null</c> quando está certa.</summary>
-        private string ProblemaNaLinhaPix(LinhaPixRevisao linha, int indice)
-        {
-            var prefixo = $"{nameof(RevisarPixViewModel.Linhas)}[{indice}].";
-
-            if (ModelState.TryGetValue(prefixo + nameof(LinhaPixRevisao.Valor), out var valor) && valor.Errors.Count > 0)
-            {
-                return valor.Errors[0].ErrorMessage;
-            }
-
-            if (ModelState.Any(e => e.Key.StartsWith(prefixo, StringComparison.Ordinal) && e.Value.Errors.Count > 0)
-                || string.IsNullOrWhiteSpace(linha.Documento) || linha.DataHora == default)
-            {
-                return "Dados da linha do extrato incompletos. Leia o extrato de novo.";
-            }
-
-            if (linha.Valor <= 0)
-            {
-                return "Informe um valor maior que zero (ou desmarque o PIX).";
-            }
-
-            if (linha.Valor > ValorDigitado.ValorMaximo)
-            {
-                return $"O valor passa do limite de {ValorDigitado.ValorMaximo:C}.";
-            }
-
-            if (string.IsNullOrWhiteSpace(linha.Participante) || linha.Participante.Trim().Length > 120)
-            {
-                return "Informe o nome do participante (até 120 caracteres).";
-            }
-
-            return null;
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult ExcluirPix(string id, long pixId)
-        {
-            try
-            {
-                _concursos.ExcluirPix(id, pixId);
-                TempData["Mensagem"] = "PIX removido do concurso.";
-            }
-            catch (InvalidOperationException ex)
-            {
-                TempData["Erro"] = ex.Message;
-            }
-
-            return RedirectToAction(nameof(Editar), new { id });
-        }
-
-        /// <summary>Inclui ou atualiza um participante (valor recebido fora do PIX).</summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult SalvarParticipante(string id, string nome, decimal valorAvulso)
+        public IActionResult AlterarValorParticipante(string id, string nome, decimal valor)
         {
             if (_concursos.Obter(id) == null)
             {
                 return NotFound();
             }
 
-            if (string.IsNullOrWhiteSpace(nome) || nome.Trim().Length > 120)
+            if (ModelState.TryGetValue(nameof(valor), out var lido) && lido.Errors.Count > 0)
             {
-                TempData["Erro"] = "Informe o nome do participante (até 120 caracteres).";
+                // Sem isto, um valor digitado errado viraria zero.
+                TempData["Erro"] = $"Valor de {nome?.Trim()} não foi salvo: {lido.Errors[0].ErrorMessage}";
             }
-            else if (ModelState.TryGetValue(nameof(valorAvulso), out var lido) && lido.Errors.Count > 0)
+            else if (valor > ValorDigitado.ValorMaximo)
             {
-                // Sem isto, um valor digitado errado viraria zero e apagaria o valor avulso.
-                TempData["Erro"] = $"Valor de {nome.Trim()} não foi salvo: {lido.Errors[0].ErrorMessage}";
-            }
-            else if (valorAvulso < 0 || valorAvulso > ValorDigitado.ValorMaximo)
-            {
-                TempData["Erro"] = $"Informe um valor entre zero e {ValorDigitado.ValorMaximo:C}.";
+                TempData["Erro"] = $"Informe um valor até {ValorDigitado.ValorMaximo:C}.";
             }
             else
             {
                 try
                 {
-                    _concursos.SalvarParticipante(id, nome.Trim(), valorAvulso);
-                    TempData["Mensagem"] = $"Participante {nome.Trim()} salvo.";
+                    _concursos.AlterarValorParticipante(id, nome, valor);
+                    TempData["Mensagem"] = $"Valor de {nome?.Trim()} no concurso: {valor:C}. A aposta na carteira acompanhou.";
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -1157,8 +874,8 @@ namespace BolaoVille.Controllers
         /// <summary>Importa a planilha "todos os resultados" do site asloterias.com.br.</summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [RequestSizeLimit(TamanhoMaximoExtrato + 64 * 1024)]
-        [RequestFormLimits(MultipartBodyLengthLimit = TamanhoMaximoExtrato + 64 * 1024)]
+        [RequestSizeLimit(TamanhoMaximoPlanilha + 64 * 1024)]
+        [RequestFormLimits(MultipartBodyLengthLimit = TamanhoMaximoPlanilha + 64 * 1024)]
         public IActionResult ImportarResultados(TipoConcurso loteria, IFormFile arquivo)
         {
             if (!CatalogoLoterias.Existe(loteria))
@@ -1166,7 +883,7 @@ namespace BolaoVille.Controllers
                 return NotFound();
             }
 
-            if (arquivo == null || arquivo.Length == 0 || arquivo.Length > TamanhoMaximoExtrato)
+            if (arquivo == null || arquivo.Length == 0 || arquivo.Length > TamanhoMaximoPlanilha)
             {
                 TempData["Erro"] = "Selecione a planilha .xlsx de resultados (até 15 MB).";
                 return RedirectToAction(nameof(Historico), new { loteria });

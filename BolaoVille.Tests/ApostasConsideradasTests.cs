@@ -36,7 +36,7 @@ public class ApostasConsideradasTests
     public void Sem_jogos_vale_o_digitado_e_os_jogos_pagos_diminuem_o_a_realizar()
     {
         var concurso = Concurso(SituacaoConcurso.Arrecadando, 0);
-        concurso.Participantes.Add(new ParticipanteConcurso { Nome = "Ana Exemplo", Apostado = 60m });
+        concurso.Participantes.Add(new ParticipanteConcurso { Nome = "Ana Exemplo", ValorApostado = 60m });
 
         Assert.Equal(48m, concurso.TotalAplicado);
         Assert.Equal(12m, concurso.ARealizar);

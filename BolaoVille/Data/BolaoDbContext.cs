@@ -89,18 +89,11 @@ namespace BolaoVille.Data
 
             modelo.Entity<ApostaEntidade>(e =>
             {
-                e.Property(a => a.Valor).HasPrecision(12, 2);
-                e.Property(a => a.ValorAvulso).HasPrecision(12, 2);
-                e.Property(a => a.SaldoEmConta).HasPrecision(12, 2);
+                e.Property(a => a.ValorApostado).HasPrecision(12, 2);
                 e.HasIndex(a => new { a.ConcursoId, a.ParticipanteId }).IsUnique();
                 e.HasOne(a => a.Concurso).WithMany(c => c.Apostas).HasForeignKey(a => a.ConcursoId).OnDelete(DeleteBehavior.Cascade);
                 e.HasOne(a => a.Participante).WithMany(p => p.Apostas).HasForeignKey(a => a.ParticipanteId).OnDelete(DeleteBehavior.Restrict);
-                e.ToTable(t =>
-                {
-                    // Valor novo pode ser zero quando o participante entra só com o saldo em conta.
-                    t.HasCheckConstraint("ck_apostas_valor", "valor >= 0 AND saldo_em_conta >= 0 AND valor + saldo_em_conta > 0");
-                    t.HasCheckConstraint("ck_apostas_valor_avulso", "valor_avulso >= 0");
-                });
+                e.ToTable(t => t.HasCheckConstraint("ck_apostas_valor_apostado", "valor_apostado > 0"));
             });
 
             modelo.Entity<PixRecebidoEntidade>(e =>
@@ -112,6 +105,8 @@ namespace BolaoVille.Data
                 e.Property(p => p.NomeExtrato).HasMaxLength(120).IsRequired();
                 e.Property(p => p.Valor).HasPrecision(12, 2);
                 e.HasIndex(p => new { p.DataHora, p.Documento, p.Valor }).IsUnique();
+                // Os PIX entram na carteira, sem concurso. Só os importados antes disso,
+                // nos concursos anteriores à carteira, continuam ligados ao concurso.
                 e.HasOne(p => p.Concurso).WithMany(c => c.Pix).HasForeignKey(p => p.ConcursoId).OnDelete(DeleteBehavior.Cascade);
                 e.HasOne(p => p.Participante).WithMany().HasForeignKey(p => p.ParticipanteId).OnDelete(DeleteBehavior.Restrict);
                 e.ToTable(t => t.HasCheckConstraint("ck_pix_recebidos_valor", "valor > 0"));
@@ -140,8 +135,9 @@ namespace BolaoVille.Data
                         "(tipo IN ('PixRecebido', 'DepositoAvulso', 'Credito', 'PremioConcurso', 'ReservaConcurso') AND valor > 0) OR (tipo IN ('ApostaConcurso', 'Debito') AND valor < 0)");
                     t.HasCheckConstraint("ck_lancamentos_carteira_pix",
                         "(tipo = 'PixRecebido') = (pix_id IS NOT NULL)");
+                    // PIX, depósito avulso e lançamentos manuais são da carteira; os demais vêm de um concurso.
                     t.HasCheckConstraint("ck_lancamentos_carteira_concurso",
-                        "tipo IN ('Credito', 'Debito') OR concurso_id IS NOT NULL");
+                        "tipo IN ('PixRecebido', 'DepositoAvulso', 'Credito', 'Debito') OR concurso_id IS NOT NULL");
                 });
             });
 
@@ -275,9 +271,8 @@ namespace BolaoVille.Data
         public int[] Resultado { get; set; }
 
         /// <summary>
-        /// PIX, avulso e aposta deste concurso entram na carteira dos
-        /// participantes. A carteira começou a valer no último concurso
-        /// cadastrado na época; os anteriores ficam de fora.
+        /// A aposta de cada participante sai da carteira dele. A carteira começou
+        /// a valer no último concurso cadastrado na época; os anteriores ficam de fora.
         /// </summary>
         public bool LancaNaCarteira { get; set; }
 
@@ -330,7 +325,10 @@ namespace BolaoVille.Data
         public List<ApostaEntidade> Apostas { get; set; } = new();
     }
 
-    /// <summary>Quanto um participante aportou em um concurso.</summary>
+    /// <summary>
+    /// Quanto um participante aportou em um concurso. Nos concursos da carteira,
+    /// o valor é vinculado pelo administrador e sai da carteira como aposta.
+    /// </summary>
     public class ApostaEntidade
     {
         public int Id { get; set; }
@@ -343,22 +341,20 @@ namespace BolaoVille.Data
 
         public ParticipanteEntidade Participante { get; set; }
 
-        /// <summary>Total apostado: soma dos PIX do participante + <see cref="ValorAvulso"/>.</summary>
-        public decimal Valor { get; set; }
-
-        /// <summary>Valor recebido fora do PIX (dinheiro, acerto manual).</summary>
-        public decimal ValorAvulso { get; set; }
-
-        /// <summary>Saldo da carteira usado neste concurso (sai da carteira junto com a aposta).</summary>
-        public decimal SaldoEmConta { get; set; }
+        /// <summary>
+        /// Valor apostado pelo participante no concurso: a parte dele no rateio.
+        /// Nos concursos da carteira, sai dela como aposta.
+        /// </summary>
+        public decimal ValorApostado { get; set; }
     }
 
-    /// <summary>PIX recebido, lido do extrato bancário.</summary>
+    /// <summary>PIX recebido, lido do extrato bancário: uma entrada na carteira do participante.</summary>
     public class PixRecebidoEntidade
     {
         public long Id { get; set; }
 
-        public int ConcursoId { get; set; }
+        /// <summary>Só nos PIX dos concursos anteriores à carteira, importados direto no concurso; <c>null</c> nos demais.</summary>
+        public int? ConcursoId { get; set; }
 
         public ConcursoEntidade Concurso { get; set; }
 
@@ -383,10 +379,10 @@ namespace BolaoVille.Data
     }
 
     /// <summary>
-    /// Movimento da carteira do participante. PIX, depósito avulso e aposta
-    /// acompanham os concursos (o sistema os mantém); o prêmio é lançado (e
-    /// desfeito) por concurso encerrado; crédito e débito são lançados pelo
-    /// administrador.
+    /// Movimento da carteira do participante. O PIX entra ao importar o extrato;
+    /// a aposta acompanha o valor vinculado em cada concurso (o sistema a mantém);
+    /// o prêmio é lançado (e desfeito) por concurso encerrado; crédito e débito
+    /// são lançados pelo administrador.
     /// </summary>
     public class LancamentoCarteiraEntidade
     {
@@ -406,7 +402,7 @@ namespace BolaoVille.Data
         /// <summary>Com sinal: positivo = entrada, negativo = saída.</summary>
         public decimal Valor { get; set; }
 
-        /// <summary>Concurso de origem; <c>null</c> nos lançamentos manuais sem concurso.</summary>
+        /// <summary>Concurso de origem (aposta, prêmio, fundo de reserva); <c>null</c> nos PIX e lançamentos manuais.</summary>
         public int? ConcursoId { get; set; }
 
         public ConcursoEntidade Concurso { get; set; }

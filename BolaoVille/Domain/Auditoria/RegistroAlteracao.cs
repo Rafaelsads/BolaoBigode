@@ -30,7 +30,8 @@ namespace BolaoVille.Domain.Auditoria
         DistribuirReserva = 18,
         DesfazerReserva = 19,
         EntradaAdmin = 20,
-        SenhaIncorreta = 21
+        SenhaIncorreta = 21,
+        VincularParticipantes = 22
     }
 
     public static class AcoesAdmin
@@ -45,6 +46,7 @@ namespace BolaoVille.Domain.Auditoria
             AcaoAdmin.SalvarParticipante => "Participante salvo",
             AcaoAdmin.RemoverParticipante => "Participante removido",
             AcaoAdmin.DefinirSaldosEmConta => "Saldos em conta",
+            AcaoAdmin.VincularParticipantes => "Participantes vinculados",
             AcaoAdmin.DefinirPremiosFaixa => "Prêmios por faixa",
             AcaoAdmin.EnviarComprovante => "Comprovante enviado",
             AcaoAdmin.ExcluirComprovante => "Comprovante excluído",
@@ -67,7 +69,7 @@ namespace BolaoVille.Domain.Auditoria
         {
             AcaoAdmin.CriarConcurso or AcaoAdmin.AlterarConcurso or AcaoAdmin.ExcluirConcurso => "bi-trophy",
             AcaoAdmin.ImportarPix or AcaoAdmin.ExcluirPix => "bi-cash-coin",
-            AcaoAdmin.SalvarParticipante or AcaoAdmin.RemoverParticipante
+            AcaoAdmin.SalvarParticipante or AcaoAdmin.RemoverParticipante or AcaoAdmin.VincularParticipantes
                 or AcaoAdmin.RenomearParticipante or AcaoAdmin.UnificarParticipantes => "bi-people",
             AcaoAdmin.DefinirAdministrador => "bi-person-badge",
             AcaoAdmin.DefinirSaldosEmConta or AcaoAdmin.LancarManual or AcaoAdmin.ExcluirLancamento => "bi-wallet2",

@@ -5,7 +5,6 @@
     string Moeda(decimal valor) => valor.ToString("C", cultura);
     string Pct(decimal valor) => (valor / 100m).ToString("P2", cultura);
     var conferencia = Model.Conferencia;
-    var temSaldoEmConta = c.TotalSaldoEmConta > 0;
 }
 
 @* As cores da modalidade valem para todo o concurso (bolas sorteadas e acertos). *@
@@ -22,7 +21,7 @@
             <p class="bb-kpi__topo"><i class="bi bi-cash-stack" aria-hidden="true"></i><span>Total arrecadado</span></p>
             <p class="bb-kpi__valor">@Moeda(c.TotalArrecadado)</p>
             <p class="bb-kpi__detalhe">
-                @c.Participantes.Count participante(s)@(temSaldoEmConta ? $" · inclui {Moeda(c.TotalSaldoEmConta)} de saldo em conta" : null)
+                @c.Participantes.Count participante(s)
             </p>
         </article>
     </div>
@@ -179,11 +178,7 @@ else if (!string.IsNullOrEmpty(Model.ErroConferencia))
                     <thead>
                         <tr>
                             <th scope="col">Nome</th>
-                            <th scope="col" class="text-end">Apostado</th>
-                            @if (temSaldoEmConta)
-                            {
-                                <th scope="col" class="text-end" title="Saldo da carteira usado neste concurso">Saldo em conta</th>
-                            }
+                            <th scope="col" class="text-end">Valor apostado</th>
                             <th scope="col" class="text-end">% do prêmio</th>
                             <th scope="col" class="text-end">Prêmio estimado</th>
                         </tr>
@@ -196,11 +191,7 @@ else if (!string.IsNullOrEmpty(Model.ErroConferencia))
                                     <a asp-controller="Concursos" asp-action="Participante" asp-route-nome="@p.Nome" rel="nofollow"
                                        title="Ver todos os concursos de @p.Nome">@p.Nome</a>
                                 </th>
-                                <td class="text-end">@Moeda(p.Apostado)</td>
-                                @if (temSaldoEmConta)
-                                {
-                                    <td class="text-end">@Moeda(p.SaldoEmConta)</td>
-                                }
+                                <td class="text-end">@Moeda(p.ValorApostado)</td>
                                 <td class="text-end">@Pct(p.Percentual)</td>
                                 <td class="text-end">@Moeda(p.PremioEstimado)</td>
                             </tr>
@@ -210,10 +201,6 @@ else if (!string.IsNullOrEmpty(Model.ErroConferencia))
                             <tr class="text-body-secondary">
                                 <th scope="row" class="fw-normal fst-italic">Margem</th>
                                 <td class="text-end">@Moeda(c.Margem)</td>
-                                @if (temSaldoEmConta)
-                                {
-                                    <td></td>
-                                }
                                 <td class="text-end">@Pct(c.PercentualMargem)</td>
                                 <td class="text-end">@Moeda(c.PremioMargem)</td>
                             </tr>
@@ -222,11 +209,7 @@ else if (!string.IsNullOrEmpty(Model.ErroConferencia))
                     <tfoot>
                         <tr class="fw-semibold">
                             <th scope="row">Total</th>
-                            <td class="text-end">@Moeda(c.TotalRecebido + c.Margem)</td>
-                            @if (temSaldoEmConta)
-                            {
-                                <td class="text-end">@Moeda(c.TotalSaldoEmConta)</td>
-                            }
+                            <td class="text-end">@Moeda(c.TotalArrecadado + c.Margem)</td>
                             <td class="text-end">@Pct(Model.Participantes.Sum(p => p.Percentual) + c.PercentualMargem)</td>
                             <td class="text-end">@Moeda(Model.Participantes.Sum(p => p.PremioEstimado) + c.PremioMargem)</td>
                         </tr>

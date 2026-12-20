@@ -34,8 +34,7 @@ namespace BolaoVille.ViewModels
     /// <param name="Reserva">Parte no saldo do fundo de reserva (cláusula 7.2); zero enquanto não foi distribuído.</param>
     public record ParticipacaoNoConcurso(
         Concurso Concurso,
-        decimal Apostado,
-        decimal SaldoEmConta,
+        decimal ValorApostado,
         decimal Percentual,
         decimal Premio,
         OrigemPremio Origem,
@@ -57,11 +56,8 @@ namespace BolaoVille.ViewModels
         /// <summary>Do sorteio mais recente para o mais antigo.</summary>
         public IReadOnlyList<ParticipacaoNoConcurso> Concursos { get; init; } = Array.Empty<ParticipacaoNoConcurso>();
 
-        /// <summary>Dinheiro novo (PIX e avulso) em todos os concursos.</summary>
-        public decimal TotalApostado => Concursos.Sum(c => c.Apostado);
-
-        /// <summary>Saldo da carteira usado nos concursos (não é o saldo atual).</summary>
-        public decimal TotalSaldoEmConta => Concursos.Sum(c => c.SaldoEmConta);
+        /// <summary>Valor apostado em todos os concursos.</summary>
+        public decimal TotalApostado => Concursos.Sum(c => c.ValorApostado);
 
         /// <summary>Prêmios creditados ou ganhos mais o fundo de reserva distribuído; os prêmios estimados ficam de fora.</summary>
         public decimal TotalPremios => Concursos.Where(c => c.PremioRealizado).Sum(c => c.Premio) + Concursos.Sum(c => c.Reserva);
@@ -102,8 +98,7 @@ namespace BolaoVille.ViewModels
 
                 linhas.Add(new ParticipacaoNoConcurso(
                     concurso,
-                    participante.Apostado,
-                    participante.SaldoEmConta,
+                    participante.ValorApostado,
                     concurso.PercentualRelativo(participante),
                     premio,
                     origem,

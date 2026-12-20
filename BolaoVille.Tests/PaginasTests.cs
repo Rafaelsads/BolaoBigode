@@ -80,13 +80,14 @@ public sealed class PaginasTests : IDisposable
         new("/Admin/Novo"),
         new($"/Admin/Editar/{Aberto}", "Davi Avulso"),
         new($"/Admin/Editar/{Encerrado}", "Bruno Teste"),
-        new($"/Admin/SaldosEmConta/{Aberto}", "Ana Exemplo"),
-        new("/Carteiras", "Ana Exemplo"),
+        new($"/Admin/VincularParticipantes/{Aberto}", "Bruno Teste"),
+        new($"/Admin/VincularParticipantes/{Encerrado}", "O concurso está encerrado"),
+        new("/Carteiras", "Importar PIX do extrato"),
         new("/Participantes", "Eva Exemplo de Sou"),
         new($"/Participantes/Editar/{_ana}", "Ana Exemplo"),
         new($"/Carteiras/Participante/{_ana}", "Ana Exemplo"),
         new("/Alteracoes", "Prêmio lançado nas carteiras"),
-        new($"/Alteracoes?concurso={Aberto}", "Saldos em conta"),
+        new($"/Alteracoes?concurso={Aberto}", "Participantes vinculados"),
         new("/Ferramentas/TransformarString"),
         new("/Jogos/Animais"),
     }
@@ -278,7 +279,7 @@ public sealed class PaginasTests : IDisposable
     public async Task Limite_de_aporte_avisa_quem_passa_e_o_administrador_fica_isento()
     {
         // Cláusula 3: até R$ 400 por participante em cada concurso. Davi passa a ter R$ 450.
-        Concursos(r => r.SalvarParticipante(Aberto, "Davi Avulso", 450m));
+        Concursos(r => r.AlterarValorParticipante(Aberto, "Davi Avulso", 450m));
         using var cliente = NovoCliente();
         await Entrar(cliente);
 
@@ -286,11 +287,11 @@ public sealed class PaginasTests : IDisposable
         Assert.Contains("1 participante passa do limite de R$ 400,00 por concurso (cláusula 3 do contrato)", editar);
         Assert.Contains("<li>Davi Avulso: R$ 450,00 (R$ 50,00 acima do limite)</li>", editar);
 
-        // Na revisão do extrato, os PIX marcados somam com o que a pessoa já tem no concurso (Carla: R$ 6).
-        var revisao = Texto(await RevisarPixComProblema(cliente, "Carla Modelo", "400,00"));
-        Assert.Contains("Carla Modelo fica com R$ 406,00 em Mega da Virada (R$ 6,00 acima do limite)", revisao);
-        Assert.Contains("Passa do limite: fica com R$ 406,00", revisao);
-        Assert.DoesNotContain("Davi Avulso fica com", revisao);
+        // Na tela de vincular, o valor sugerido (o saldo) soma com o que a pessoa já tem no concurso (Carla: R$ 6).
+        _banco.ImportarPix(Apoio.PixUnico("Carla Modelo", 400m));
+        var vincular = Texto(await cliente.GetStringAsync($"/Admin/VincularParticipantes/{Aberto}"));
+        Assert.Contains("Com este valor, fica com R$ 406,00 no concurso (R$ 6,00 acima do limite)", vincular);
+        Assert.DoesNotContain("Davi Avulso", vincular);   // a carteira dele ficou negativa: não tem saldo para vincular
 
         // Marcado como administrador, Davi fica isento: o aviso some e os valores não mudam.
         var davi = Participantes(r => r.Listar()).Single(p => p.Nome == "Davi Avulso").Id;
@@ -326,7 +327,7 @@ public sealed class PaginasTests : IDisposable
             Situacao = SituacaoConcurso.Arrecadando,
             ValorPorJogo = 5m
         }));
-        Concursos(r => r.ImportarPix(Outubro, new[] { Pix("Ana Exemplo", 300m, 20), Pix("Bruno Teste", 100m, 21) }));
+        _banco.Entrar(Outubro, Pix("Ana Exemplo", 300m, 20), Pix("Bruno Teste", 100m, 21));
         var concurso = Concursos(r => r.Obter(Outubro));
         concurso.Situacao = SituacaoConcurso.Encerrado;
         concurso.Premio = 10_000m;
@@ -402,7 +403,7 @@ public sealed class PaginasTests : IDisposable
         Assert.DoesNotContain("lance o pagamento do prêmio", painel);
 
         // Davi passa a ter R$ 450,00: fica acima do limite de R$ 400,00, e o valor a apostar cresce.
-        Concursos(r => r.SalvarParticipante(Aberto, "Davi Avulso", 450m));
+        Concursos(r => r.AlterarValorParticipante(Aberto, "Davi Avulso", 450m));
         painel = Texto(await cliente.GetStringAsync("/Admin"));
         Assert.Contains("1 participante passa do limite de R$ 400,00: Davi Avulso (R$ 50,00 acima).", painel);
         Assert.Contains("Falta apostar R$ 446,00 do arrecadado (dá para 74 jogos de R$ 6,00).", painel);
@@ -487,18 +488,18 @@ public sealed class PaginasTests : IDisposable
         var texto = Texto(html);
         Assert.Contains("<span>Ana Exemplo</span>", texto);
 
-        // Mega da Virada, em andamento: R$ 12 de PIX e R$ 2 de saldo em conta, 14 × 85 ÷ 32 = 37,1875% dos R$ 600 milhões.
+        // Mega da Virada, em andamento: R$ 14 vinculados (R$ 12 do PIX e R$ 2 do prêmio da Quina), 14 × 85 ÷ 32 = 37,1875% dos R$ 600 milhões.
         Assert.Contains("R$ 223.125.000,00 <span class=\"d-block small text-body-secondary\">estimado</span>", texto);
 
         // Quina de Natal, encerrado: o prêmio lançado na carteira.
         Assert.Contains("R$ 2,55</span> <span class=\"d-block small text-body-secondary\">creditado na carteira</span>", texto);
 
-        // Totais: R$ 32 apostados, R$ 2 de saldo em conta e R$ 2,55 de prêmios (o estimado fica de fora).
-        Assert.Contains("<th scope=\"row\">Total</th> <td class=\"text-end\" data-rotulo=\"Apostado\">R$ 32,00</td> " +
-            "<td class=\"text-end\" data-rotulo=\"Saldo em conta\">R$ 2,00</td> <td></td> " +
+        // Totais: R$ 34 apostados e R$ 2,55 de prêmios (o estimado fica de fora). Um valor só por concurso.
+        Assert.Contains("<th scope=\"row\">Total</th> <td class=\"text-end\" data-rotulo=\"Valor apostado\">R$ 34,00</td> <td></td> " +
             "<td class=\"text-end\" data-rotulo=\"Prêmios\">R$ 2,55</td>", texto);
+        Assert.DoesNotContain("Saldo em conta", texto);
 
-        // Carteira: R$ 2,55 do prêmio menos os R$ 2 de saldo usados na Mega. Não aparece.
+        // Carteira: R$ 2,55 do prêmio menos os R$ 2 vinculados à Mega. Não aparece.
         Assert.Equal(0.55m, Carteiras(r => r.ObterSaldo(_ana)));
         Assert.DoesNotContain("R$ 0,55", texto);
         Assert.DoesNotContain("href=\"/Carteiras", html);
@@ -646,8 +647,8 @@ public sealed class PaginasTests : IDisposable
 
         async Task<HttpResponseMessage> EnviarArquivo(string nome, byte[] conteudo)
         {
-            var token = TokenAntiforgery.Match(await cliente.GetStringAsync($"/Admin/Editar/{Aberto}"));
-            Assert.True(token.Success, "A tela do concurso não trouxe o token antiforgery.");
+            var token = TokenAntiforgery.Match(await cliente.GetStringAsync("/Carteiras"));
+            Assert.True(token.Success, "A tela das carteiras não trouxe o token antiforgery.");
 
             using var formulario = new MultipartFormDataContent
             {
@@ -655,7 +656,7 @@ public sealed class PaginasTests : IDisposable
                 { new ByteArrayContent(conteudo), "arquivo", nome }
             };
 
-            return await cliente.PostAsync($"/Admin/LerExtrato/{Aberto}", formulario);
+            return await cliente.PostAsync("/Carteiras/LerExtrato", formulario);
         }
 
         using (var resposta = await EnviarArquivo("extrato.ofx", Encoding.Latin1.GetBytes(ofx)))
@@ -664,20 +665,140 @@ public sealed class PaginasTests : IDisposable
             Assert.True(resposta.StatusCode == HttpStatusCode.OK, $"{(int)resposta.StatusCode} {string.Join(" | ", _site.TirarErros())}");
             Assert.Contains("Gustavo Exemplo de Oliveira Neto", html);   // o nome inteiro, sem o corte do PDF
             Assert.Contains("101010", html);
+            Assert.Contains("action=\"/Carteiras/ImportarPix\"", html);
         }
 
         using (var resposta = await EnviarArquivo("foto.png", new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2, 3 }))
         {
             Assert.Equal(HttpStatusCode.Redirect, resposta.StatusCode);
-            Assert.Contains("não é um extrato em PDF, OFX ou CSV", Texto(await cliente.GetStringAsync($"/Admin/Editar/{Aberto}")));
+            Assert.Equal("/Carteiras", resposta.Headers.Location?.OriginalString);
+            Assert.Contains("não é um extrato em PDF, OFX ou CSV", Texto(await cliente.GetStringAsync("/Carteiras")));
         }
+    }
+
+    [Fact]
+    public async Task Importar_pix_pela_carteira_cria_o_participante_e_credita_o_valor()
+    {
+        using var cliente = NovoCliente();
+        await Entrar(cliente);
+
+        // Um PIX marcado sem valor: nada é importado e a revisão volta.
+        using (var problema = await EnviarRevisaoPix(cliente, ("Helena Nova", "15,00"), ("Fulano Sem Valor", "0,00")))
+        {
+            Assert.True(problema.StatusCode == HttpStatusCode.OK, $"{(int)problema.StatusCode} {string.Join(" | ", _site.TirarErros())}");
+            Assert.Contains("1 PIX marcado(s) com problema. Nada foi importado", await problema.Content.ReadAsStringAsync());
+        }
+
+        Assert.DoesNotContain(Participantes(r => r.Listar()), p => p.Nome == "Helena Nova");
+
+        using (var importar = await EnviarRevisaoPix(cliente, ("Helena Nova", "15,00"), ("Ana Exemplo", "4,50")))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, importar.StatusCode);
+            Assert.Equal("/Carteiras", importar.Headers.Location?.OriginalString);
+        }
+
+        Assert.Contains("2 PIX importado(s), total de R$ 19,50", Texto(await cliente.GetStringAsync("/Carteiras")));
+        var helena = Participantes(r => r.Listar()).Single(p => p.Nome == "Helena Nova").Id;
+        Assert.Equal(15m, Carteiras(r => r.ObterSaldo(helena)));
+        Assert.Equal(5.05m, Carteiras(r => r.ObterSaldo(_ana)));
+        Assert.Contains("2 PIX na carteira: Ana Exemplo", Texto(await cliente.GetStringAsync("/Alteracoes")));
+
+        // O PIX ainda não usado pode ser excluído pelo extrato da carteira.
+        var extrato = await cliente.GetStringAsync($"/Carteiras/Participante/{helena}");
+        var excluir = Regex.Match(extrato, "action=\"(/Carteiras/ExcluirPix/[^\"]+)\"");
+        Assert.True(excluir.Success, "O extrato não trouxe o botão de excluir o PIX.");
+
+        using (var excluido = await Enviar(cliente, WebUtility.HtmlDecode(excluir.Groups[1].Value), new List<KeyValuePair<string, string>>()))
+        {
+            Assert.Equal($"/Carteiras/Participante/{helena}", excluido.Headers.Location?.OriginalString);
+        }
+
+        Assert.Equal(0m, Carteiras(r => r.ObterSaldo(helena)));
+    }
+
+    [Fact]
+    public async Task Vincular_participantes_debita_a_carteira_e_recusa_a_tela_desatualizada()
+    {
+        using var cliente = NovoCliente();
+        await Entrar(cliente);
+        var bruno = Participantes(r => r.Listar()).Single(p => p.Nome == "Bruno Teste").Id;
+
+        // Só quem tem saldo, por nome, com o saldo já preenchido: Ana (R$ 0,55) e Bruno (R$ 1,27).
+        var tela = Texto(await cliente.GetStringAsync($"/Admin/VincularParticipantes/{Aberto}"));
+        Assert.True(tela.IndexOf("Ana Exemplo", StringComparison.Ordinal) < tela.IndexOf("Bruno Teste", StringComparison.Ordinal));
+        Assert.DoesNotContain("Carla Modelo", tela);
+        Assert.Contains("name=\"linhas[1].Valor\" value=\"1,27\"", tela);
+
+        // Valor inválido: nada é vinculado e a tela volta com o problema e o texto digitado.
+        using (var invalido = await EnviarVinculacao(cliente, Aberto, (_ana, "abc", "14,00"), (bruno, "1,27", "0,00")))
+        {
+            Assert.True(invalido.StatusCode == HttpStatusCode.OK, $"{(int)invalido.StatusCode} {string.Join(" | ", _site.TirarErros())}");
+            var html = Texto(await invalido.Content.ReadAsStringAsync());
+            Assert.Contains("1 valor com problema. Nada foi vinculado", html);
+            Assert.Contains("value=\"abc\"", html);
+        }
+
+        Assert.Equal(1.27m, Carteiras(r => r.ObterSaldo(bruno)));
+
+        // Ana com R$ 3,00 (passa do saldo de R$ 0,55) e Bruno com o saldo todo.
+        using (var vincular = await EnviarVinculacao(cliente, Aberto, (_ana, "3,00", "14,00"), (bruno, "1,27", "0,00")))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, vincular.StatusCode);
+            Assert.Equal($"/Admin/Editar/{Aberto}#participantes", vincular.Headers.Location?.OriginalString);
+        }
+
+        var editar = Texto(await cliente.GetStringAsync($"/Admin/Editar/{Aberto}"));
+        Assert.Contains("2 participantes vinculados a Mega da Virada, total de R$ 4,27.", editar);
+        Assert.Contains("Atenção: a carteira ficou negativa para Ana Exemplo", editar);
+
+        var concurso = Concursos(r => r.Obter(Aberto));
+        Assert.Equal(17m, concurso.Participantes.Single(p => p.Nome == "Ana Exemplo").ValorApostado);
+        Assert.Equal(1.27m, concurso.Participantes.Single(p => p.Nome == "Bruno Teste").ValorApostado);
+        Assert.Equal(-2.45m, Carteiras(r => r.ObterSaldo(_ana)));
+        Assert.Equal(0m, Carteiras(r => r.ObterSaldo(bruno)));
+
+        // A mesma tela enviada de novo (duplo clique, outra aba): recusada, sem debitar em dobro.
+        using (var repetida = await EnviarVinculacao(cliente, Aberto, (bruno, "1,27", "0,00")))
+        {
+            Assert.Equal(HttpStatusCode.Redirect, repetida.StatusCode);
+            Assert.Equal($"/Admin/VincularParticipantes/{Aberto}", repetida.Headers.Location?.OriginalString);
+        }
+
+        Assert.Contains("Nada foi vinculado: abra a tela de novo e confira.", Texto(await cliente.GetStringAsync($"/Admin/VincularParticipantes/{Aberto}")));
+        Assert.Equal(0m, Carteiras(r => r.ObterSaldo(bruno)));
+
+        // Na lista do concurso: alterar o valor e remover acertam a carteira.
+        Assert.Contains($"action=\"/Admin/AlterarValorParticipante/{Aberto}\"", editar);
+
+        using (await Enviar(cliente, $"/Admin/AlterarValorParticipante/{Aberto}", new List<KeyValuePair<string, string>>
+        {
+            new("nome", "Ana Exemplo"),
+            new("valor", "14,55")
+        }))
+        {
+        }
+
+        Assert.Equal(14.55m, Concursos(r => r.Obter(Aberto)).Participantes.Single(p => p.Nome == "Ana Exemplo").ValorApostado);
+        Assert.Equal(0m, Carteiras(r => r.ObterSaldo(_ana)));
+
+        using (await Enviar(cliente, $"/Admin/RemoverParticipante/{Aberto}", new List<KeyValuePair<string, string>> { new("nome", "Bruno Teste") }))
+        {
+        }
+
+        Assert.DoesNotContain(Concursos(r => r.Obter(Aberto)).Participantes, p => p.Nome == "Bruno Teste");
+        Assert.Equal(1.27m, Carteiras(r => r.ObterSaldo(bruno)));
+
+        // No concurso encerrado, a tela avisa e não deixa vincular.
+        var encerrado = Texto(await cliente.GetStringAsync($"/Admin/VincularParticipantes/{Encerrado}"));
+        Assert.Contains("O concurso está encerrado", encerrado);
+        Assert.DoesNotContain("Vincular ao concurso", encerrado);
     }
 
     [Fact]
     public async Task Pagina_do_participante_aceita_nome_com_barra()
     {
         // Casais e grupos aparecem com barra no nome.
-        Concursos(r => r.SalvarParticipante(Aberto, "Gil/Lia Casal", 6m));
+        _banco.Entrar(Aberto, "Gil/Lia Casal", 6m);
         using var cliente = NovoCliente();
 
         Assert.Contains("href=\"/participante/Gil/Lia%20Casal\"", await cliente.GetStringAsync($"/Concursos/Detalhe/{Aberto}"));
@@ -728,18 +849,21 @@ public sealed class PaginasTests : IDisposable
     /// Volta à revisão dos PIX do extrato com um PIX válido de <paramref name="nome"/>
     /// e outro sem valor: nada é importado e a revisão aparece de novo (200).
     /// </summary>
-    private async Task<string> RevisarPixComProblema(HttpClient cliente, string nome, string valor)
+    private Task<HttpResponseMessage> EnviarRevisaoPix(HttpClient cliente, params (string Participante, string Valor)[] linhas) =>
+        EnviarRevisaoPix(cliente, linhas.Select((l, i) => (i, l.Participante, l.Valor)).ToArray());
+
+    /// <summary>Envia a revisão dos PIX do extrato, como a tela de revisão faz, com todos os PIX marcados.</summary>
+    private async Task<HttpResponseMessage> EnviarRevisaoPix(HttpClient cliente, (int Indice, string Participante, string Valor)[] linhas)
     {
-        var token = TokenAntiforgery.Match(await cliente.GetStringAsync($"/Admin/Editar/{Aberto}"));
-        Assert.True(token.Success, "A tela do concurso não trouxe o token antiforgery.");
+        var token = TokenAntiforgery.Match(await cliente.GetStringAsync("/Carteiras"));
+        Assert.True(token.Success, "A tela das carteiras não trouxe o token antiforgery.");
 
         var campos = new List<KeyValuePair<string, string>>
         {
-            new("__RequestVerificationToken", WebUtility.HtmlDecode(token.Groups[1].Value)),
-            new("ConcursoId", Aberto)
+            new("__RequestVerificationToken", WebUtility.HtmlDecode(token.Groups[1].Value))
         };
 
-        foreach (var (i, participante, valorLinha) in new[] { (0, nome, valor), (1, "Fulano Sem Valor", "0,00") })
+        foreach (var (i, participante, valorLinha) in linhas)
         {
             campos.Add(new($"Linhas[{i}].Selecionado", "true"));
             campos.Add(new($"Linhas[{i}].DataHora", $"2026-12-10T09:0{i}:00"));
@@ -750,11 +874,28 @@ public sealed class PaginasTests : IDisposable
             campos.Add(new($"Linhas[{i}].Valor", valorLinha));
         }
 
-        using var resposta = await cliente.PostAsync("/Admin/ImportarPix", new FormUrlEncodedContent(campos));
-        var html = await resposta.Content.ReadAsStringAsync();
-        Assert.True(resposta.StatusCode == HttpStatusCode.OK, $"{(int)resposta.StatusCode} {string.Join(" | ", _site.TirarErros())}");
-        Assert.Contains("1 PIX marcado(s) com problema. Nada foi importado", html);
-        return html;
+        return await cliente.PostAsync("/Carteiras/ImportarPix", new FormUrlEncodedContent(campos));
+    }
+
+    /// <summary>Envia o formulário "Vincular participantes" do concurso: participante, valor digitado e o que ele tinha no concurso.</summary>
+    private async Task<HttpResponseMessage> EnviarVinculacao(HttpClient cliente, string concurso, params (int ParticipanteId, string Valor, string NoConcursoAntes)[] linhas)
+    {
+        var token = TokenAntiforgery.Match(await cliente.GetStringAsync($"/Admin/VincularParticipantes/{concurso}"));
+        Assert.True(token.Success, "A tela de vincular participantes não trouxe o token antiforgery.");
+
+        var campos = new List<KeyValuePair<string, string>>
+        {
+            new("__RequestVerificationToken", WebUtility.HtmlDecode(token.Groups[1].Value))
+        };
+
+        for (var i = 0; i < linhas.Length; i++)
+        {
+            campos.Add(new($"linhas[{i}].ParticipanteId", $"{linhas[i].ParticipanteId}"));
+            campos.Add(new($"linhas[{i}].Valor", linhas[i].Valor));
+            campos.Add(new($"linhas[{i}].NoConcursoAntes", linhas[i].NoConcursoAntes));
+        }
+
+        return await cliente.PostAsync($"/Admin/VincularParticipantes/{concurso}", new FormUrlEncodedContent(campos));
     }
 
     /// <summary>
@@ -794,8 +935,8 @@ public sealed class PaginasTests : IDisposable
 
     /// <summary>
     /// Um concurso encerrado, com o prêmio pago nas carteiras, e o concurso em
-    /// aberto da página inicial, com PIX, valor avulso, saldo da carteira,
-    /// comprovante e jogos na fila.
+    /// aberto da página inicial, com os participantes vinculados com o saldo da
+    /// carteira (PIX e parte do prêmio), comprovante e jogos na fila.
     /// </summary>
     private (string Comprovante, int Ana) Semear()
     {
@@ -806,13 +947,19 @@ public sealed class PaginasTests : IDisposable
             Loteria = TipoConcurso.Quina,
             NumeroConcurso = 6900,
             DataSorteio = new DateOnly(2026, 12, 1),
-            Situacao = SituacaoConcurso.Encerrado,
+            Situacao = SituacaoConcurso.Arrecadando,
             Premio = 1_000_000m,
             ValorPorJogo = 3m,
             ApostasEfetivadas = 10,
             Resultado = "5,12,23,44,61"
         }));
-        Concursos(r => r.ImportarPix(Encerrado, new[] { Pix("Ana Exemplo", 20m, 1), Pix("Bruno Teste", 10m, 2), Pix(EvaCortada, 5m, 5) }));
+        _banco.Entrar(Encerrado, Pix("Ana Exemplo", 20m, 1), Pix("Bruno Teste", 10m, 2), Pix(EvaCortada, 5m, 5));
+        Concursos(r =>
+        {
+            var quina = r.Obter(Encerrado);
+            quina.Situacao = SituacaoConcurso.Encerrado;
+            r.Salvar(quina);
+        });
         var comprovante = Concursos(r => r.AdicionarComprovante(Encerrado, "recibo-quina.pdf", Pdf("quina"), "1001",
             new[] { "5,12,30,40,50", "1,2,3,4,6" })).Arquivo;
         Concursos(r => r.DefinirPremiosFaixa(Encerrado, new Dictionary<int, decimal> { [2] = 4.5m }));
@@ -831,11 +978,11 @@ public sealed class PaginasTests : IDisposable
             ValorPorJogo = 6m,
             ApostasEfetivadas = 5
         }));
-        Concursos(r => r.ImportarPix(Aberto, new[] { Pix("Ana Exemplo", 12m, 3), Pix("Carla Modelo", 6m, 4) }));
-        Concursos(r => r.SalvarParticipante(Aberto, "Davi Avulso", 6m));
-        Concursos(r => r.SalvarParticipante(Aberto, EvaCompleta, 6m));
+        _banco.Entrar(Aberto, Pix("Ana Exemplo", 12m, 3), Pix("Carla Modelo", 6m, 4));
+        _banco.Entrar(Aberto, "Davi Avulso", 6m);
+        _banco.Entrar(Aberto, EvaCompleta, 6m);
         var ana = Carteiras(r => r.ListarSaldos()).Single(s => s.Nome == "Ana Exemplo").ParticipanteId;
-        Concursos(r => r.DefinirSaldosEmConta(Aberto, new Dictionary<int, decimal> { [ana] = 2m }));
+        _banco.Vincular(Aberto, ("Ana Exemplo", 2m));   // parte do prêmio da Quina
         Concursos(r => r.AdicionarComprovante(Aberto, "recibo-mega.pdf", Pdf("mega"), "2001",
             new[] { "1,2,3,4,5,6", "7,8,9,10,11,12" }));
         Concursos(r => r.AdicionarNaFila(Aberto, new[] { "1,2,3,4,5,6", "13,14,15,16,17,18" }));

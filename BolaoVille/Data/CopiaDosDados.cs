@@ -85,8 +85,8 @@ namespace BolaoVille.Data
                 Arquivos:
                 - concursos.csv: um concurso por linha (prêmio, valor do jogo, apostas, percentuais e resultado).
                 - participantes.csv: os cadastros dos participantes.
-                - apostas.csv: quanto cada participante pôs em cada concurso (PIX, avulso e saldo em conta).
-                - pix.csv: os PIX importados do extrato do banco.
+                - apostas.csv: o valor apostado por cada participante em cada concurso (a parte dele no rateio).
+                - pix.csv: os PIX importados do extrato do banco (entram na carteira; só os antigos têm concurso).
                 - jogos.csv: os jogos lidos dos comprovantes.
                 - fila.csv: os jogos enviados para a fila de pagamento na Caixa.
                 - premios-por-faixa.csv: o valor do prêmio de cada faixa, informado depois do sorteio.
@@ -129,16 +129,12 @@ namespace BolaoVille.Data
 
         private void Apostas(ZipArchive zip) =>
             GravarCsv(zip, "apostas.csv",
-                new[] { "Concurso", "Participante", "PIX", "Avulso", "Saldo em conta", "Total (cota no rateio)" },
+                new[] { "Concurso", "Participante", "Valor apostado" },
                 _db.Apostas.AsNoTracking()
                     .OrderBy(a => a.Concurso.DataSorteio).ThenBy(a => a.ConcursoId).ThenBy(a => a.Participante.NomeNormalizado)
-                    .Select(a => new { a.Concurso.Slug, a.Participante.Nome, a.Valor, a.ValorAvulso, a.SaldoEmConta })
+                    .Select(a => new { a.Concurso.Slug, a.Participante.Nome, a.ValorApostado })
                     .AsEnumerable()
-                    .Select(a => new[]
-                    {
-                        Texto(a.Slug), Texto(a.Nome), Valor(a.Valor - a.ValorAvulso), Valor(a.ValorAvulso), Valor(a.SaldoEmConta),
-                        Valor(a.Valor + a.SaldoEmConta)
-                    }));
+                    .Select(a => new[] { Texto(a.Slug), Texto(a.Nome), Valor(a.ValorApostado) }));
 
         private void Pix(ZipArchive zip) =>
             GravarCsv(zip, "pix.csv",

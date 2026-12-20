@@ -22,8 +22,8 @@ public class BolaoTests
             ValorPorJogo = 6m,
             Participantes = new List<ParticipanteConcurso>
             {
-                new() { Nome = "A", Apostado = 30m },
-                new() { Nome = "B", Apostado = 990m }
+                new() { Nome = "A", ValorApostado = 30m },
+                new() { Nome = "B", ValorApostado = 990m }
             }
         };
 
@@ -51,8 +51,8 @@ public class BolaoTests
             ValorPorJogo = 5m,
             Participantes = new List<ParticipanteConcurso>
             {
-                new() { Nome = "A", Apostado = 90m },
-                new() { Nome = "B", Apostado = 810m }
+                new() { Nome = "A", ValorApostado = 90m },
+                new() { Nome = "B", ValorApostado = 810m }
             }
         };
 
@@ -65,7 +65,7 @@ public class BolaoTests
         Assert.Equal(85m, concurso.Participantes.Sum(concurso.PercentualRelativo) + concurso.PercentualMargem);
 
         // Chega mais um PIX de R$ 60: a margem cai para R$ 40.
-        concurso.Participantes.Add(new ParticipanteConcurso { Nome = "C", Apostado = 60m });
+        concurso.Participantes.Add(new ParticipanteConcurso { Nome = "C", ValorApostado = 60m });
         Assert.Equal(40m, concurso.Margem);
         Assert.Equal(85m, concurso.Participantes.Sum(concurso.PercentualRelativo) + concurso.PercentualMargem);
     }
@@ -77,7 +77,7 @@ public class BolaoTests
         {
             ApostasEfetivadas = 10,
             ValorPorJogo = 6m,
-            Participantes = new List<ParticipanteConcurso> { new() { Nome = "A", Apostado = 100m } }
+            Participantes = new List<ParticipanteConcurso> { new() { Nome = "A", ValorApostado = 100m } }
         };
 
         Assert.Equal(0m, concurso.Margem);
@@ -87,25 +87,22 @@ public class BolaoTests
     }
 
     [Fact]
-    public void Resultado_anterior_e_reinvestido_e_entra_na_cota()
+    public void Percentual_de_cada_um_e_proporcional_ao_valor_apostado()
     {
-        // Como no sistema antigo: Rossi aporta 20 e tem 5,76 de prêmio anterior;
-        // Jaco não aporta nada, mas participa com 2,86 de saldo.
+        // Centavos, como os valores que sobram de um prêmio e voltam a ser apostados.
         var concurso = new Concurso
         {
             ApostasEfetivadas = 0,
             Participantes = new List<ParticipanteConcurso>
             {
-                new() { Nome = "Rossi", Apostado = 20m, SaldoEmConta = 5.76m },
-                new() { Nome = "Jaco", Apostado = 0m, SaldoEmConta = 2.86m },
-                new() { Nome = "Ana", Apostado = 10m }
+                new() { Nome = "Rossi", ValorApostado = 25.76m },
+                new() { Nome = "Jaco", ValorApostado = 2.86m },
+                new() { Nome = "Ana", ValorApostado = 10m }
             }
         };
 
-        Assert.Equal(30m, concurso.TotalRecebido);
-        Assert.Equal(8.62m, concurso.TotalSaldoEmConta);
         Assert.Equal(38.62m, concurso.TotalArrecadado);
-        Assert.Equal(25.76m, concurso.Participantes[0].Cota);
+        Assert.Equal(25.76m, concurso.Participantes[0].ValorApostado);
         Assert.Equal(Math.Round(25.76m * 85m / 38.62m, 6), Math.Round(concurso.PercentualRelativo(concurso.Participantes[0]), 6));
         Assert.True(concurso.PercentualRelativo(concurso.Participantes[1]) > 0);
         Assert.Equal(85m, Math.Round(concurso.Participantes.Sum(concurso.PercentualRelativo), 10));
@@ -121,8 +118,8 @@ public class BolaoTests
             Premio = 100m,
             Participantes = new List<ParticipanteConcurso>
             {
-                new() { Nome = "Bruno", Apostado = 10m },
-                new() { Nome = "Ana", Apostado = 20m }
+                new() { Nome = "Bruno", ValorApostado = 10m },
+                new() { Nome = "Ana", ValorApostado = 20m }
             }
         };
 

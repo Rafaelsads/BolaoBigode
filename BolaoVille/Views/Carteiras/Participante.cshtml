@@ -47,7 +47,7 @@
             <i class="bi bi-receipt" aria-hidden="true"></i>
             Extrato
         </h2>
-        <span class="text-body-secondary small">PIX, avulso e apostas acompanham o concurso: altere-os na tela do concurso.</span>
+        <span class="text-body-secondary small">As apostas acompanham o valor vinculado em cada concurso: altere-o na tela do concurso.</span>
     </div>
     <div class="bb-card__body p-0">
         @if (extrato.Lancamentos.Count == 0)
@@ -56,7 +56,7 @@
                 {
                     Icone = "bi-wallet2",
                     Titulo = "Nenhum lançamento",
-                    Descricao = "Os PIX importados dos extratos e as apostas nos concursos aparecem aqui."
+                    Descricao = "Os PIX importados do extrato e as apostas nos concursos aparecem aqui."
                 })" />
         }
         else
@@ -112,6 +112,15 @@
                                               data-bb-confirmar="Desfazer a distribuição do fundo de reserva de @l.ConcursoTitulo? O crédito sai da carteira de todos os participantes desse concurso.">
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Desfazer a distribuição do fundo de reserva deste concurso">
                                                 <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span class="visually-hidden">Desfazer distribuição</span>
+                                            </button>
+                                        </form>
+                                    }
+                                    else if (l.PixExcluivel)
+                                    {
+                                        <form asp-action="ExcluirPix" asp-route-id="@extrato.ParticipanteId" asp-route-pixId="@l.PixId" method="post"
+                                              data-bb-confirmar="Excluir o PIX de @l.Valor.ToString("C", cultura)? O valor sai da carteira. Se o PIX for de outra pessoa, importe o extrato de novo e corrija o nome.">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Excluir PIX">
+                                                <i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">Excluir PIX</span>
                                             </button>
                                         </form>
                                     }

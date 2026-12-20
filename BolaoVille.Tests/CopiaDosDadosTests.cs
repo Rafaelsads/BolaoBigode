@@ -62,13 +62,18 @@ public class CopiaDosDadosTests
             Loteria = TipoConcurso.Quina,
             NumeroConcurso = 6900,
             DataSorteio = new DateOnly(2026, 12, 1),
-            Situacao = SituacaoConcurso.Encerrado,
             Premio = 1_000m,
             ValorPorJogo = 2.5m,
             ApostasEfetivadas = 2,
             Resultado = "5,12,23,44,61"
         }));
-        Concursos(r => r.ImportarPix(Natal, new[] { Pix("Ana Exemplo", 20m, 1), Pix("=SOMA(1;2)", 5m, 2) }));
+        _banco.Entrar(Natal, Pix("Ana Exemplo", 20m, 1), Pix("=SOMA(1;2)", 5m, 2));
+        Concursos(r =>
+        {
+            var concurso = r.Obter(Natal);
+            concurso.Situacao = SituacaoConcurso.Encerrado;
+            r.Salvar(concurso);
+        });
         var pdf = Encoding.ASCII.GetBytes("%PDF-1.4 quina");
         var arquivo = Concursos(r => r.AdicionarComprovante(Natal, "recibo-quina.pdf", new MemoryStream(pdf), "1001",
             new[] { "5,12,30,40,50", "1,2,3,4,6" })).Arquivo;
@@ -92,9 +97,9 @@ public class CopiaDosDadosTests
         Assert.StartsWith("Concurso;Título;Modalidade;Nº na Caixa;Data do sorteio;Situação;Prêmio;", concursos[0]);
         Assert.StartsWith("quina-de-natal;Quina de Natal;Quina;6900;01/12/2026;Encerrado;1000,00;2,50;2;5;10;5,12,23,44,61;Sim;", concursos[1]);
 
-        Assert.Contains("quina-de-natal;Ana Exemplo;20,00;0,00;0,00;20,00", Linhas(zip, "apostas.csv"));
+        Assert.Contains("quina-de-natal;Ana Exemplo;20,00", Linhas(zip, "apostas.csv"));
         Assert.Contains(Linhas(zip, "participantes.csv"), l => l.Contains(";\"'=SOMA(1;2)\";Não;", StringComparison.Ordinal));
-        Assert.Contains(Linhas(zip, "pix.csv"), l => l.StartsWith("quina-de-natal;27/11/2026 13:01:00;270001;CRED PIX CHAVE;Ana Exemplo;Ana Exemplo;20,00;", StringComparison.Ordinal));
+        Assert.Contains(Linhas(zip, "pix.csv"), l => l.StartsWith(";27/11/2026 13:01:00;270001;CRED PIX CHAVE;Ana Exemplo;Ana Exemplo;20,00;", StringComparison.Ordinal));
         Assert.Contains($"quina-de-natal;1;5,12,30,40,50;{pdfNaCopia}", Linhas(zip, "jogos.csv"));
         Assert.Contains("quina-de-natal;2;4,50", Linhas(zip, "premios-por-faixa.csv"));
         Assert.Contains(Linhas(zip, "carteira.csv"), l => l.Contains(";Ana Exemplo;", StringComparison.Ordinal)

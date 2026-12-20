@@ -123,7 +123,7 @@ namespace BolaoVille.Services.Bolao
             else if (concurso.Margem > 0)
             {
                 itens.Add(new Pendencia("bi-cash-coin",
-                    $"Os jogos passam do arrecadado em {Moeda(concurso.Margem)}: é a margem do administrador, que diminui com novos PIX.",
+                    $"Os jogos passam do arrecadado em {Moeda(concurso.Margem)}: é a margem do administrador, que diminui ao vincular mais participantes.",
                     "dados"));
             }
         }

@@ -30,10 +30,10 @@ public class LimiteAporteTests
         {
             Participantes =
             {
-                new ParticipanteConcurso { Nome = "Bruno Teste", Apostado = 350m, SaldoEmConta = 100m },
-                new ParticipanteConcurso { Nome = "Ana Exemplo", Apostado = 420m },
-                new ParticipanteConcurso { Nome = "Carla Modelo", Apostado = 300m, SaldoEmConta = 100m },
-                new ParticipanteConcurso { Nome = "Davi Avulso", Apostado = 900m, Administrador = true }
+                new ParticipanteConcurso { Nome = "Bruno Teste", ValorApostado = 450m },
+                new ParticipanteConcurso { Nome = "Ana Exemplo", ValorApostado = 420m },
+                new ParticipanteConcurso { Nome = "Carla Modelo", ValorApostado = 400m },
+                new ParticipanteConcurso { Nome = "Davi Avulso", ValorApostado = 900m, Administrador = true }
             }
         };
 
@@ -99,7 +99,7 @@ public class LimiteAporteRepositorioTests
     public void Marcar_o_administrador_isenta_do_limite_sem_mudar_valores_e_fica_no_registro()
     {
         NovoConcurso("mega", new DateOnly(2026, 12, 31));
-        Concursos(r => r.ImportarPix("mega", new[] { Pix("Ana Exemplo", 300m, 1), Pix("Ana Exemplo", 150m, 2), Pix("Bruno Teste", 50m, 3) }));
+        _banco.Entrar("mega", Pix("Ana Exemplo", 300m, 1), Pix("Ana Exemplo", 150m, 2), Pix("Bruno Teste", 50m, 3));
         Assert.Equal(new[] { "Ana Exemplo" }, Concursos(r => r.Obter("mega")).AcimaDoLimite(400m).Select(p => p.Nome));
         var ana = Id("Ana Exemplo");
 
@@ -110,10 +110,8 @@ public class LimiteAporteRepositorioTests
         Assert.True(concurso.Participantes.Single(p => p.Nome == "Ana Exemplo").Administrador);
         Assert.False(concurso.Participantes.Single(p => p.Nome == "Bruno Teste").Administrador);
         Assert.Empty(concurso.AcimaDoLimite(400m));
-        Assert.Equal(450m, concurso.Participantes.Single(p => p.Nome == "Ana Exemplo").Cota);
+        Assert.Equal(450m, concurso.Participantes.Single(p => p.Nome == "Ana Exemplo").ValorApostado);
         Assert.True(Participantes(r => r.Obter(ana)).Administrador);
-        Assert.Equal(new[] { "ana exemplo" }, Concursos(r => r.NomesDeAdministradores(new[] { "ANA EXEMPLO", "Bruno Teste", "Ninguém" })));
-        Assert.Equal(new[] { "bruno teste" }, Concursos(r => r.NomesCadastrados(new[] { "Bruno Teste", "Ninguém" })));
 
         Assert.True(Participantes(r => r.DefinirAdministrador(ana, false)));
         Assert.Equal(new[] { "Ana Exemplo" }, Concursos(r => r.Obter("mega")).AcimaDoLimite(400m).Select(p => p.Nome));
@@ -138,8 +136,8 @@ public class LimiteAporteRepositorioTests
     {
         NovoConcurso("antigo", new DateOnly(2026, 11, 1));
         NovoConcurso("novo", new DateOnly(2026, 12, 1));
-        Concursos(r => r.ImportarPix("antigo", new[] { Pix("Ana Exemplo da Sil", 10m, 1) }));
-        Concursos(r => r.ImportarPix("novo", new[] { Pix("Ana Exemplo da Silva", 500m, 2) }));
+        _banco.Entrar("antigo", Pix("Ana Exemplo da Sil", 10m, 1));
+        _banco.Entrar("novo", Pix("Ana Exemplo da Silva", 500m, 2));
         var cortado = Id("Ana Exemplo da Sil");
         var completo = Id("Ana Exemplo da Silva");
         Participantes(r => r.DefinirAdministrador(cortado, true));
@@ -152,10 +150,10 @@ public class LimiteAporteRepositorioTests
     }
 
     [Fact]
-    public void Saldos_para_o_concurso_trazem_a_marcacao_de_administrador()
+    public void Lista_para_vincular_traz_a_marcacao_de_administrador()
     {
         NovoConcurso("mega", new DateOnly(2026, 12, 1));
-        Concursos(r => r.ImportarPix("mega", new[] { Pix("Ana Exemplo", 10m, 1), Pix("Bruno Teste", 10m, 2) }));
+        _banco.Entrar("mega", Pix("Ana Exemplo", 10m, 1), Pix("Bruno Teste", 10m, 2));
         var ana = Id("Ana Exemplo");
         var bruno = Id("Bruno Teste");
 
@@ -171,7 +169,7 @@ public class LimiteAporteRepositorioTests
 
         using (var db = _banco.CriarContexto())
         {
-            var saldos = new CarteiraRepository(db).ListarSaldosParaConcurso("seguinte");
+            var saldos = new CarteiraRepository(db).ListarParaVincular("seguinte");
             Assert.True(saldos.Single(s => s.ParticipanteId == ana).Administrador);
             Assert.False(saldos.Single(s => s.ParticipanteId == bruno).Administrador);
         }

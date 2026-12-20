@@ -28,8 +28,8 @@ public class FundoReservaTests
         ApostasEfetivadas = 100,
         Participantes =
         {
-            new ParticipanteConcurso { Nome = "Bruno Teste", Apostado = 100m },
-            new ParticipanteConcurso { Nome = "Ana Exemplo", Apostado = 250m, SaldoEmConta = 50m }
+            new ParticipanteConcurso { Nome = "Bruno Teste", ValorApostado = 100m },
+            new ParticipanteConcurso { Nome = "Ana Exemplo", ValorApostado = 300m }
         }
     };
 
@@ -126,7 +126,7 @@ public class FundoReservaRepositorioTests
             Situacao = SituacaoConcurso.Arrecadando,
             ValorPorJogo = 5m
         }); return 0; });
-        Concursos(r => r.ImportarPix(Id, new[] { Pix("Ana Exemplo", 300m, 1), Pix("Bruno Teste", 100m, 2) }));
+        _banco.Entrar(Id, Pix("Ana Exemplo", 300m, 1), Pix("Bruno Teste", 100m, 2));
 
         var concurso = Concursos(r => r.Obter(Id));
         concurso.Situacao = SituacaoConcurso.Encerrado;

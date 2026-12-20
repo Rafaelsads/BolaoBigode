@@ -64,31 +64,32 @@ public class ParticipanteRepositoryTests
     {
         NovoConcurso("antigo", new DateOnly(2026, 11, 1));
         NovoConcurso("novo", new DateOnly(2026, 12, 1));
-        Concursos(r => r.ImportarPix("antigo", new[] { Pix(Cortado, 10m, 1), Pix(Cortado, 5m, 2) }));
-        Concursos(r => r.SalvarParticipante("antigo", Cortado, 3m));
-        Concursos(r => r.ImportarPix("novo", new[] { Pix(Completo, 20m, 3) }));
+        _banco.TornarAnteriorACarteira("antigo");
+        _banco.IncluirNoAntigo("antigo", Cortado, 10m, alemDoPix: 3m);
+        _banco.IncluirNoAntigo("antigo", Cortado, 5m);
+        _banco.Entrar("novo", Pix(Completo, 20m, 3));
+        _banco.ImportarPix(Pix(Cortado, 8m, 4));   // PIX na carteira, ainda não vinculado
         var cortado = Id(Cortado);
         var completo = Id(Completo);
         Carteiras(r => { r.LancarManual(cortado, new DateTime(2026, 12, 2, 10, 0, 0), "Acerto em dinheiro", 4m); return 0; });
 
         var saldoDosDois = Carteiras(r => r.ObterSaldo(cortado) + r.ObterSaldo(completo));
         var lancamentosDoCortado = Carteiras(r => r.ObterExtrato(cortado)).Lancamentos.Count;
-        var totalAntigo = Concursos(r => r.Obter("antigo")).TotalRecebido;
+        var totalAntigo = Concursos(r => r.Obter("antigo")).TotalArrecadado;
 
         var resultado = Participantes(r => r.Unificar(completo, new[] { cortado, completo }));
 
         Assert.Equal(Completo, resultado.Mantido);
         Assert.Equal(new[] { Cortado }, resultado.Removidos);
-        Assert.Equal((1, 2, lancamentosDoCortado), (resultado.Apostas, resultado.Pix, resultado.Lancamentos));
+        Assert.Equal((1, 3, lancamentosDoCortado), (resultado.Apostas, resultado.Pix, resultado.Lancamentos));
         Assert.DoesNotContain(Participantes(r => r.Listar()), p => p.Id == cortado);
 
         // O concurso antigo continua com os mesmos valores, agora no nome completo.
         var antigo = Concursos(r => r.Obter("antigo"));
         var ana = Assert.Single(antigo.Participantes);
         Assert.Equal(Completo, ana.Nome);
-        Assert.Equal(18m, ana.Apostado);
-        Assert.Equal(3m, ana.ValorAvulso);
-        Assert.Equal(totalAntigo, antigo.TotalRecebido);
+        Assert.Equal(18m, ana.ValorApostado);
+        Assert.Equal(totalAntigo, antigo.TotalArrecadado);
         Assert.All(antigo.Pix, p => Assert.Equal(Completo, p.Participante));
         Assert.All(antigo.Pix, p => Assert.Equal(Cortado, p.NomeExtrato));
 
@@ -96,23 +97,24 @@ public class ParticipanteRepositoryTests
         Assert.Equal(saldoDosDois, Carteiras(r => r.ObterSaldo(completo)));
         Assert.Null(Carteiras(r => r.ObterExtrato(cortado)));
         Assert.Contains(Carteiras(r => r.ObterExtrato(completo)).Lancamentos, l => l.Tipo == TipoLancamento.Credito && l.Valor == 4m);
+        Assert.Contains(Carteiras(r => r.ObterExtrato(completo)).Lancamentos, l => l.Tipo == TipoLancamento.PixRecebido && l.Valor == 8m);
 
         // O próximo PIX com o nome cortado cai no cadastro que ficou.
-        Assert.Equal(Completo, Concursos(r => r.ReconhecerParticipantes(new[] { Cortado }))[Cortado]);
+        Assert.Equal(Completo, Carteiras(r => r.ReconhecerParticipantes(new[] { Cortado }))[Cortado]);
     }
 
     [Fact]
     public void Unificar_recusa_os_dois_no_mesmo_concurso_e_nao_muda_nada()
     {
         NovoConcurso("mega");
-        Concursos(r => r.ImportarPix("mega", new[] { Pix(Cortado, 10m, 1), Pix(Completo, 20m, 2) }));
+        _banco.Entrar("mega", Pix(Cortado, 10m, 1), Pix(Completo, 20m, 2));
         var cortado = Id(Cortado);
         var completo = Id(Completo);
 
         var erro = Assert.Throws<InvalidOperationException>(() => Participantes(r => r.Unificar(completo, new[] { cortado })));
 
         Assert.Contains("Concurso mega", erro.Message);
-        Assert.Equal(new[] { 10m, 20m }, Concursos(r => r.Obter("mega")).Participantes.Select(p => p.Apostado).Order());
+        Assert.Equal(new[] { 10m, 20m }, Concursos(r => r.Obter("mega")).Participantes.Select(p => p.ValorApostado).Order());
         Assert.Equal(2, Participantes(r => r.Listar()).Count);
     }
 
@@ -120,7 +122,7 @@ public class ParticipanteRepositoryTests
     public void Unificar_recusa_o_mesmo_cadastro_e_participante_inexistente()
     {
         NovoConcurso("mega");
-        Concursos(r => r.ImportarPix("mega", new[] { Pix(Completo, 20m, 1) }));
+        _banco.Entrar("mega", Pix(Completo, 20m, 1));
         var completo = Id(Completo);
 
         Assert.Throws<InvalidOperationException>(() => Participantes(r => r.Unificar(completo, new[] { completo })));
@@ -134,8 +136,8 @@ public class ParticipanteRepositoryTests
     {
         NovoConcurso("quina", new DateOnly(2026, 11, 1));
         NovoConcurso("mega", new DateOnly(2026, 12, 1));
-        Concursos(r => r.ImportarPix("quina", new[] { Pix(Cortado, 10m, 1), Pix("Bruno Teste", 30m, 2) }));
-        Concursos(r => r.ImportarPix("mega", new[] { Pix(Completo, 6m, 3) }));
+        _banco.Entrar("quina", Pix(Cortado, 10m, 1), Pix("Bruno Teste", 30m, 2));
+        _banco.Entrar("mega", Pix(Completo, 6m, 3));
         Carteiras(r => r.LancarPremios("quina", new Dictionary<string, decimal> { [Cortado] = 21.25m, ["Bruno Teste"] = 63.75m }, null));
         var pagamento = Carteiras(r => r.ObterPagamentoPremio("quina"));
         var completo = Id(Completo);
@@ -156,9 +158,9 @@ public class ParticipanteRepositoryTests
         NovoConcurso("a", new DateOnly(2026, 10, 1));
         NovoConcurso("b", new DateOnly(2026, 11, 1));
         NovoConcurso("c", new DateOnly(2026, 12, 1));
-        Concursos(r => r.ImportarPix("a", new[] { Pix(Cortado, 10m, 1) }));
-        Concursos(r => r.ImportarPix("b", new[] { Pix(Completo, 20m, 2) }));
-        Concursos(r => r.ImportarPix("c", new[] { Pix("Ana Exemplo da Silva Lima", 30m, 3) }));
+        _banco.Entrar("a", Pix(Cortado, 10m, 1));
+        _banco.Entrar("b", Pix(Completo, 20m, 2));
+        _banco.Entrar("c", Pix("Ana Exemplo da Silva Lima", 30m, 3));
         var lima = Id("Ana Exemplo da Silva Lima");
 
         var resultado = Participantes(r => r.Unificar(lima, new[] { Id(Cortado), Id(Completo), lima }));
@@ -174,8 +176,8 @@ public class ParticipanteRepositoryTests
     {
         NovoConcurso("a", new DateOnly(2026, 11, 1));
         NovoConcurso("b", new DateOnly(2026, 12, 1));
-        Concursos(r => r.ImportarPix("a", new[] { Pix(Cortado, 10m, 1), Pix(Completo, 20m, 2) }));
-        Concursos(r => r.ImportarPix("b", new[] { Pix("Ana Exemplo da Silva Lima", 30m, 3) }));
+        _banco.Entrar("a", Pix(Cortado, 10m, 1), Pix(Completo, 20m, 2));
+        _banco.Entrar("b", Pix("Ana Exemplo da Silva Lima", 30m, 3));
         var lima = Id("Ana Exemplo da Silva Lima");
 
         var erro = Assert.Throws<InvalidOperationException>(() =>
@@ -190,7 +192,7 @@ public class ParticipanteRepositoryTests
     public void Renomear_troca_o_nome_em_todos_os_concursos()
     {
         NovoConcurso("mega");
-        Concursos(r => r.ImportarPix("mega", new[] { Pix(Cortado, 10m, 1) }));
+        _banco.Entrar("mega", Pix(Cortado, 10m, 1));
         var id = Id(Cortado);
 
         var resultado = Participantes(r => r.Renomear(id, "  Ana   Exemplo da Silveira "));
@@ -198,14 +200,14 @@ public class ParticipanteRepositoryTests
         Assert.Equal(new ResultadoRenomear("Ana Exemplo da Silveira", null), resultado);
         Assert.Equal(id, Id("Ana Exemplo da Silveira"));
         Assert.Equal("Ana Exemplo da Silveira", Concursos(r => r.Obter("mega")).Participantes.Single().Nome);
-        Assert.Contains("ana exemplo da silveira", Concursos(r => r.NomesCadastrados(new[] { "Ána Exemplo da Silveira" })));
+        Assert.Contains("ana exemplo da silveira", Carteiras(r => r.NomesCadastrados(new[] { "Ána Exemplo da Silveira" })));
     }
 
     [Fact]
     public void Renomear_so_com_outras_maiusculas_e_acentos_fica_no_mesmo_cadastro()
     {
         NovoConcurso("mega");
-        Concursos(r => r.ImportarPix("mega", new[] { Pix("ana exemplo", 10m, 1) }));
+        _banco.Entrar("mega", Pix("ana exemplo", 10m, 1));
         var id = Id("ana exemplo");
 
         Assert.Equal(new ResultadoRenomear("Ána Exemplo", null), Participantes(r => r.Renomear(id, "Ána Exemplo")));
@@ -217,8 +219,8 @@ public class ParticipanteRepositoryTests
     {
         NovoConcurso("a");
         NovoConcurso("b");
-        Concursos(r => r.ImportarPix("a", new[] { Pix(Cortado, 10m, 1) }));
-        Concursos(r => r.ImportarPix("b", new[] { Pix(Completo, 20m, 2) }));
+        _banco.Entrar("a", Pix(Cortado, 10m, 1));
+        _banco.Entrar("b", Pix(Completo, 20m, 2));
         var cortado = Id(Cortado);
 
         var resultado = Participantes(r => r.Renomear(cortado, "ana exemplo da SILVA"));
@@ -232,7 +234,7 @@ public class ParticipanteRepositoryTests
     public void Renomear_recusa_nome_vazio_ou_longo_e_participante_inexistente()
     {
         NovoConcurso("mega");
-        Concursos(r => r.ImportarPix("mega", new[] { Pix(Completo, 20m, 1) }));
+        _banco.Entrar("mega", Pix(Completo, 20m, 1));
         var id = Id(Completo);
 
         Assert.Throws<ArgumentException>(() => Participantes(r => r.Renomear(id, "   ")));
@@ -247,14 +249,10 @@ public class ParticipanteRepositoryTests
         NovoConcurso("antigo", new DateOnly(2026, 10, 1));
         NovoConcurso("novo", new DateOnly(2026, 12, 1));
 
-        using (var db = _banco.CriarContexto())
-        {
-            db.Concursos.Single(c => c.Slug == "antigo").LancaNaCarteira = false;
-            db.SaveChanges();
-        }
-
-        Concursos(r => r.ImportarPix("antigo", new[] { Pix(Completo, 10m, 1), Pix("Bruno Teste", 7m, 2) }));
-        Concursos(r => r.ImportarPix("novo", new[] { Pix(Completo, 20m, 3) }));
+        _banco.TornarAnteriorACarteira("antigo");
+        _banco.IncluirNoAntigo("antigo", Completo, 10m);
+        _banco.IncluirNoAntigo("antigo", "Bruno Teste", 7m);
+        _banco.Entrar("novo", Pix(Completo, 20m, 3));
 
         var lista = Participantes(r => r.Listar());
 
@@ -282,7 +280,7 @@ public class ParticipanteRepositoryTests
         NovoConcurso("mega", new DateOnly(2026, 12, 1));
         foreach (var nome in new[] { "Adriana Exemplo", "Ana", "Ana Lúcia Teste", "Bruno Teste", "Fulana Saiu" })
         {
-            Concursos(r => r.SalvarParticipante("mega", nome, 6m));
+            _banco.Entrar("mega", nome, 6m);
         }
 
         // Sem aposta em nenhum concurso, o cadastro fica fora da busca pública.
@@ -303,23 +301,19 @@ public class ParticipanteRepositoryTests
         NovoConcurso("a", new DateOnly(2026, 11, 1));
         NovoConcurso("b", new DateOnly(2026, 12, 1));
         NovoConcurso("c", new DateOnly(2026, 12, 15));
-        Concursos(r => r.ImportarPix("a", new[]
-        {
+        _banco.Entrar("a",
             Pix(Cortado, 10m, 1),
             Pix("Carla Modelo Tes", 5m, 2),
             Pix("Carla Modelo Teste", 6m, 3),
             Pix("Bruno", 7m, 4),
-            Pix("Eva Exemplo Pass", 4m, 8)
-        }));
-        Concursos(r => r.ImportarPix("b", new[]
-        {
+            Pix("Eva Exemplo Pass", 4m, 8));
+        _banco.Entrar("b",
             Pix(Completo, 20m, 5),
             Pix("Bruno Teste", 8m, 6),
             Pix("Davi Souza Lima Neto", 9m, 7),
             Pix("Eva Exemplo Passarine", 3m, 10),
-            Pix("Eva Exemplo Passerine", 3m, 11)
-        }));
-        Concursos(r => r.ImportarPix("c", new[] { Pix("Ana Exemplo da Silva Lima", 2m, 9) }));
+            Pix("Eva Exemplo Passerine", 3m, 11));
+        _banco.Entrar("c", Pix("Ana Exemplo da Silva Lima", 2m, 9));
 
         var grupos = ParticipanteRepository.GruposDeDuplicados(Participantes(r => r.Listar()));
 

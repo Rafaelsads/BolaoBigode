@@ -14,7 +14,7 @@
     }
     var situacoes = new[]
     {
-        (SituacaoConcurso.Arrecadando, "Arrecadando (recebendo PIX)"),
+        (SituacaoConcurso.Arrecadando, "Arrecadando (vinculando participantes)"),
         (SituacaoConcurso.Apostado, "Apostado (aguardando sorteio)"),
         (SituacaoConcurso.Encerrado, "Encerrado (sorteio realizado)")
     };
@@ -334,106 +334,65 @@
                     <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
                         {
                             Icone = "bi-upload",
-                            Titulo = "Planilha e comprovantes",
-                            Descricao = "Depois de criar o concurso, importe a planilha (CSV) e envie os PDFs aqui."
+                            Titulo = "Participantes e comprovantes",
+                            Descricao = "Depois de criar o concurso, vincule os participantes (com o saldo das carteiras) e envie os PDFs aqui."
                         })" />
                 </div>
             </section>
         }
         else
         {
-            <section class="bb-card">
+            <section class="bb-card" id="vincular">
                 <div class="bb-card__header">
                     <h2 class="bb-card__titulo">
-                        <i class="bi bi-bank" aria-hidden="true"></i>
-                        Importar PIX do extrato
+                        <i class="bi bi-person-check" aria-hidden="true"></i>
+                        Vincular participantes
                     </h2>
                 </div>
                 <div class="bb-card__body">
-                    @if (Model.PremioPago)
+                    @if (!atual.LancaNaCarteira)
                     {
                         <p class="small text-body-secondary">
                             <i class="bi bi-lock" aria-hidden="true"></i>
-                            O prêmio deste concurso já foi lançado nas carteiras: importe os PIX novos no concurso seguinte.
+                            Concurso anterior à carteira: os valores dele vieram dos PIX importados no próprio concurso e não mudam mais.
+                        </p>
+                    }
+                    else if (Model.PremioPago)
+                    {
+                        <p class="small text-body-secondary">
+                            <i class="bi bi-lock" aria-hidden="true"></i>
+                            O prêmio deste concurso já foi lançado nas carteiras: os participantes não mudam mais.
+                        </p>
+                    }
+                    else if (atual.Situacao == SituacaoConcurso.Encerrado)
+                    {
+                        <p class="small text-body-secondary">
+                            <i class="bi bi-lock" aria-hidden="true"></i>
+                            O concurso está encerrado: ninguém mais entra nele. Os valores de quem já está podem ser corrigidos na lista de participantes.
                         </p>
                     }
                     else
                     {
-                    <form asp-controller="Admin" asp-action="LerExtrato" asp-route-id="@Model.Id"
-                          method="post" enctype="multipart/form-data" data-bb-processar>
-                        <label for="arquivoExtrato" class="form-label">Extrato da CAIXA (PDF, OFX ou CSV)</label>
-                        <input type="file" id="arquivoExtrato" name="arquivo" class="form-control"
-                               accept="application/pdf,.pdf,.ofx,.csv,text/csv,.txt" required />
-                        <p class="bb-hint">
-                            "Extrato por período" exportado pelo app ou internet banking. Os PIX recebidos são lidos
-                            e mostrados para você conferir antes de entrar no concurso. PIX já importados são ignorados.
-                            O OFX e o CSV são lidos sem OCR e trazem o nome inteiro de quem pagou: quando o banco
-                            oferecer, prefira um deles.
+                        <p class="small">
+                            Os PIX do extrato entram na <a asp-controller="Carteiras" asp-action="Index" asp-fragment="importar-pix">carteira</a>
+                            de cada participante. Aqui você escolhe quanto do saldo de cada um entra neste concurso: o valor sai da carteira como aposta.
                         </p>
-                        @if (atual.LancaNaCarteira)
-                        {
-                            <p class="bb-hint">
-                                <i class="bi bi-wallet2" aria-hidden="true"></i>
-                                Cada PIX entra na <a asp-controller="Carteiras" asp-action="Index">carteira</a> do participante,
-                                e o total dele no concurso sai como aposta.
-                            </p>
-                        }
-                        else
-                        {
-                            <p class="bb-hint">
-                                <i class="bi bi-wallet2" aria-hidden="true"></i>
-                                Concurso anterior à carteira: os PIX e apostas dele não são lançados nas
-                                <a asp-controller="Carteiras" asp-action="Index">carteiras</a>.
-                            </p>
-                        }
-                        <button type="submit" class="btn btn-primary">
-                            <i class="bi bi-upload" aria-hidden="true"></i>
-                            Ler extrato
-                        </button>
-                    </form>
+                        <a class="btn btn-primary" asp-action="VincularParticipantes" asp-route-id="@Model.Id">
+                            <i class="bi bi-person-check" aria-hidden="true"></i>
+                            Vincular participantes
+                        </a>
                     }
 
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top">
                         <span class="small">
                             <strong>@atual.Participantes.Count</strong> participante(s) ·
-                            <strong>@atual.TotalArrecadado.ToString("C", cultura)</strong> · @atual.Pix.Count PIX
+                            <strong>@atual.TotalArrecadado.ToString("C", cultura)</strong> no concurso
                         </span>
                         <a class="btn btn-sm btn-outline-primary" asp-controller="Concursos" asp-action="Planilha" asp-route-id="@Model.Id">
                             <i class="bi bi-table" aria-hidden="true"></i>
                             Ver planilha
                         </a>
                     </div>
-                </div>
-            </section>
-
-            <section class="bb-card mt-4" id="saldo-em-conta">
-                <div class="bb-card__header">
-                    <h2 class="bb-card__titulo">
-                        <i class="bi bi-wallet2" aria-hidden="true"></i>
-                        Saldo em conta
-                    </h2>
-                </div>
-                <div class="bb-card__body">
-                    <p class="small">
-                        @if (atual.TotalSaldoEmConta > 0)
-                        {
-                            <text>
-                                <strong>@atual.TotalSaldoEmConta.ToString("C", cultura)</strong> das carteiras usados neste concurso,
-                                em @atual.Participantes.Count(p => p.SaldoEmConta > 0) participante(s).
-                            </text>
-                        }
-                        else
-                        {
-                            <span class="text-body-secondary">
-                                Nenhum saldo das carteiras usado neste concurso. Quem tem saldo (prêmios, créditos) pode
-                                usá-lo como parte da aposta.
-                            </span>
-                        }
-                    </p>
-                    <a class="btn btn-sm btn-outline-primary" asp-action="SaldosEmConta" asp-route-id="@Model.Id">
-                        <i class="bi bi-wallet2" aria-hidden="true"></i>
-                        Saldos em conta
-                    </a>
                 </div>
             </section>
 
@@ -687,11 +646,18 @@
                         }
                         else
                         {
-                            <text>Excluir apaga o concurso, os participantes, os PIX e os PDFs. Os PIX, o avulso e a aposta saem das carteiras.</text>
+                            @if (atual.LancaNaCarteira)
+                            {
+                                <text>Excluir apaga o concurso, a lista de participantes e os PDFs. O valor vinculado volta para a carteira de cada um.</text>
+                            }
+                            else
+                            {
+                                <text>Excluir apaga o concurso, os participantes, os PIX importados nele e os PDFs.</text>
+                            }
                         }
                     </span>
                     <form asp-controller="Admin" asp-action="Excluir" asp-route-id="@Model.Id" method="post"
-                          data-bb-confirmar="Excluir definitivamente o concurso @(atual.Titulo)? Os PIX dele saem das carteiras dos participantes.">
+                          data-bb-confirmar="Excluir definitivamente o concurso @(atual.Titulo)? @(atual.LancaNaCarteira ? "O valor vinculado volta para a carteira dos participantes." : "Os PIX importados nele são apagados.")">
                         <button type="submit" class="btn btn-sm btn-outline-danger" disabled="@Model.PremioPago">
                             <i class="bi bi-trash" aria-hidden="true"></i>
                             Excluir concurso
@@ -810,6 +776,7 @@
 
 @if (!Model.Novo)
 {
+    var editaValores = atual.LancaNaCarteira && !Model.PremioPago;
     <section class="bb-card mt-4" id="participantes">
         <div class="bb-card__header">
             <h2 class="bb-card__titulo">
@@ -817,15 +784,23 @@
                 Participantes
             </h2>
             <span class="text-body-secondary small">
-                Avulso = dinheiro ou acerto fora do PIX ·
-                Saldo em conta = saldo da carteira usado neste concurso ·
-                Total = PIX + avulso + saldo em conta ·
+                @if (atual.LancaNaCarteira)
+                {
+                    <text>Valor apostado = o que saiu da carteira de cada um (a parte dele no rateio). Ao mudar o valor, a diferença volta para a carteira ou sai dela ·</text>
+                }
+                else
+                {
+                    <text>Valor apostado = a parte de cada um no rateio ·</text>
+                }
                 Prêmio = parte de cada um no prêmio do concurso (@atual.Premio.ToString("C", cultura))
             </span>
-            <a class="btn btn-sm btn-outline-primary" asp-action="SaldosEmConta" asp-route-id="@Model.Id">
-                <i class="bi bi-wallet2" aria-hidden="true"></i>
-                Saldos em conta
-            </a>
+            @if (atual.LancaNaCarteira && !Model.PremioPago && atual.Situacao != SituacaoConcurso.Encerrado)
+            {
+                <a class="btn btn-sm btn-primary" asp-action="VincularParticipantes" asp-route-id="@Model.Id">
+                    <i class="bi bi-person-check" aria-hidden="true"></i>
+                    Vincular participantes
+                </a>
+            }
         </div>
         @if (acimaDoLimite.Count > 0)
         {
@@ -839,7 +814,7 @@
                     <ul class="small mb-1">
                         @foreach (var p in acimaDoLimite)
                         {
-                            <li>@p.Nome: @p.Cota.ToString("C", cultura) (@p.Excedente(limite).ToString("C", cultura) acima do limite)</li>
+                            <li>@p.Nome: @p.ValorApostado.ToString("C", cultura) (@p.Excedente(limite).ToString("C", cultura) acima do limite)</li>
                         }
                     </ul>
                     <p class="small mb-0">
@@ -854,9 +829,9 @@
             {
                 <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
                     {
-                        Icone = "bi-bank",
+                        Icone = "bi-person-check",
                         Titulo = "Nenhum participante ainda",
-                        Descricao = "Leia o extrato para importar os PIX, ou inclua um participante abaixo."
+                        Descricao = "Importe os PIX do extrato na tela Carteiras e vincule aqui os participantes com saldo."
                     })" />
             }
             else
@@ -866,11 +841,8 @@
                         <thead>
                             <tr>
                                 <th scope="col">Nome</th>
-                                <th scope="col" class="text-end">PIX</th>
-                                <th scope="col" class="text-end">Avulso (R$)</th>
-                                <th scope="col" class="text-end" title="Saldo da carteira usado neste concurso (carregado em Saldos em conta)">Saldo em conta</th>
-                                <th scope="col" class="text-end">Total</th>
-                                <th scope="col" class="text-end" title="Parte do prêmio do concurso proporcional ao valor apostado">Prêmio</th>
+                                <th scope="col" class="text-end">@(editaValores ? "Valor apostado (R$)" : "Valor apostado")</th>
+                                <th scope="col" class="text-end" title="Parte do prêmio do concurso proporcional ao valor de cada um">Prêmio</th>
                                 <th scope="col"><span class="visually-hidden">Ações</span></th>
                             </tr>
                         </thead>
@@ -894,32 +866,44 @@
                                             </span>
                                         }
                                     </th>
-                                    <td class="text-end">@p.ValorPix.ToString("C", cultura)</td>
-                                    <td class="text-end" style="max-width: 8rem">
-                                        <input form="@formId" type="text" name="valorAvulso" value="@p.ValorAvulso.ToString("N2", cultura)"
-                                               class="form-control form-control-sm text-end" inputmode="decimal" aria-label="Valor avulso de @p.Nome"
-                                               required pattern="@ValorDigitado.PadraoHtml" title="@ValorDigitado.DicaFormato" autocomplete="off" />
-                                    </td>
-                                    <td class="text-end">@p.SaldoEmConta.ToString("C", cultura)</td>
-                                    <td class="text-end fw-semibold">@p.Cota.ToString("C", cultura)</td>
+                                    @if (editaValores)
+                                    {
+                                        <td class="text-end" style="max-width: 9rem">
+                                            <input form="@formId" type="text" name="valor" value="@p.ValorApostado.ToString("N2", cultura)"
+                                                   class="form-control form-control-sm text-end" inputmode="decimal" aria-label="Valor de @p.Nome no concurso"
+                                                   required pattern="@ValorDigitado.PadraoHtml" title="@ValorDigitado.DicaFormato" autocomplete="off" />
+                                        </td>
+                                    }
+                                    else
+                                    {
+                                        <td class="text-end fw-semibold">@p.ValorApostado.ToString("C", cultura)</td>
+                                    }
                                     <td class="text-end text-nowrap">
                                         @atual.PremioEstimado(p).ToString("C", cultura)
                                         <span class="d-block small text-body-secondary">@((atual.PercentualRelativo(p) / 100m).ToString("P2", cultura))</span>
                                     </td>
                                     <td class="text-end text-nowrap">
-                                        <form id="@formId" asp-controller="Admin" asp-action="SalvarParticipante" asp-route-id="@Model.Id" method="post" class="d-inline">
-                                            <input type="hidden" name="nome" value="@p.Nome" />
-                                            <button type="submit" class="btn btn-sm btn-outline-primary" title="Salvar valores de @p.Nome">
-                                                <i class="bi bi-check-lg" aria-hidden="true"></i><span class="visually-hidden">Salvar</span>
-                                            </button>
-                                        </form>
-                                        <form asp-controller="Admin" asp-action="RemoverParticipante" asp-route-id="@Model.Id" method="post" class="d-inline"
-                                              data-bb-confirmar="Remover @p.Nome do concurso (inclusive os PIX dele)?@(p.SaldoEmConta > 0 ? $" O saldo em conta de {p.SaldoEmConta.ToString("C", cultura)} volta para a carteira." : null)">
-                                            <input type="hidden" name="nome" value="@p.Nome" />
-                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Remover @p.Nome">
-                                                <i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Remover</span>
-                                            </button>
-                                        </form>
+                                        @if (editaValores)
+                                        {
+                                            <form id="@formId" asp-controller="Admin" asp-action="AlterarValorParticipante" asp-route-id="@Model.Id" method="post" class="d-inline">
+                                                <input type="hidden" name="nome" value="@p.Nome" />
+                                                <button type="submit" class="btn btn-sm btn-outline-primary" title="Salvar o valor de @p.Nome">
+                                                    <i class="bi bi-check-lg" aria-hidden="true"></i><span class="visually-hidden">Salvar</span>
+                                                </button>
+                                            </form>
+                                        }
+                                        @if (!Model.PremioPago)
+                                        {
+                                            <form asp-controller="Admin" asp-action="RemoverParticipante" asp-route-id="@Model.Id" method="post" class="d-inline"
+                                                  data-bb-confirmar="@(atual.LancaNaCarteira
+                                                      ? $"Tirar {p.Nome} do concurso? Os {p.ValorApostado.ToString("C", cultura)} voltam para a carteira."
+                                                      : $"Remover {p.Nome} do concurso (inclusive os PIX dele)?")">
+                                                <input type="hidden" name="nome" value="@p.Nome" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Remover @p.Nome">
+                                                    <i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Remover</span>
+                                                </button>
+                                            </form>
+                                        }
                                     </td>
                                 </tr>
                             }
@@ -927,9 +911,6 @@
                         <tfoot>
                             <tr class="fw-semibold">
                                 <th scope="row">Total</th>
-                                <td class="text-end">@atual.Participantes.Sum(p => p.ValorPix).ToString("C", cultura)</td>
-                                <td class="text-end">@atual.Participantes.Sum(p => p.ValorAvulso).ToString("C", cultura)</td>
-                                <td class="text-end">@atual.Participantes.Sum(p => p.SaldoEmConta).ToString("C", cultura)</td>
                                 <td class="text-end">@atual.TotalArrecadado.ToString("C", cultura)</td>
                                 <td class="text-end">@atual.Participantes.Sum(p => atual.PremioEstimado(p)).ToString("C", cultura)</td>
                                 <td></td>
@@ -940,31 +921,11 @@
             }
         </div>
 
-        <div class="bb-card__body border-top">
-            <form asp-controller="Admin" asp-action="SalvarParticipante" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
-                <div class="col-md-6">
-                    <label for="novoNome" class="form-label small mb-1">Incluir participante sem PIX</label>
-                    <input id="novoNome" name="nome" class="form-control form-control-sm" maxlength="120" required placeholder="Nome" />
-                </div>
-                <div class="col-6 col-md-3">
-                    <label for="novoValor" class="form-label small mb-1">Valor (R$)</label>
-                    <input id="novoValor" name="valorAvulso" class="form-control form-control-sm" inputmode="decimal" value="0,00"
-                           required pattern="@ValorDigitado.PadraoHtml" title="@ValorDigitado.DicaFormato" autocomplete="off" />
-                </div>
-                <div class="col-6 col-md-3">
-                    <button type="submit" class="btn btn-sm btn-outline-primary w-100">
-                        <i class="bi bi-person-plus" aria-hidden="true"></i>
-                        Incluir
-                    </button>
-                </div>
-            </form>
-        </div>
-
         @if (atual.Pix.Count > 0)
         {
             <div class="bb-card__body border-top">
                 <details>
-                    <summary>@atual.Pix.Count PIX importado(s) · @atual.Pix.Sum(p => p.Valor).ToString("C", cultura)</summary>
+                    <summary>@atual.Pix.Count PIX importado(s) neste concurso, antes da carteira · @atual.Pix.Sum(p => p.Valor).ToString("C", cultura)</summary>
                     <div class="table-responsive mt-2">
                         <table class="table table-sm bb-tabela align-middle mb-0">
                             <thead>
@@ -974,7 +935,6 @@
                                     <th scope="col">Nome no extrato</th>
                                     <th scope="col">Participante</th>
                                     <th scope="col" class="text-end">Valor</th>
-                                    <th scope="col"><span class="visually-hidden">Ações</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -986,14 +946,6 @@
                                         <td>@pix.NomeExtrato</td>
                                         <td>@pix.Participante</td>
                                         <td class="text-end">@pix.Valor.ToString("C", cultura)</td>
-                                        <td class="text-end">
-                                            <form asp-controller="Admin" asp-action="ExcluirPix" asp-route-id="@Model.Id" asp-route-pixId="@pix.Id" method="post"
-                                                  data-bb-confirmar="Remover o PIX de @pix.NomeExtrato (@pix.Valor.ToString("C", cultura))?">
-                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Remover PIX">
-                                                    <i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">Remover</span>
-                                                </button>
-                                            </form>
-                                        </td>
                                     </tr>
                                 }
                             </tbody>

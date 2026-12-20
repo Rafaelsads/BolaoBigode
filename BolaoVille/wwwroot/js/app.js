@@ -259,6 +259,66 @@
   }
 
   /* ------------------------------------------------------------------------
+     Vincular participantes ao concurso: "Preencher com o saldo" e "Zerar",
+     o total a vincular e o saldo que fica em cada carteira (negativo em
+     vermelho). Mesmas regras de leitura de ValorDigitado (C#).
+     ------------------------------------------------------------------------ */
+  function lerReais(texto) {
+    var limpo = (texto || '').replace(/\s/g, '').replace(/^R\$/i, '');
+    if (/^\d+\.\d{1,2}$/.test(limpo)) {
+      return parseFloat(limpo);
+    }
+    if (!/^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(limpo)) {
+      return NaN;
+    }
+    return parseFloat(limpo.replace(/\./g, '').replace(',', '.'));
+  }
+
+  function reais(valor) {
+    return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  function iniciarVinculacao() {
+    document.querySelectorAll('form[data-bb-vinculacao]').forEach(function (formulario) {
+      var campos = formulario.querySelectorAll('input[data-bb-saldo]');
+      var total = formulario.querySelector('[data-bb-vinculacao-total]');
+
+      function atualizar() {
+        var soma = 0;
+        campos.forEach(function (campo) {
+          var valor = lerReais(campo.value);
+          var linha = campo.closest('tr');
+          var depois = linha ? linha.querySelector('[data-bb-saldo-depois]') : null;
+          var resto = parseFloat(campo.getAttribute('data-bb-saldo')) - (isNaN(valor) ? 0 : valor);
+
+          soma += isNaN(valor) ? 0 : valor;
+          if (depois) {
+            depois.textContent = reais(resto);
+            depois.classList.toggle('text-danger', resto < 0);
+          }
+        });
+        if (total) {
+          total.textContent = reais(soma);
+        }
+      }
+
+      formulario.querySelectorAll('[data-bb-preencher]').forEach(function (botao) {
+        botao.addEventListener('click', function () {
+          var comSaldo = botao.getAttribute('data-bb-preencher') === 'saldo';
+          campos.forEach(function (campo) {
+            var saldo = Math.max(0, parseFloat(campo.getAttribute('data-bb-saldo')));
+            campo.value = (comSaldo ? saldo : 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          });
+          atualizar();
+        });
+      });
+
+      formulario.addEventListener('input', atualizar);
+      atualizar();
+    });
+  }
+
+  /* ------------------------------------------------------------------------
      Conferência dos jogos com o resultado digitado (edição do concurso).
      Destaca as dezenas sorteadas e ordena os jogos do que tem mais acertos
      para o que tem menos; empates mantêm a ordem original.
@@ -438,6 +498,7 @@
     iniciarConfirmacoes();
     iniciarEnviarAoMudar();
     iniciarMarcarTodos();
+    iniciarVinculacao();
     iniciarConferencia();
     iniciarProximoConcurso();
     iniciarTextosPorLoteria();

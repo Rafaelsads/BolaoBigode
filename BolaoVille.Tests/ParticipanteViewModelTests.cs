@@ -39,8 +39,8 @@ public class ParticipanteViewModelTests
         Jogos = new List<string> { "1,2,3,4,10,11" },
         Participantes = new List<ParticipanteConcurso>
         {
-            new() { Nome = "Ana Exemplo", Apostado = 30m, ValorPix = 30m },
-            new() { Nome = "Bruno Teste", Apostado = 20m, ValorPix = 20m }
+            new() { Nome = "Ana Exemplo", ValorApostado = 30m },
+            new() { Nome = "Bruno Teste", ValorApostado = 20m }
         }
     };
 
@@ -147,15 +147,14 @@ public class ParticipanteViewModelTests
     public void Totais_somam_o_apostado_e_deixam_os_premios_estimados_de_fora()
     {
         var aberto = NovoConcurso("aberto", SituacaoConcurso.Arrecadando);
-        aberto.Participantes[0].SaldoEmConta = 5m;
+        aberto.Participantes[0].ValorApostado = 35m;
         var encerrado = NovoConcurso("encerrado", SituacaoConcurso.Encerrado, resultado: "1,2,3,4,5,6");
         encerrado.PremiosFaixa = new Dictionary<int, decimal> { [4] = 100m };
 
         var pagina = Pagina("Ana Exemplo", new[] { aberto, encerrado });
 
         Assert.Equal(new[] { "aberto", "encerrado" }, pagina.Concursos.Select(c => c.Concurso.Id));
-        Assert.Equal(60m, pagina.TotalApostado);
-        Assert.Equal(5m, pagina.TotalSaldoEmConta);
+        Assert.Equal(65m, pagina.TotalApostado);
 
         // Ana tem R$ 35 de R$ 55 no aberto: 54,09% de R$ 1.000 é estimado e não entra. No encerrado, 51% de R$ 100.
         Assert.Equal(51m, pagina.TotalPremios);

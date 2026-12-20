@@ -13,7 +13,7 @@ namespace BolaoVille.Domain.Bolao
         public const decimal DoContrato = 400m;
 
         /// <summary>
-        /// Quanto <paramref name="cota"/> (apostado + saldo em conta) passa de
+        /// Quanto <paramref name="cota"/> (o valor apostado no concurso) passa de
         /// <paramref name="limite"/>. Zero para o administrador, que é isento, e
         /// com limite zero ou negativo (aviso desligado).
         /// </summary>

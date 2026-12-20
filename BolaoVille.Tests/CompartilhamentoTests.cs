@@ -20,8 +20,8 @@ public class CompartilhamentoTests
             Premio = 600_000_000m,
             Participantes =
             {
-                new ParticipanteConcurso { Nome = "Ana Exemplo", Apostado = 12m, SaldoEmConta = 2m },
-                new ParticipanteConcurso { Nome = "Bruno Teste", Apostado = 6m }
+                new ParticipanteConcurso { Nome = "Ana Exemplo", ValorApostado = 14m },
+                new ParticipanteConcurso { Nome = "Bruno Teste", ValorApostado = 6m }
             }
         };
 

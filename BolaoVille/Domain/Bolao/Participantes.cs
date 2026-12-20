@@ -20,7 +20,7 @@ namespace BolaoVille.Domain.Bolao
         /// <summary>Concursos com aposta, PIX ou lançamento na carteira, do mais recente para o mais antigo.</summary>
         public IReadOnlyList<ConcursoDoParticipante> Concursos { get; init; } = Array.Empty<ConcursoDoParticipante>();
 
-        /// <summary>Dinheiro novo (PIX e avulso) somado em todos os concursos.</summary>
+        /// <summary>Valor apostado somado em todos os concursos.</summary>
         public decimal Apostado { get; init; }
 
         /// <summary>Tem lançamentos na carteira (só os concursos a partir da carteira geram lançamentos).</summary>

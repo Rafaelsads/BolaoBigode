@@ -200,7 +200,7 @@ namespace BolaoVille.Services.Bolao
             }
 
             return concurso.Participantes
-                .Select(p => new PremioParticipante(p.Nome, Math.Round(valor * p.Cota / baseRateio, 2, MidpointRounding.ToZero)))
+                .Select(p => new PremioParticipante(p.Nome, Math.Round(valor * p.ValorApostado / baseRateio, 2, MidpointRounding.ToZero)))
                 .Where(s => s.Valor > 0)
                 .OrderBy(s => s.Nome, StringComparer.Create(CultureInfo.GetCultureInfo("pt-BR"), true))
                 .ToList();
@@ -368,7 +368,7 @@ namespace BolaoVille.Services.Bolao
 
         /// <summary>
         /// Limite de aporte por participante em cada concurso (cláusula 3 do
-        /// contrato), com PIX, avulso e saldo em conta somados. O sistema só
+        /// contrato): o valor apostado por ele no concurso. O sistema só
         /// avisa quando alguém passa dele; zero desliga o aviso.
         /// </summary>
         public decimal LimiteAportePorConcurso { get; set; } = LimiteAporte.DoContrato;

@@ -27,7 +27,7 @@ public class PendenciasTests
     [InlineData(75, "Falta apostar R$ 15,00 do arrecadado (dá para 2 jogos de R$ 6,00).")]
     [InlineData(66, "Falta apostar R$ 6,00 do arrecadado (dá para 1 jogo de R$ 6,00).")]
     [InlineData(63, "Falta apostar R$ 3,00 do arrecadado (menos que um jogo de R$ 6,00).")]
-    [InlineData(50, "Os jogos passam do arrecadado em R$ 10,00: é a margem do administrador, que diminui com novos PIX.")]
+    [InlineData(50, "Os jogos passam do arrecadado em R$ 10,00: é a margem do administrador, que diminui ao vincular mais participantes.")]
     public void Valor_que_nao_virou_jogo_e_a_margem(decimal apostado, string aviso)
     {
         // 10 apostas de R$ 6,00 = R$ 60,00 em jogos.
@@ -95,9 +95,9 @@ public class PendenciasTests
     {
         var concurso = EmAndamento(apostado: 0m);
         concurso.Participantes.Clear();
-        concurso.Participantes.Add(new ParticipanteConcurso { Nome = "Bia Modelo", Apostado = 10m });
-        concurso.Participantes.Add(new ParticipanteConcurso { Nome = "Ana Exemplo", Apostado = 450m });
-        concurso.Participantes.Add(new ParticipanteConcurso { Nome = "Caio Admin", Apostado = 900m, Administrador = true });
+        concurso.Participantes.Add(new ParticipanteConcurso { Nome = "Bia Modelo", ValorApostado = 10m });
+        concurso.Participantes.Add(new ParticipanteConcurso { Nome = "Ana Exemplo", ValorApostado = 450m });
+        concurso.Participantes.Add(new ParticipanteConcurso { Nome = "Caio Admin", ValorApostado = 900m, Administrador = true });
 
         Assert.Contains("1 participante passa do limite de R$ 400,00: Ana Exemplo (R$ 50,00 acima).", Textos(concurso));
         Assert.DoesNotContain(Textos(concurso, Contexto() with { LimiteAporte = 0m }), t => t.Contains("limite", StringComparison.Ordinal));
@@ -178,7 +178,7 @@ public class PendenciasTests
         ValorPorJogo = 6m,
         ApostasEfetivadas = apostas,
         LancaNaCarteira = true,
-        Participantes = { new ParticipanteConcurso { Nome = "Ana Exemplo", Apostado = apostado } },
+        Participantes = { new ParticipanteConcurso { Nome = "Ana Exemplo", ValorApostado = apostado } },
         Jogos = jogos.Length > 0
             ? jogos.ToList()
             : Enumerable.Range(1, apostas).Select(i => string.Join(",", Enumerable.Range(0, 6).Select(d => i + 10 * d))).ToList()
@@ -199,7 +199,7 @@ public class PendenciasTests
         LancaNaCarteira = true,
         Resultado = "1,2,3,4,5",
         PremiosFaixa = new Dictionary<int, decimal> { [2] = 4m, [3] = 60m, [4] = 1_200m, [5] = 9_000_000m },
-        Participantes = { new ParticipanteConcurso { Nome = "Ana Exemplo", Apostado = 2.5m } },
+        Participantes = { new ParticipanteConcurso { Nome = "Ana Exemplo", ValorApostado = 2.5m } },
         Jogos = new List<string> { jogo }
     };
 

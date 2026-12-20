@@ -100,20 +100,10 @@ namespace BolaoVille.Data.Migracoes
                         .HasColumnType("integer")
                         .HasColumnName("participante_id");
 
-                    b.Property<decimal>("SaldoEmConta")
+                    b.Property<decimal>("ValorApostado")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)")
-                        .HasColumnName("saldo_em_conta");
-
-                    b.Property<decimal>("Valor")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("numeric(12,2)")
-                        .HasColumnName("valor");
-
-                    b.Property<decimal>("ValorAvulso")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("numeric(12,2)")
-                        .HasColumnName("valor_avulso");
+                        .HasColumnName("valor_apostado");
 
                     b.HasKey("Id")
                         .HasName("pk_apostas");
@@ -127,9 +117,7 @@ namespace BolaoVille.Data.Migracoes
 
                     b.ToTable("apostas", null, t =>
                         {
-                            t.HasCheckConstraint("ck_apostas_valor", "valor >= 0 AND saldo_em_conta >= 0 AND valor + saldo_em_conta > 0");
-
-                            t.HasCheckConstraint("ck_apostas_valor_avulso", "valor_avulso >= 0");
+                            t.HasCheckConstraint("ck_apostas_valor_apostado", "valor_apostado > 0");
                         });
                 });
 
@@ -441,7 +429,7 @@ namespace BolaoVille.Data.Migracoes
 
                     b.ToTable("lancamentos_carteira", null, t =>
                         {
-                            t.HasCheckConstraint("ck_lancamentos_carteira_concurso", "tipo IN ('Credito', 'Debito') OR concurso_id IS NOT NULL");
+                            t.HasCheckConstraint("ck_lancamentos_carteira_concurso", "tipo IN ('PixRecebido', 'DepositoAvulso', 'Credito', 'Debito') OR concurso_id IS NOT NULL");
 
                             t.HasCheckConstraint("ck_lancamentos_carteira_pix", "(tipo = 'PixRecebido') = (pix_id IS NOT NULL)");
 
@@ -497,7 +485,7 @@ namespace BolaoVille.Data.Migracoes
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
-                    b.Property<int>("ConcursoId")
+                    b.Property<int?>("ConcursoId")
                         .HasColumnType("integer")
                         .HasColumnName("concurso_id");
 
@@ -872,7 +860,6 @@ namespace BolaoVille.Data.Migracoes
                         .WithMany("Pix")
                         .HasForeignKey("ConcursoId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
                         .HasConstraintName("fk_pix_recebidos_concursos_concurso_id");
 
                     b.HasOne("BolaoVille.Data.ParticipanteEntidade", "Participante")

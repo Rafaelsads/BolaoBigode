@@ -1,0 +1,171 @@
+@model VincularParticipantesViewModel
+@{
+    var concurso = Model.Concurso;
+    ViewData["Title"] = "Vincular participantes";
+    ViewData["Subtitulo"] = $"Quem tem saldo na carteira, para entrar em {concurso.Titulo}. O valor vinculado soma ao que a pessoa já tem no concurso e sai da carteira como aposta.";
+    var cultura = CultureInfo.GetCultureInfo("pt-BR");
+    var limite = Model.LimiteAporte;
+    var podeVincular = Model.Impedimento == null && Model.Linhas.Count > 0;
+}
+
+@section PageActions {
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Editar" asp-route-id="@concurso.Id" asp-fragment="participantes">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        Voltar ao concurso
+    </a>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        <article class="bb-kpi bb-kpi--destaque">
+            <p class="bb-kpi__topo"><i class="bi bi-people" aria-hidden="true"></i><span>Com saldo</span></p>
+            <p class="bb-kpi__valor">@Model.Linhas.Count</p>
+            <p class="bb-kpi__detalhe">Participantes com saldo maior que zero</p>
+        </article>
+    </div>
+    <div class="col-sm-4">
+        <article class="bb-kpi bb-kpi--positivo">
+            <p class="bb-kpi__topo"><i class="bi bi-wallet2" aria-hidden="true"></i><span>Saldo nas carteiras</span></p>
+            <p class="bb-kpi__valor">@Model.TotalSaldo.ToString("C", cultura)</p>
+            <p class="bb-kpi__detalhe">De quem aparece na lista</p>
+        </article>
+    </div>
+    <div class="col-sm-4">
+        <article class="bb-kpi">
+            <p class="bb-kpi__topo"><i class="bi bi-cash-stack" aria-hidden="true"></i><span>No concurso hoje</span></p>
+            <p class="bb-kpi__valor">@Model.TotalNoConcurso.ToString("C", cultura)</p>
+            <p class="bb-kpi__detalhe">@concurso.Participantes.Count participante(s) vinculado(s)</p>
+        </article>
+    </div>
+</div>
+
+@if (Model.Impedimento != null)
+{
+    <div class="alert alert-warning" role="alert">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        @Model.Impedimento
+    </div>
+}
+
+@if (Model.Erro != null)
+{
+    <div class="alert alert-danger" role="alert">
+        <i class="bi bi-x-octagon" aria-hidden="true"></i>
+        @Model.Erro
+    </div>
+}
+
+<form asp-action="VincularParticipantes" asp-route-id="@concurso.Id" method="post" class="bb-card" data-bb-vinculacao data-bb-processar
+      data-bb-confirmar="Vincular os valores informados a @concurso.Titulo? Cada valor sai da carteira do participante como aposta, mesmo que passe do saldo.">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-person-check" aria-hidden="true"></i>
+            Participantes com saldo
+        </h2>
+        @if (podeVincular)
+        {
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bb-preencher="saldo">
+                    <i class="bi bi-wallet2" aria-hidden="true"></i>
+                    Preencher com o saldo
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bb-preencher="zero">
+                    <i class="bi bi-eraser" aria-hidden="true"></i>
+                    Zerar
+                </button>
+            </div>
+        }
+    </div>
+    <div class="bb-card__body p-0">
+        @if (Model.Linhas.Count == 0)
+        {
+            <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                {
+                    Icone = "bi-wallet2",
+                    Titulo = "Nenhum participante com saldo",
+                    Descricao = "Importe os PIX do extrato na tela Carteiras (ou lance um crédito na carteira de alguém): quem tiver saldo aparece aqui."
+                })" />
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm table-hover bb-tabela align-middle mb-0">
+                    <caption class="visually-hidden">Saldo de cada participante e valor a vincular ao concurso</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Participante</th>
+                            <th scope="col" class="text-end">Saldo na carteira</th>
+                            <th scope="col" class="text-end">Já neste concurso</th>
+                            <th scope="col" class="text-end">Valor a vincular (R$)</th>
+                            <th scope="col" class="text-end" title="Saldo da carteira depois de vincular o valor informado">Fica na carteira</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.Linhas.Count; i++)
+                        {
+                            var linha = Model.Linhas[i];
+                            var p = linha.Participante;
+                            var excedente = linha.Excedente(limite);
+                            <tr>
+                                <th scope="row">
+                                    <a asp-controller="Carteiras" asp-action="Participante" asp-route-id="@p.ParticipanteId">@p.Nome</a>
+                                    @if (p.Administrador)
+                                    {
+                                        <span class="bb-status bb-status--info ms-1" title="Isento do limite de aporte por concurso (cláusula 3)">Administrador</span>
+                                    }
+                                    @if (excedente > 0)
+                                    {
+                                        <span class="d-block small fw-normal text-warning-emphasis" title="Limite de @limite.ToString("C", cultura) por participante em cada concurso (cláusula 3 do contrato)">
+                                            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                                            Com este valor, fica com @linha.NoConcursoDepois.ToString("C", cultura) no concurso (@excedente.ToString("C", cultura) acima do limite)
+                                        </span>
+                                    }
+                                    @if (linha.Problema != null)
+                                    {
+                                        <span class="d-block small fw-normal text-danger"><i class="bi bi-x-circle" aria-hidden="true"></i> @linha.Problema</span>
+                                    }
+                                </th>
+                                <td class="text-end">@p.Saldo.ToString("C", cultura)</td>
+                                <td class="text-end">@p.NoConcurso.ToString("C", cultura)</td>
+                                <td class="text-end" style="max-width: 9rem">
+                                    <input type="hidden" name="linhas[@i].ParticipanteId" value="@p.ParticipanteId" />
+                                    <input type="hidden" name="linhas[@i].NoConcursoAntes" value="@p.NoConcurso.ToString("N2", cultura)" />
+                                    <input type="text" name="linhas[@i].Valor" value="@(linha.Digitado ?? linha.Valor.ToString("N2", cultura))"
+                                           class="form-control form-control-sm text-end @(linha.Problema != null ? "is-invalid" : null)"
+                                           inputmode="decimal" autocomplete="off" required pattern="@ValorDigitado.PadraoHtml" title="@ValorDigitado.DicaFormato"
+                                           data-bb-saldo="@p.Saldo.ToString("0.00", CultureInfo.InvariantCulture)"
+                                           aria-label="Valor a vincular de @p.Nome" readonly="@(!podeVincular)" />
+                                </td>
+                                <td class="text-end text-nowrap @(linha.SaldoDepois < 0 ? "text-danger" : null)" data-bb-saldo-depois>@linha.SaldoDepois.ToString("C", cultura)</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-semibold">
+                            <th scope="row">Total</th>
+                            <td class="text-end">@Model.TotalSaldo.ToString("C", cultura)</td>
+                            <td class="text-end">@Model.Linhas.Sum(l => l.Participante.NoConcurso).ToString("C", cultura)</td>
+                            <td class="text-end" data-bb-vinculacao-total>@Model.TotalAVincular.ToString("C", cultura)</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+    </div>
+
+    @if (podeVincular)
+    {
+        <div class="bb-card__body border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <p class="bb-hint mb-0">
+                O valor vem preenchido com o saldo de cada um: ajuste o que for preciso. Zero deixa o participante como está.
+                Um valor maior que o saldo é vinculado mesmo assim, e a carteira fica negativa (a pessoa deve a diferença).
+                Para corrigir depois, altere o valor ou remova o participante na lista do concurso: a diferença volta para a carteira.
+            </p>
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-person-check" aria-hidden="true"></i>
+                Vincular ao concurso
+            </button>
+        </div>
+    }
+</form>

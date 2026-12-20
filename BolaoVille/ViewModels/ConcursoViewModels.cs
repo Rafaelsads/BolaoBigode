@@ -67,8 +67,7 @@ namespace BolaoVille.ViewModels
                     .OrderBy(p => p.Nome, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), true))
                     .Select(p => new LinhaParticipante(
                         p.Nome,
-                        p.Apostado,
-                        p.SaldoEmConta,
+                        p.ValorApostado,
                         concurso.PercentualRelativo(p),
                         concurso.PremioEstimado(p)))
                     .ToList()
@@ -76,7 +75,7 @@ namespace BolaoVille.ViewModels
         }
     }
 
-    public record LinhaParticipante(string Nome, decimal Apostado, decimal SaldoEmConta, decimal Percentual, decimal PremioEstimado);
+    public record LinhaParticipante(string Nome, decimal ValorApostado, decimal Percentual, decimal PremioEstimado);
 
     /// <summary>Tela inicial: PIX, regras e concurso atual.</summary>
     public class InicioViewModel
@@ -292,13 +291,9 @@ namespace BolaoVille.ViewModels
         public Services.Resultados.ResultadoSincronizacao ResultadoAtualizacao { get; init; }
     }
 
-    /// <summary>Revisão dos PIX lidos do extrato antes da importação.</summary>
+    /// <summary>Revisão dos PIX lidos do extrato antes da importação na carteira.</summary>
     public class RevisarPixViewModel
     {
-        public string ConcursoId { get; set; }
-
-        public string ConcursoTitulo { get; set; }
-
         public string Cliente { get; set; }
 
         public string Periodo { get; set; }
@@ -314,19 +309,8 @@ namespace BolaoVille.ViewModels
         [BindNever]
         public string Erro { get; set; }
 
-        /// <summary>Limite de aporte por participante em cada concurso (cláusula 3); zero sem limite.</summary>
-        [BindNever]
-        public decimal LimiteAporte { get; set; }
-
-        /// <summary>Participantes que passam do limite no concurso com os PIX marcados (só aviso).</summary>
-        [BindNever]
-        public List<ParticipanteAcimaDoLimite> AcimaDoLimite { get; set; } = new();
-
         public int ComDivergencia => Linhas.Count(l => l.SaldoConfere == false);
     }
-
-    /// <summary>Participante acima do limite de aporte no concurso, com o total com que fica.</summary>
-    public record ParticipanteAcimaDoLimite(string Nome, decimal Total);
 
     /// <summary>
     /// Uma linha da revisão. Os dados do extrato vão em campos ocultos e voltam
@@ -352,7 +336,7 @@ namespace BolaoVille.ViewModels
 
         public bool? SaldoConfere { get; set; }
 
-        /// <summary>Título do concurso em que este PIX já foi importado, se houver.</summary>
+        /// <summary>Onde este PIX já foi importado ("na carteira de Ana"), se foi.</summary>
         [BindNever]
         public string JaImportadoEm { get; set; }
 
@@ -363,13 +347,6 @@ namespace BolaoVille.ViewModels
         /// <summary>Problema que impediu a importação (valor ou nome inválido).</summary>
         [BindNever]
         public string Problema { get; set; }
-
-        /// <summary>
-        /// Total do participante no concurso com os PIX marcados, quando passa do
-        /// limite de aporte (cláusula 3); <c>null</c> dentro do limite.
-        /// </summary>
-        [BindNever]
-        public decimal? TotalNoConcurso { get; set; }
     }
 
     /// <summary>Planilha do concurso, no mesmo formato da que é enviada ao grupo.</summary>
@@ -390,32 +367,60 @@ namespace BolaoVille.ViewModels
         public DateTime GeradaEm { get; init; } = DateTime.UtcNow.AddHours(-3);
     }
 
-    /// <summary>Saldos das carteiras que podem ser usados no concurso ("Saldo em conta").</summary>
-    public class SaldosEmContaViewModel
+    /// <summary>
+    /// Tela "Vincular participantes": quem tem saldo na carteira, com o valor a
+    /// vincular ao concurso (sai da carteira como aposta).
+    /// </summary>
+    public class VincularParticipantesViewModel
     {
         public Concurso Concurso { get; init; }
 
-        public IReadOnlyList<BolaoVille.Domain.Carteiras.SaldoParaConcurso> Saldos { get; init; } =
-            new List<BolaoVille.Domain.Carteiras.SaldoParaConcurso>();
+        public IReadOnlyList<LinhaVinculacaoTela> Linhas { get; init; } = new List<LinhaVinculacaoTela>();
 
-        /// <summary>Motivo de não poder carregar (concurso anterior à carteira ou encerrado).</summary>
-        public string Erro { get; init; }
+        /// <summary>Motivo de o concurso não receber vinculações (anterior à carteira, encerrado, prêmio pago).</summary>
+        public string Impedimento { get; init; }
 
-        /// <summary>Total que fica no concurso ao carregar.</summary>
-        public decimal TotalDisponivel => Saldos.Sum(s => s.Disponivel);
-
-        public decimal TotalJaCarregado => Saldos.Sum(s => s.JaCarregado);
+        /// <summary>Valores com problema: nada foi vinculado.</summary>
+        public string Erro { get; set; }
 
         /// <summary>Limite de aporte por participante em cada concurso (cláusula 3); zero sem limite.</summary>
         public decimal LimiteAporte { get; init; }
 
-        /// <summary>Cota do participante no concurso depois de carregar: apostado (PIX e avulso) + saldo disponível.</summary>
-        public decimal CotaAoCarregar(BolaoVille.Domain.Carteiras.SaldoParaConcurso saldo) =>
-            Concurso.Participantes.Where(p => p.Nome == saldo.Nome).Sum(p => p.Apostado) + saldo.Disponivel;
+        public decimal TotalSaldo => Linhas.Sum(l => l.Participante.Saldo);
 
-        /// <summary>Quanto a cota depois de carregar passa do limite de aporte; zero dentro dele ou para o administrador.</summary>
-        public decimal Excedente(BolaoVille.Domain.Carteiras.SaldoParaConcurso saldo) =>
-            Domain.Bolao.LimiteAporte.Excedente(CotaAoCarregar(saldo), LimiteAporte, saldo.Administrador);
+        public decimal TotalAVincular => Linhas.Sum(l => l.Valor);
+
+        /// <summary>Valor do concurso hoje (cota de todos os participantes, inclusive os sem saldo).</summary>
+        public decimal TotalNoConcurso => Concurso.TotalArrecadado;
+    }
+
+    /// <summary>Uma linha da vinculação, como a tela mostra.</summary>
+    /// <param name="Valor">Valor a vincular: o saldo da carteira, ou o que foi digitado.</param>
+    /// <param name="Digitado">Texto digitado que não pôde ser lido (volta para corrigir); <c>null</c> mostra o <paramref name="Valor"/>.</param>
+    /// <param name="Problema">Por que o valor não foi aceito.</param>
+    public record LinhaVinculacaoTela(Domain.Carteiras.ParticipanteParaVincular Participante, decimal Valor, string Digitado, string Problema)
+    {
+        /// <summary>Valor no concurso depois de vincular o valor sugerido.</summary>
+        public decimal NoConcursoDepois => Participante.NoConcurso + Valor;
+
+        /// <summary>Saldo da carteira depois de vincular (negativo quando o valor passa do saldo).</summary>
+        public decimal SaldoDepois => Participante.Saldo - Valor;
+
+        /// <summary>Quanto o valor no concurso passa do limite de aporte; zero dentro dele ou para o administrador.</summary>
+        public decimal Excedente(decimal limite) =>
+            Domain.Bolao.LimiteAporte.Excedente(NoConcursoDepois, limite, Participante.Administrador);
+    }
+
+    /// <summary>Uma linha do formulário de vinculação, como volta no POST.</summary>
+    public class LinhaVinculacao
+    {
+        public int ParticipanteId { get; set; }
+
+        /// <summary>Valor a vincular agora (zero: o participante fica como está).</summary>
+        public decimal Valor { get; set; }
+
+        /// <summary>Valor do participante no concurso quando a tela foi aberta (evita debitar em dobro).</summary>
+        public decimal NoConcursoAntes { get; set; }
     }
 
     /// <summary>Lista pública de resultados oficiais da Caixa.</summary>
