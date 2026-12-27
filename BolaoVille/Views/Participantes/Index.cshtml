@@ -116,8 +116,9 @@
                             <th scope="col">Participante</th>
                             <th scope="col">Último concurso</th>
                             <th scope="col" class="text-end">Concursos</th>
-                            <th scope="col" class="text-end">Apostado</th>
+                            <th scope="col" class="text-end">Valor apostado</th>
                             <th scope="col" class="text-end">Carteira</th>
+                            <th scope="col">Aceite das regras</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -135,13 +136,26 @@
                                     <a asp-action="Editar" asp-route-id="@p.Id">@p.Nome</a>
                                     @if (p.Administrador)
                                     {
-                                        <span class="bb-status bb-status--info ms-1" title="Isento do limite de aporte por concurso (cláusula 3)">Administrador</span>
+                                        <span class="bb-status bb-status--info ms-1" title="Isento do limite por concurso (cláusula 3)">Administrador</span>
                                     }
                                 </th>
                                 <td>@if (ultimo != null) {<a asp-controller="Admin" asp-action="Editar" asp-route-id="@ultimo.Id">@ultimo.Titulo</a>}</td>
                                 <td class="text-end">@p.Concursos.Count</td>
                                 <td class="text-end">@p.Apostado.ToString("C", cultura)</td>
                                 <td class="text-end">@(p.TemCarteira ? p.SaldoCarteira.ToString("C", cultura) : "—")</td>
+                                <td>
+                                    @if (Model.AceiteDe(p) is AceiteRegras aceite)
+                                    {
+                                        <span class="bb-status @(aceite.VersaoAtual ? "bb-status--ok" : "bb-status--pendente")"
+                                              title="Aceito em @Brasil.DeUtc(aceite.AceitoEm).ToString("dd/MM/yyyy HH:mm", cultura)">
+                                            @(aceite.VersaoAtual ? "Versão atual" : $"Versão {aceite.Versao}")
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-body-secondary" title="Nenhum aceite com este nome">—</span>
+                                    }
+                                </td>
                             </tr>
                         }
                     </tbody>

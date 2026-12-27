@@ -54,6 +54,9 @@ namespace BolaoVille.Data
         /// <summary>Registro das alterações feitas pelo administrador (auditoria).</summary>
         public DbSet<AlteracaoEntidade> Alteracoes => Set<AlteracaoEntidade>();
 
+        /// <summary>Aceites das regras registrados pelos participantes no site.</summary>
+        public DbSet<AceiteRegrasEntidade> AceitesRegras => Set<AceiteRegrasEntidade>();
+
         /// <summary>Chaves do ASP.NET Core Data Protection (tabela data_protection_keys).</summary>
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
@@ -236,6 +239,17 @@ namespace BolaoVille.Data
                 e.Property(a => a.Ip).HasMaxLength(45);
                 e.HasIndex(a => a.RegistradoEm);
                 e.HasIndex(a => new { a.ConcursoSlug, a.RegistradoEm });
+            });
+
+            modelo.Entity<AceiteRegrasEntidade>(e =>
+            {
+                e.Property(a => a.Nome).HasMaxLength(NomeParticipante.TamanhoMaximo).IsRequired();
+                e.Property(a => a.NomeNormalizado).HasMaxLength(NomeParticipante.TamanhoMaximo).IsRequired();
+                e.Property(a => a.Versao).HasMaxLength(VersaoRegras.TamanhoMaximo).IsRequired();
+                e.HasIndex(a => new { a.NomeNormalizado, a.AceitoEm });
+                e.HasIndex(a => a.AceitoEm);
+                // Só se aceita declarando ter 18 anos ou mais.
+                e.ToTable(t => t.HasCheckConstraint("ck_aceites_regras_maioridade", "declarou_maioridade"));
             });
         }
     }
@@ -496,7 +510,7 @@ namespace BolaoVille.Data
         /// <summary>1, ou 2 para o segundo sorteio da Dupla Sena.</summary>
         public short Extracao { get; set; } = 1;
 
-        /// <summary>Dezenas na ordem do sorteio (a ordem importa no Jogo dos Animais).</summary>
+        /// <summary>Dezenas na ordem do sorteio.</summary>
         public int[] Dezenas { get; set; }
 
         /// <summary>Número oficial do concurso, quando conhecido.</summary>
@@ -577,6 +591,27 @@ namespace BolaoVille.Data
         public string Detalhe { get; set; }
 
         public string Ip { get; set; }
+    }
+
+    /// <summary>Aceite das regras: quem aceitou, qual versão e quando (veja <see cref="AceiteRegras"/>).</summary>
+    public class AceiteRegrasEntidade
+    {
+        public long Id { get; set; }
+
+        /// <summary>Nome como a pessoa digitou (o mesmo do PIX).</summary>
+        public string Nome { get; set; }
+
+        /// <summary>Nome em <see cref="NomeParticipante.Normalizar"/>, para achar o participante.</summary>
+        public string NomeNormalizado { get; set; }
+
+        /// <summary>Versão das regras aceita (<see cref="VersaoRegras.Atual"/> no momento do aceite).</summary>
+        public string Versao { get; set; }
+
+        /// <summary>Momento do aceite (UTC).</summary>
+        public DateTime AceitoEm { get; set; }
+
+        /// <summary>A pessoa declarou ter 18 anos ou mais (obrigatório para aceitar).</summary>
+        public bool DeclarouMaioridade { get; set; }
     }
 
     /// <summary>Bytes do PDF, em tabela própria para não pesar nas consultas.</summary>

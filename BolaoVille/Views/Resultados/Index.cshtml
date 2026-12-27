@@ -5,7 +5,6 @@
     var cultura = Brasil.Cultura;
     var loteria = Model.Loteria;
     var pagina = Model.Pagina;
-    var animais = loteria.Tipo == TipoConcurso.JogoDosAnimais;
     ViewData["Loteria"] = loteria;
 }
 
@@ -87,9 +86,9 @@
                                             {
                                                 <span class="small text-body-secondary me-1">@(e + 1)º</span>
                                             }
-                                            @foreach (var d in animais ? concurso.Extracoes[e].AsEnumerable() : concurso.Extracoes[e].OrderBy(x => x))
+                                            @foreach (var d in concurso.Extracoes[e].OrderBy(x => x))
                                             {
-                                                <span class="bb-bola bb-bola--sorteada">@(animais ? d.ToString() : d.ToString("00"))</span>
+                                                <span class="bb-bola bb-bola--sorteada">@d.ToString("00")</span>
                                             }
                                         </div>
                                     }
@@ -97,7 +96,7 @@
                                 <td class="d-none d-lg-table-cell small text-body-secondary font-monospace">
                                     @foreach (var extracao in concurso.Extracoes)
                                     {
-                                        <div>@string.Join(" - ", extracao.Select(d => animais ? d.ToString() : d.ToString("00")))</div>
+                                        <div>@string.Join(" - ", extracao.Select(d => d.ToString("00")))</div>
                                     }
                                 </td>
                             </tr>

@@ -96,7 +96,7 @@ namespace BolaoVille.Services.Bolao
         /// <summary>
         /// Lê o resultado oficial de um sorteio para o histórico: exatamente a
         /// quantidade de dezenas sorteadas, no intervalo da loteria e sem
-        /// repetição. No Jogo dos Animais a ordem é mantida e dígitos podem repetir.
+        /// repetição.
         /// </summary>
         /// <exception cref="InvalidOperationException">Resultado fora das regras (mensagem para o usuário).</exception>
         public static int[] LerSorteioOficial(TipoConcurso tipo, string texto)
@@ -125,11 +125,6 @@ namespace BolaoVille.Services.Bolao
                     $"Os números da {loteria.Nome} vão de {loteria.DezenaMinima} a {loteria.DezenaMaxima}.");
             }
 
-            if (tipo == TipoConcurso.JogoDosAnimais)
-            {
-                return dezenas;
-            }
-
             if (dezenas.Distinct().Count() != dezenas.Length)
             {
                 throw new InvalidOperationException("O resultado tem dezenas repetidas.");
@@ -141,9 +136,8 @@ namespace BolaoVille.Services.Bolao
 
         /// <summary>
         /// Parte de cada participante no prêmio de um concurso encerrado, para
-        /// o pagamento nas carteiras. Usa o prêmio estimado de cada um com o
-        /// "R$ Prêmio" informado (o prêmio real recebido), truncado no centavo
-        /// para a soma nunca passar do prêmio.
+        /// o pagamento nas carteiras, sobre o "R$ Prêmio" informado (o prêmio real
+        /// recebido). Veja <see cref="Concurso.PartesDoPremio"/>.
         /// </summary>
         /// <exception cref="InvalidOperationException">Concurso não encerrado ou sem prêmio (mensagem para o usuário).</exception>
         public static IReadOnlyList<PremioParticipante> CalcularPremios(Concurso concurso)
@@ -161,8 +155,8 @@ namespace BolaoVille.Services.Bolao
                 throw new InvalidOperationException($"O concurso \"{concurso.Titulo}\" não tem prêmio informado.");
             }
 
-            return concurso.Participantes
-                .Select(p => new PremioParticipante(p.Nome, concurso.ParteDoPremio(p, concurso.Premio)))
+            return concurso.PartesDoPremio(concurso.Premio)
+                .Select(p => new PremioParticipante(p.Participante.Nome, p.Valor))
                 .Where(s => s.Valor > 0)
                 .OrderBy(s => s.Nome, Brasil.OrdemAlfabetica)
                 .ToList();
@@ -180,23 +174,18 @@ namespace BolaoVille.Services.Bolao
 
         /// <summary>
         /// Parte de cada participante no saldo do fundo de reserva (cláusula 7.2):
-        /// <paramref name="valor"/> (o fundo menos as despesas pagas com ele) na
-        /// mesma proporção do prêmio (cláusula 6.2), cota ÷ base do rateio. A parte
-        /// da margem fica com o administrador (cláusula 9.2). Truncado no centavo,
-        /// como o prêmio, para a soma nunca passar do valor.
+        /// <paramref name="valor"/> (o fundo menos as despesas pagas com ele)
+        /// dividido só entre os participantes, pelo valor apostado de cada um. O
+        /// fundo não é do Administrador: a margem (aposta do Adm) não entra, e os
+        /// centavos da divisão também vão para os participantes (<see cref="Rateio.Dividir"/>).
         /// </summary>
         public static IReadOnlyList<PremioParticipante> CalcularReserva(Concurso concurso, decimal valor)
         {
             ArgumentNullException.ThrowIfNull(concurso);
-            var baseRateio = concurso.BaseRateio;
-
-            if (valor <= 0 || baseRateio <= 0)
-            {
-                return Array.Empty<PremioParticipante>();
-            }
+            var partes = Rateio.Dividir(valor, concurso.Participantes.Select(p => p.ValorApostado).ToList());
 
             return concurso.Participantes
-                .Select(p => new PremioParticipante(p.Nome, Concurso.TruncarNoCentavo(valor * p.ValorApostado / baseRateio)))
+                .Select((p, i) => new PremioParticipante(p.Nome, partes[i]))
                 .Where(s => s.Valor > 0)
                 .OrderBy(s => s.Nome, Brasil.OrdemAlfabetica)
                 .ToList();
@@ -382,6 +371,10 @@ namespace BolaoVille.Services.Bolao
         /// <summary>Link do WhatsApp com mensagem pronta pedindo a chave PIX.</summary>
         public string WhatsAppPedirPix =>
             $"https://wa.me/{WhatsApp}?text={Uri.EscapeDataString($"Olá! Quero participar do {Nome}. Pode me enviar a chave PIX?")}";
+
+        /// <summary>Link do WhatsApp pedindo a chave PIX depois de aceitar as regras (com nome e versão aceita).</summary>
+        public string WhatsAppPedirPixAposAceite(string participante, string versao) =>
+            $"https://wa.me/{WhatsApp}?text={Uri.EscapeDataString($"Olá! Sou {participante}, li e aceitei as regras do {Nome} (versão {versao}). Pode me enviar a chave PIX?")}";
     }
 
     /// <summary>

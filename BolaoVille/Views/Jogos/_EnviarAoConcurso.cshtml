@@ -6,7 +6,7 @@
 
     string Rotulo(BolaoVille.Data.ConcursoEmAberto concurso)
     {
-        var situacao = concurso.Situacao == SituacaoConcurso.Apostado ? "apostado" : "arrecadando";
+        var situacao = concurso.Situacao == SituacaoConcurso.Apostado ? "jogos feitos" : "arrecadando";
         var sorteio = concurso.DataSorteio.HasValue ? $" · sorteio {concurso.DataSorteio.Value.ToString("dd/MM/yyyy", cultura)}" : null;
         return $"{concurso.Titulo}{sorteio} · {situacao}";
     }

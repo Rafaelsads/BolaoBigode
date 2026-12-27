@@ -1,9 +1,11 @@
 @model ErrorViewModel
 @{
-    ViewData["Title"] = Model.NaoEncontrado ? "Página não encontrada" : "Erro";
+    ViewData["Title"] = Model.NaoEncontrado ? "Página não encontrada" : Model.MuitosEnvios ? "Muitos envios" : "Erro";
     ViewData["Subtitulo"] = Model.NaoEncontrado
         ? "O endereço acessado não existe ou foi alterado."
-        : "Não foi possível concluir a operação solicitada.";
+        : Model.MuitosEnvios
+            ? "Foram muitos envios deste endereço em pouco tempo."
+            : "Não foi possível concluir a operação solicitada.";
 }
 
 <section class="bb-card">
@@ -11,9 +13,11 @@
         <div class="bb-empty">
             <i class="bi @(Model.NaoEncontrado ? "bi-signpost-split" : "bi-exclamation-octagon text-danger") bb-empty__icone" aria-hidden="true"></i>
             <p class="bb-empty__titulo">
-                @(Model.NaoEncontrado ? "Não encontramos esta página." : "Ocorreu um erro ao processar sua solicitação.")
+                @(Model.NaoEncontrado ? "Não encontramos esta página."
+                    : Model.MuitosEnvios ? "Muitos envios deste endereço. Tente de novo em alguns minutos."
+                    : "Ocorreu um erro ao processar sua solicitação.")
             </p>
-            @if (Model.ShowRequestId && !Model.NaoEncontrado)
+            @if (Model.ShowRequestId && !Model.NaoEncontrado && !Model.MuitosEnvios)
             {
                 <p class="mb-0">
                     Identificador da requisição: <code>@Model.RequestId</code>
@@ -30,7 +34,7 @@
     </div>
 </section>
 
-@if (Model.ShowRequestId && !Model.NaoEncontrado)
+@if (Model.ShowRequestId && !Model.NaoEncontrado && !Model.MuitosEnvios)
 {
     <p class="bb-hint mt-3">
         Informe o identificador acima ao solicitar suporte. Em ambiente de

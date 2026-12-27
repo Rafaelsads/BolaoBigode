@@ -15,7 +15,7 @@
     var situacoes = new[]
     {
         (SituacaoConcurso.Arrecadando, "Arrecadando (vinculando participantes)"),
-        (SituacaoConcurso.Apostado, "Apostado (aguardando sorteio)"),
+        (SituacaoConcurso.Apostado, "Jogos feitos (aguardando sorteio)"),
         (SituacaoConcurso.Encerrado, "Encerrado (sorteio realizado)")
     };
 }
@@ -447,7 +447,7 @@
                             <p class="small">
                                 Credita na carteira de cada participante a parte dele no prêmio de
                                 <strong>@atual.Premio.ToString("C", cultura)</strong>
-                                (@((atual.PercentualParticipantes / 100m).ToString("P0", cultura)) aos participantes, proporcional à cota de cada um):
+                                (@((atual.PercentualParticipantes / 100m).ToString("P0", cultura)) aos participantes, proporcional ao valor apostado por cada um):
                                 <strong>@totalPremios.ToString("C", cultura)</strong> para @premios.Count participante(s).
                             </p>
                             @if (premios.Count > 0)
@@ -521,8 +521,8 @@
                             <p class="small">
                                 O fundo de reserva deste concurso é de <strong>@fundo.ToString("C", cultura)</strong>
                                 (@(atual.PercentualReserva.ToString("0.##", cultura))% do prêmio). Quitadas as despesas e encerrado o prazo
-                                para reclamações, o saldo vai para a carteira dos participantes, na mesma proporção do prêmio; a parte da margem
-                                fica com o administrador (cláusulas 7, 9 e 14 do contrato).
+                                para reclamações, o saldo vai todo para a carteira dos participantes, na proporção do valor apostado
+                                por cada um. O fundo não é do administrador (cláusulas 7 e 14 do contrato).
                             </p>
                             @if (Model.ImpedimentoReserva != null)
                             {
@@ -858,7 +858,7 @@
                                         @p.Nome
                                         @if (p.Administrador)
                                         {
-                                            <span class="bb-status bb-status--info ms-1" title="Isento do limite de aporte por concurso (cláusula 3)">Administrador</span>
+                                            <span class="bb-status bb-status--info ms-1" title="Isento do limite por concurso (cláusula 3)">Administrador</span>
                                         }
                                         @if (excedente > 0)
                                         {

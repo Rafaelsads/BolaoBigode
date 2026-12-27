@@ -79,7 +79,7 @@ namespace BolaoVille.Data
             return resultado;
         }
 
-        /// <summary>Mantém a ordem e as repetições (milhar do Jogo dos Animais).</summary>
+        /// <summary>Lê as dezenas na ordem do arquivo.</summary>
         private static int[] Ler(string linha)
         {
             var partes = linha.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

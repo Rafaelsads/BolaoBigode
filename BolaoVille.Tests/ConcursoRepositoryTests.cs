@@ -59,7 +59,7 @@ public sealed class PostgresFixture : IDisposable
     public void Limpar()
     {
         using var db = CriarContexto();
-        db.Database.ExecuteSqlRaw("TRUNCATE concursos, participantes, sorteios, alteracoes RESTART IDENTITY CASCADE");
+        db.Database.ExecuteSqlRaw("TRUNCATE concursos, participantes, sorteios, alteracoes, aceites_regras RESTART IDENTITY CASCADE");
     }
 }
 
@@ -132,6 +132,28 @@ public class ConcursoRepositoryTests
         Assert.Equal("123456", lido.Comprovantes.Single().NumeroCompra);
         Assert.Equal(2, lido.Comprovantes.Single().QuantidadeJogos);
         Assert.Equal("1,2,3,4,5,6", lido.Resultado);
+    }
+
+    [Fact]
+    public void Participantes_vem_sempre_na_mesma_ordem_e_o_centavo_do_empate_nao_muda_de_dono()
+    {
+        Executar(r => r.Salvar(NovoConcurso("ordem")));
+        _banco.Entrar("ordem", "Zeca Teste", 10m);
+        _banco.Entrar("ordem", "Ana Exemplo", 10m);
+        _banco.Entrar("ordem", "Bruno Teste", 10m);
+
+        var porObter = Executar(r => r.Obter("ordem"));
+        var porListar = Executar(r => r.Listar().Single(c => c.Id == "ordem"));
+
+        Assert.Equal(new[] { "Ana Exemplo", "Bruno Teste", "Zeca Teste" }, porObter.Participantes.Select(p => p.Nome));
+        Assert.Equal(porObter.Participantes.Select(p => p.Nome), porListar.Participantes.Select(p => p.Nome));
+
+        // 3 participantes empatados: o centavo que sobra vai sempre para a mesma pessoa.
+        porObter.Premio = 0.12m;
+        porListar.Premio = 0.12m;
+        var a = porObter.PartesDoPremio(porObter.Premio).Select(p => (p.Participante.Nome, p.Valor));
+        var b = porListar.PartesDoPremio(porListar.Premio).Select(p => (p.Participante.Nome, p.Valor));
+        Assert.Equal(a, b);
     }
 
     [Fact]

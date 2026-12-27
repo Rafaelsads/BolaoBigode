@@ -1,7 +1,7 @@
 @model BolaoVille.ViewModels.InicioViewModel
 @{
     ViewData["Title"] = Model.Bolao.Nome;
-    ViewData["Subtitulo"] = "Bolão entre amigos: todo valor arrecadado vira jogo.";
+    ViewData["Subtitulo"] = "Bolão entre amigos: todo valor apostado vira jogo.";
     var cultura = Brasil.Cultura;
 }
 
@@ -26,16 +26,24 @@
             </div>
             <div class="bb-card__body">
                 <ol class="bb-passos mb-0">
-                    <li>Você faz o PIX com o valor que quiser apostar.</li>
-                    <li>Pelo extrato, seu nome e valor entram na planilha do concurso.</li>
-                    <li>Todo o valor arrecadado é usado para fazer os jogos na Caixa.</li>
-                    <li>Os jogos e os comprovantes ficam publicados aqui.</li>
-                    <li>Se ganharmos, cada participante recebe proporcionalmente ao valor apostado.</li>
+                    <li>Você lê e aceita as <a asp-controller="Home" asp-action="Regras">regras</a>.</li>
+                    <li>Envia por PIX o valor que quer apostar. O valor enviado é o seu valor apostado, sem taxa.</li>
+                    <li>Pelo extrato, seu nome e o valor apostado entram na planilha do concurso.</li>
+                    <li>Todo o valor apostado vira jogos na Caixa; os jogos e os comprovantes ficam publicados aqui.</li>
+                    <li>
+                        Pela regra do contrato, se ganharmos: 85% do prêmio para os participantes, na proporção do valor apostado; 10% para o fundo de
+                        reserva, que não é do Adm (a sobra volta aos participantes); e 5% para o Adm, pela organização.
+                        Se não ganharmos, ninguém recebe, nem o Adm. Cada concurso mostra os seus percentuais.
+                    </li>
                 </ol>
-                <p class="mt-3 mb-0">
+                <p class="mt-3 mb-0 d-flex flex-wrap gap-3">
+                    <a class="bb-link-discreto" asp-controller="Home" asp-action="Regras">
+                        <i class="bi bi-card-checklist" aria-hidden="true"></i>
+                        Regras com exemplo
+                    </a>
                     <a class="bb-link-discreto" asp-controller="Home" asp-action="Contrato">
                         <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
-                        Ler o contrato de participação
+                        Contrato de participação
                     </a>
                 </p>
             </div>
@@ -60,7 +68,6 @@
         <div class="bb-resultados">
             @foreach (var item in Model.UltimosResultados)
             {
-                var animais = item.Loteria.Tipo == TipoConcurso.JogoDosAnimais;
                 var concurso = item.Concurso;
                 <article class="bb-resultado @item.Loteria.ClasseCss">
                     <div class="bb-resultado__topo">
@@ -77,9 +84,9 @@
                         {
                             <div class="bb-bolas @(e > 0 ? "mt-2" : null)"
                                  aria-label="@(concurso.Extracoes.Count > 1 ? $"{e + 1}º sorteio: " : "Dezenas sorteadas: ")@string.Join(", ", concurso.Extracoes[e])">
-                                @foreach (var d in animais ? concurso.Extracoes[e].AsEnumerable() : concurso.Extracoes[e].OrderBy(x => x))
+                                @foreach (var d in concurso.Extracoes[e].OrderBy(x => x))
                                 {
-                                    <span class="bb-bola bb-bola--sm bb-bola--sorteada" aria-hidden="true">@(animais ? d.ToString() : d.ToString("00"))</span>
+                                    <span class="bb-bola bb-bola--sm bb-bola--sorteada" aria-hidden="true">@d.ToString("00")</span>
                                 }
                             </div>
                         }

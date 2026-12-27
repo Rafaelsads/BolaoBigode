@@ -44,14 +44,7 @@ namespace BolaoVille.Domain.Loterias
                     dezenaMinima: 1, dezenaMaxima: 80, dezenasSorteadas: 7, dezenasPorAposta: 10,
                     faixasPremiadas: new[] { 3, 4, 5, 6, 7 },
                     arquivosHistorico: new[] { "TimeMania.txt" },
-                    codigoApi: "timemania"),
-
-                // Jogo dos Animais: dígitos de 0 a 9; não participa da conferência e
-                // não é publicado pela Caixa (histórico por arquivo e digitação).
-                new Loteria(TipoConcurso.JogoDosAnimais, "Jogo dos Animais", "jogo-dos-animais", "bi-piggy-bank",
-                    dezenaMinima: 0, dezenaMaxima: 9, dezenasSorteadas: 4, dezenasPorAposta: 4,
-                    faixasPremiadas: Array.Empty<int>(),
-                    arquivosHistorico: new[] { "JogoDosAnimais.txt" })
+                    codigoApi: "timemania")
             }.ToDictionary(l => l.Tipo);
 
         /// <summary>Modalidades na ordem de exibição do menu.</summary>
@@ -62,8 +55,7 @@ namespace BolaoVille.Domain.Loterias
             TipoConcurso.Quina,
             TipoConcurso.DuplaSena,
             TipoConcurso.DiaDeSorte,
-            TipoConcurso.TimeMania,
-            TipoConcurso.JogoDosAnimais
+            TipoConcurso.TimeMania
         }.Select(t => Loterias[t]).ToList();
 
         public static Loteria Obter(TipoConcurso tipo) =>
@@ -79,7 +71,7 @@ namespace BolaoVille.Domain.Loterias
         /// <summary>Nome da modalidade ("Mega-Sena"); o do código quando ela não existe no catálogo.</summary>
         public static string NomeDe(TipoConcurso tipo) => ObterOuNulo(tipo)?.Nome ?? tipo.ToString();
 
-        /// <summary>Se os jogos da modalidade são conferidos com o resultado (o Jogo dos Animais não é).</summary>
+        /// <summary>Se os jogos da modalidade são conferidos com o resultado (as que estão no catálogo e têm faixas premiadas).</summary>
         public static bool PermiteConferencia(TipoConcurso tipo) => ObterOuNulo(tipo)?.PermiteConferencia == true;
 
         /// <summary>Classes CSS das cores da modalidade; vazio quando ela não existe no catálogo.</summary>

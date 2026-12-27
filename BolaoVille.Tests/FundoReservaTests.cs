@@ -13,7 +13,8 @@ namespace BolaoVille.Tests;
 
 /// <summary>
 /// Cláusulas 7 e 14 do contrato: depois do prazo para reclamações, o saldo do
-/// fundo de reserva vai para os participantes, na proporção do prêmio.
+/// fundo de reserva vai todo para os participantes, na proporção do valor
+/// apostado. O fundo não é do Administrador: a margem não entra.
 /// </summary>
 public class FundoReservaTests
 {
@@ -34,20 +35,22 @@ public class FundoReservaTests
     };
 
     [Fact]
-    public void Reserva_e_dividida_pela_cota_e_a_parte_da_margem_fica_com_o_administrador()
+    public void Reserva_vai_toda_para_os_participantes_pelo_valor_apostado_sem_a_margem()
     {
         var concurso = Encerrado();
 
+        Assert.Equal(100m, concurso.Margem);
         Assert.Equal(1_000m, ConcursoService.FundoReserva(concurso));
 
         var partes = ConcursoService.CalcularReserva(concurso, 900m);
 
-        Assert.Equal(new[] { ("Ana Exemplo", 540m), ("Bruno Teste", 180m) }, partes.Select(p => (p.Nome, p.Valor)));
-        Assert.Equal(180m, 900m - partes.Sum(p => p.Valor));
+        // R$ 300 e R$ 100 de R$ 400 apostados: 3/4 e 1/4 do saldo, nada para a margem.
+        Assert.Equal(new[] { ("Ana Exemplo", 675m), ("Bruno Teste", 225m) }, partes.Select(p => (p.Nome, p.Valor)));
+        Assert.Equal(900m, partes.Sum(p => p.Valor));
     }
 
     [Fact]
-    public void Reserva_e_truncada_no_centavo_e_nunca_passa_do_valor()
+    public void Centavos_da_reserva_tambem_vao_para_os_participantes()
     {
         var concurso = Encerrado();
         concurso.Premio = 1_234.57m;
@@ -56,7 +59,9 @@ public class FundoReservaTests
 
         var partes = ConcursoService.CalcularReserva(concurso, 100.01m);
 
-        Assert.Equal(new[] { 60.00m, 20.00m }, partes.Select(p => p.Valor));
+        // 75,0075 e 25,0025: o centavo que sobra vai para a maior fração (Ana).
+        Assert.Equal(new[] { 75.01m, 25.00m }, partes.Select(p => p.Valor));
+        Assert.Equal(100.01m, partes.Sum(p => p.Valor));
         Assert.Empty(ConcursoService.CalcularReserva(concurso, 0m));
         Assert.Empty(ConcursoService.CalcularReserva(new Concurso(), 100m));
     }
@@ -168,9 +173,9 @@ public class FundoReservaRepositorioTests
         var distribuicao = Distribuir(concurso, 100m, "Honorários do contador");
 
         Assert.Equal(2, distribuicao.Participantes);
-        Assert.Equal(720m, distribuicao.Total);
-        Assert.Equal(540m, Saldo("Ana Exemplo") - anaAntes);
-        Assert.Equal(180m, Saldo("Bruno Teste") - brunoAntes);
+        Assert.Equal(900m, distribuicao.Total);
+        Assert.Equal(675m, Saldo("Ana Exemplo") - anaAntes);
+        Assert.Equal(225m, Saldo("Bruno Teste") - brunoAntes);
         Assert.Equal(distribuicao, Carteiras(r => r.ObterDistribuicaoReserva(Id)));
 
         var ana = Carteiras(r => r.ListarSaldos()).Single(s => s.Nome == "Ana Exemplo").ParticipanteId;
@@ -181,10 +186,10 @@ public class FundoReservaRepositorioTests
         Assert.False(credito.Manual);
 
         var registro = Registros(AcaoAdmin.DistribuirReserva).Single();
-        Assert.Equal(720m, registro.Valor);
+        Assert.Equal(900m, registro.Valor);
         Assert.Equal(Id, registro.ConcursoSlug);
-        Assert.Equal("Fundo de R$ 1.000,00, despesas de R$ 100,00 (Honorários do contador). 2 participantes: Ana Exemplo R$ 540,00; " +
-            "Bruno Teste R$ 180,00. R$ 180,00 ficam com o administrador (parte da margem e centavos do arredondamento)",
+        Assert.Equal("Fundo de R$ 1.000,00, despesas de R$ 100,00 (Honorários do contador). 2 participantes: Ana Exemplo R$ 675,00; " +
+            "Bruno Teste R$ 225,00",
             registro.Detalhe!.Replace('\u00a0', ' '));
     }
 
@@ -202,9 +207,22 @@ public class FundoReservaRepositorioTests
         var deNovo = Assert.Throws<InvalidOperationException>(() => Distribuir(concurso, 0m, null));
         Assert.Contains("já foi distribuído", deNovo.Message);
         Assert.Single(Registros(AcaoAdmin.DistribuirReserva));
-        Assert.Equal("Fundo de R$ 1.000,00, sem despesas. 2 participantes: Ana Exemplo R$ 600,00; Bruno Teste R$ 200,00. " +
-            "R$ 200,00 ficam com o administrador (parte da margem e centavos do arredondamento)",
+        Assert.Equal("Fundo de R$ 1.000,00, sem despesas. 2 participantes: Ana Exemplo R$ 750,00; Bruno Teste R$ 250,00",
             Registros(AcaoAdmin.DistribuirReserva).Single().Detalhe!.Replace('\u00a0', ' '));
+    }
+
+    [Fact]
+    public void Distribuir_menos_que_o_saldo_do_fundo_e_recusado()
+    {
+        EncerradoComPremio();
+
+        // R$ 100 ficariam sem dono: o fundo não é do Administrador.
+        var erro = Assert.Throws<InvalidOperationException>(() => Carteiras(r => r.DistribuirReserva(Id,
+            new Dictionary<string, decimal> { ["Ana Exemplo"] = 600m, ["Bruno Teste"] = 200m }, 1_000m, 100m, "Imposto")));
+
+        Assert.Contains("não usa todo o saldo do fundo de reserva", erro.Message);
+        Assert.Null(Carteiras(r => r.ObterDistribuicaoReserva(Id)));
+        Assert.Empty(Registros(AcaoAdmin.DistribuirReserva));
     }
 
     [Fact]
@@ -232,7 +250,7 @@ public class FundoReservaRepositorioTests
 
         Assert.Equal(2, Carteiras(r => r.DesfazerReserva(Id)));
         Assert.Null(Carteiras(r => r.ObterDistribuicaoReserva(Id)));
-        Assert.Equal("2 lançamentos de fundo de reserva retirados das carteiras: Ana Exemplo R$ 600,00; Bruno Teste R$ 200,00",
+        Assert.Equal("2 lançamentos de fundo de reserva retirados das carteiras: Ana Exemplo R$ 750,00; Bruno Teste R$ 250,00",
             Registros(AcaoAdmin.DesfazerReserva).Single().Detalhe!.Replace('\u00a0', ' '));
 
         Assert.Equal(2, Carteiras(r => r.DesfazerPremios(Id)));
@@ -245,7 +263,7 @@ public class FundoReservaRepositorioTests
         var concurso = EncerradoComPremio();
         Distribuir(concurso, 0m, null);
 
-        // Bruno gastou o prêmio e o fundo (R$ 1.700 + R$ 200): tirar o fundo deixaria a carteira negativa.
+        // Bruno gastou quase todo o prêmio e o fundo (R$ 1.700 + R$ 250): tirar o fundo deixaria a carteira negativa.
         var bruno = Carteiras(r => r.ListarSaldos()).Single(s => s.Nome == "Bruno Teste").ParticipanteId;
         Carteiras(r => { r.LancarManual(bruno, new DateTime(2026, 11, 20, 10, 0, 0), "Saque", -1_850m); return 0; });
 

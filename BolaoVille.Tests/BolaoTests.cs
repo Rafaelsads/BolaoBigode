@@ -109,7 +109,7 @@ public class BolaoTests
     }
 
     [Fact]
-    public void Saldos_do_concurso_anterior_saem_do_premio_estimado_truncado_no_centavo()
+    public void Premio_dos_participantes_e_dividido_em_centavos_sem_sobra()
     {
         var anterior = new Concurso
         {
@@ -125,11 +125,12 @@ public class BolaoTests
 
         var saldos = ConcursoService.CalcularPremios(anterior);
 
-        // 85% de R$ 100 dividido 1/3 e 2/3: 28,333... e 56,666... → truncados.
+        // 85% de R$ 100 dividido 1/3 e 2/3: 28,333... e 56,666...; o centavo
+        // que sobra vai para a maior fração (Ana), e a soma é exatamente R$ 85.
         Assert.Equal(new[] { "Ana", "Bruno" }, saldos.Select(s => s.Nome));
-        Assert.Equal(56.66m, saldos[0].Valor);
+        Assert.Equal(56.67m, saldos[0].Valor);
         Assert.Equal(28.33m, saldos[1].Valor);
-        Assert.True(saldos.Sum(s => s.Valor) <= anterior.PremioParticipantes);
+        Assert.Equal(anterior.PremioParticipantes, saldos.Sum(s => s.Valor));
     }
 
     [Fact]

@@ -66,6 +66,7 @@ namespace BolaoVille.Data
             PremiosPorFaixa(zip);
             Carteira(zip);
             Alteracoes(zip);
+            AceitesRegras(zip);
             Comprovantes(zip);
         }
 
@@ -92,6 +93,7 @@ namespace BolaoVille.Data
                 - premios-por-faixa.csv: o valor do prêmio de cada faixa, informado depois do sorteio.
                 - carteira.csv: as entradas e saídas das carteiras dos participantes.
                 - alteracoes.csv: o registro de alterações (o que mudou, quando e o IP de quem alterou).
+                - aceites-das-regras.csv: quem aceitou as regras no site, qual versão e quando.
                 - comprovantes.csv e a pasta comprovantes: os PDFs da Caixa, uma pasta por concurso.
                 """;
 
@@ -196,6 +198,14 @@ namespace BolaoVille.Data
                         Inteiro(l.Id), Texto(l.Participante), Hora(l.Data), Texto(TiposLancamento.Nome(l.Tipo)), Texto(l.Descricao),
                         Texto(l.Concurso), Valor(l.Valor), Momento(l.CriadoEm)
                     }));
+
+        private void AceitesRegras(ZipArchive zip) =>
+            GravarCsv(zip, "aceites-das-regras.csv",
+                new[] { "Id", "Nome", "Versão", "Aceito em", "Declarou 18 anos ou mais" },
+                _db.AceitesRegras.AsNoTracking()
+                    .OrderBy(a => a.AceitoEm).ThenBy(a => a.Id)
+                    .AsEnumerable()
+                    .Select(a => new[] { Inteiro(a.Id), Texto(a.Nome), Texto(a.Versao), Momento(a.AceitoEm), SimNao(a.DeclarouMaioridade) }));
 
         private void Alteracoes(ZipArchive zip) =>
             GravarCsv(zip, "alteracoes.csv",

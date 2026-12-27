@@ -109,8 +109,7 @@ railway tcp-proxy delete ID_DO_PROXY --service Postgres --yes
   Caixa (`servicebus2.caixa.gov.br`), ao iniciar e a cada 30 minutos, com o
   rateio dos prêmios e o próximo concurso. A reserva é a
   [loterias-api](https://github.com/guto-alves/loterias-api), que também
-  entrega todos os concursos de uma vez na primeira carga. O Jogo dos Animais
-  não é publicado pela Caixa e continua sendo incluído à mão. Para mudar o
+  entrega todos os concursos de uma vez na primeira carga. Para mudar o
   intervalo, crie a variável `ResultadosApi__IntervaloMinutos` (mínimo 5);
   `ResultadosApi__Habilitada=false` desliga a atualização.
 - **Trocar a senha do administrador**: altere `Admin__Senha` na aba
@@ -123,3 +122,20 @@ railway tcp-proxy delete ID_DO_PROXY --service Postgres --yes
   ```powershell
   docker run --rm -v "${PWD}:/dados" postgres:18-alpine pg_dump -Fc -d "COLE_AQUI_A_DATABASE_PUBLIC_URL" -f /dados/backup.dump
   ```
+
+### Limpeza do Jogo dos Animais e rollback
+
+A migração `RemoverJogoDosAnimais` apaga do banco, uma única vez, o histórico de
+sorteios dessa modalidade (tabelas `sorteios`, `rateios` e `proximos_concursos`).
+Se a produção voltar para uma versão anterior (Rollback no Railway ou revert), a
+versão antiga recarrega esses sorteios ao subir. Ao publicar de novo esta versão, a
+migração já consta como aplicada e não roda outra vez. Nesse caso, rode no banco:
+
+```sql
+DELETE FROM sorteios WHERE loteria = 'JogoDosAnimais';
+DELETE FROM rateios WHERE loteria = 'JogoDosAnimais';
+DELETE FROM proximos_concursos WHERE loteria = 'JogoDosAnimais';
+```
+
+Antes do primeiro deploy desta versão, confira que nenhum concurso usa a modalidade:
+`SELECT count(*) FROM concursos WHERE loteria = 'JogoDosAnimais';` deve dar 0.

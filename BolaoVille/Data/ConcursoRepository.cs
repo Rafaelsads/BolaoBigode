@@ -319,7 +319,7 @@ namespace BolaoVille.Data
             Comparar("Modalidade", atual.Loteria, novo.Loteria, NomeLoteria);
             Comparar("Nº do concurso", atual.NumeroConcurso, novo.NumeroConcurso, n => n?.ToString(Cultura) ?? "—");
             Comparar("Data do sorteio", atual.DataSorteio, novo.DataSorteio, Dia);
-            Comparar("Situação", atual.Situacao, novo.Situacao, s => s.ToString());
+            Comparar("Situação", atual.Situacao, novo.Situacao, NomeSituacao);
             Comparar("Prêmio", atual.Premio, novo.Premio, Reais);
             Comparar("Valor do jogo", atual.ValorPorJogo, novo.ValorPorJogo, Reais);
             Comparar("Apostas efetivadas", atual.ApostasEfetivadas, novo.ApostasEfetivadas, n => n.ToString(Cultura));
@@ -332,7 +332,7 @@ namespace BolaoVille.Data
 
         private static string DescreverConcurso(ConcursoEntidade c) =>
             $"{NomeLoteria(c.Loteria)}{(c.NumeroConcurso is int numero ? $" nº {numero}" : "")}, sorteio {Dia(c.DataSorteio)}, " +
-            $"situação {c.Situacao}, prêmio {Reais(c.Premio)}, jogo {Reais(c.ValorPorJogo)}, " +
+            $"situação {NomeSituacao(c.Situacao)}, prêmio {Reais(c.Premio)}, jogo {Reais(c.ValorPorJogo)}, " +
             $"administrador {Percentual(c.PercentualAdministrador)}, reserva {Percentual(c.PercentualReserva)}";
 
         public void Excluir(string id)
@@ -366,9 +366,9 @@ namespace BolaoVille.Data
                     valor: apostado,
                     detalhe: concurso.LancaNaCarteira
                         ? $"{Quantos(participantes, "participante")}, apostado {Reais(apostado)} (voltou para as carteiras), " +
-                            $"{Quantos(comprovantes, "comprovante")}, situação {concurso.Situacao}"
+                            $"{Quantos(comprovantes, "comprovante")}, situação {NomeSituacao(concurso.Situacao)}"
                         : $"{Quantos(participantes, "participante")}, apostado {Reais(apostado)}, {Quantos(pix, "PIX", "PIX")}, " +
-                            $"{Quantos(comprovantes, "comprovante")}, situação {concurso.Situacao}");
+                            $"{Quantos(comprovantes, "comprovante")}, situação {NomeSituacao(concurso.Situacao)}");
                 _db.SaveChanges();
             });
         }
@@ -910,7 +910,11 @@ namespace BolaoVille.Data
             CriadoEm = e.CriadoEm,
             AtualizadoEm = e.AtualizadoEm,
             LancaNaCarteira = e.LancaNaCarteira,
+            // Ordem estável (nome normalizado, depois Id): o desempate dos centavos no
+            // Rateio depende da ordem, e o banco não garante a ordem das apostas.
             Participantes = e.Apostas
+                .OrderBy(a => a.Participante?.NomeNormalizado ?? "", StringComparer.Ordinal)
+                .ThenBy(a => a.Id)
                 .Select(a => new ParticipanteConcurso
                 {
                     Nome = a.Participante?.Nome,

@@ -2,8 +2,9 @@
     ViewData["Title"] = "Contrato de participação";
     ViewData["Subtitulo"] = "As regras e condições para participar do bolão.";
 
-    // Data da versão em vigor: atualize sempre que mudar o texto.
-    const string atualizadoEm = "12 de dezembro de 2026";
+    // Versão em vigor (é a gravada no aceite de cada participante): ao mudar o
+    // texto, atualize VersaoRegras (Domain/Bolao/VersaoRegras.cs).
+    var atualizadoEm = VersaoRegras.DataPorExtenso;
 
     // Texto do contrato. Para alterar uma cláusula, edite apenas esta lista:
     // a numeração dos itens (1.1, 1.2...) e os links (#clausula-1) saem dela.
@@ -14,22 +15,23 @@
         ("Objeto e adesão", "bi-file-earmark-check", new[]
         {
             "Este contrato estabelece as regras e condições de participação no bolão organizado e administrado por Rafael Sant Anna, doravante denominado Administrador, e publicado no site BolãoVille.",
-            "É participante toda pessoa que realizar um aporte, isto é, uma contribuição em dinheiro, para um concurso do bolão.",
-            "A realização do aporte implica a leitura e a aceitação integral destes termos."
+            "É participante toda pessoa que enviar um valor em dinheiro para apostar em um concurso do bolão. O valor enviado é o valor apostado pelo participante, sem taxa ou desconto.",
+            "Só podem participar pessoas com 18 (dezoito) anos ou mais.",
+            "Antes de enviar o valor, o participante registra no site o aceite destes termos, com o seu nome, a versão aceita e a data e a hora do aceite. O envio do valor também implica a leitura e a aceitação integral destes termos, na versão em vigor."
         }),
-        ("Forma de contribuição", "bi-qr-code", new[]
+        ("Envio do valor apostado", "bi-qr-code", new[]
         {
-            "As contribuições devem ser realizadas via PIX, para a chave informada no site.",
-            "O PIX registra o valor, o nome e o horário de cada contribuição, o que permite controlar os aportes de cada participante e dá transparência ao processo.",
+            "O valor apostado deve ser enviado via PIX, para a chave informada no site.",
+            "O PIX registra o valor, o nome e o horário de cada envio, o que permite controlar o valor apostado por cada participante e dá transparência ao processo.",
             "Em caráter excepcional, outras formas de pagamento poderão ser aceitas, mediante análise e aprovação do Administrador."
         }),
-        ("Limite de aporte", "bi-wallet2", new[]
+        ("Limite por participante", "bi-wallet2", new[]
         {
-            "O valor máximo permitido por participante é de R$ 400,00 (quatrocentos reais) em cada concurso, exceto para o Administrador."
+            "O valor apostado por participante é de no máximo R$ 400,00 (quatrocentos reais) em cada concurso, exceto para o Administrador."
         }),
         ("Conversão em jogos", "bi-arrow-repeat", new[]
         {
-            "Todo o valor arrecadado será convertido em apostas.",
+            "Todo o valor arrecadado, isto é, a soma dos valores apostados pelos participantes, será convertido em jogos.",
             "Os jogos são gerados automaticamente, por meio de processo eletrônico."
         }),
         ("Falhas ou eventos adversos", "bi-exclamation-triangle", new[]
@@ -39,26 +41,27 @@
         ("Divisão do prêmio", "bi-pie-chart", new[]
         {
             "Em caso de premiação, o valor total do prêmio será dividido da seguinte forma: 85% (oitenta e cinco por cento) para os participantes; 10% (dez por cento) para o fundo de reserva, nos termos da cláusula 7; e 5% (cinco por cento) para o Administrador, nos termos da cláusula 8.",
-            "A parte de cada participante é proporcional ao valor que ele aportou, calculada sobre o total apostado no concurso, incluída a margem de que trata a cláusula 9."
+            "A parte de cada participante é proporcional ao seu valor apostado, calculada sobre o total apostado no concurso, incluída a margem de que trata a cláusula 9.",
+            "A divisão é feita em centavos. Os centavos que sobrarem da divisão são distribuídos entre os participantes, um a um, a quem tiver a maior fração."
         }),
         ("Fundo de reserva", "bi-shield-check", new[]
         {
-            "O fundo de reserva corresponde a 10% (dez por cento) do valor total do prêmio e destina-se a custos inesperados relacionados ao prêmio, como impostos, honorários, processos e reclamações.",
-            "Quitadas as despesas e encerrado o prazo para reclamações previsto na cláusula 14, o saldo remanescente do fundo será somado à parte dos participantes e distribuído na mesma proporção da cláusula 6.2."
+            "O fundo de reserva corresponde a 10% (dez por cento) do valor total do prêmio e destina-se a custos inesperados relacionados ao prêmio, como impostos, honorários, processos e reclamações. O fundo de reserva não pertence ao Administrador.",
+            "Quitadas as despesas e encerrado o prazo para reclamações previsto na cláusula 14, o saldo remanescente do fundo será distribuído somente aos participantes, na proporção do valor apostado por cada um. A margem de que trata a cláusula 9 não participa dessa distribuição."
         }),
         ("Administrador", "bi-person-badge", new[]
         {
             "Em caso de premiação, 5% (cinco por cento) do valor total do prêmio pertencem ao Administrador, como remuneração pela organização do bolão.",
-            "O Administrador poderá participar também como jogador. Nesse caso, recebe a parte correspondente ao seu aporte, sem prejuízo do percentual de 5% (cinco por cento) previsto no item anterior."
+            "O Administrador poderá participar também como jogador. Nesse caso, recebe a parte correspondente ao seu valor apostado, sem prejuízo do percentual de 5% (cinco por cento) previsto no item anterior."
         }),
         ("Margem", "bi-plus-slash-minus", new[]
         {
             "A margem é o valor antecipado pelo Administrador nas apostas do concurso e fica disponível para ser assumida pelos participantes.",
-            "A parte da margem que não tiver sido assumida por participantes até o momento do sorteio, bem como a parte do prêmio que lhe corresponder, será destinada ao Administrador."
+            "A parte da margem que não tiver sido assumida por participantes até o momento do sorteio é a aposta do Administrador, e a parte do prêmio que lhe corresponder será destinada a ele. A margem não recebe parte do fundo de reserva."
         }),
         ("Previsão do prêmio", "bi-graph-up", new[]
         {
-            "O prêmio estimado exibido no site considera o aporte de todos os participantes e serve apenas como referência.",
+            "O prêmio estimado exibido no site considera o valor apostado por todos os participantes e serve apenas como referência.",
             "A estimativa não garante nem serve de base para o valor real, que depende do prêmio efetivamente pago pela Caixa."
         }),
         ("Premiação máxima", "bi-trophy", new[]
@@ -70,7 +73,7 @@
         {
             "Os dados, relatórios e comprovantes de cada concurso ficam disponíveis no site para conferência dos participantes. Os acessos (login e senha) às contas utilizadas nas apostas poderão ser apresentados a qualquer participante que os solicitar ao Administrador.",
             "Cabe a cada participante acompanhar e conferir os valores e percentuais pagos e comunicar ao Administrador qualquer inconsistência.",
-            "Ao participar, o participante autoriza a publicação, no site, do seu nome e do valor aportado, para fins de transparência. Números de documentos e dados bancários não são publicados."
+            "Ao participar, o participante autoriza a publicação, no site, do seu nome e do seu valor apostado, para fins de transparência. Números de documentos e dados bancários não são publicados."
         }),
         ("Auditoria e revisão de dados", "bi-search", new[]
         {
@@ -94,19 +97,21 @@
         @* Na impressão o cabeçalho da página some; este título o substitui. *@
         <h1 class="h3 d-none d-print-block mb-3">Contrato de participação</h1>
         <p class="bb-contrato__preambulo">
-            Este contrato reúne as regras do bolão: como contribuir, como o valor arrecadado
-            vira jogos e como o prêmio é dividido. Ao fazer o seu aporte, você concorda com
-            os termos abaixo.
+            Este contrato reúne as regras do bolão: como enviar o valor apostado, como o valor arrecadado
+            vira jogos e como o prêmio é dividido. Ao enviar o seu valor, você concorda com
+            os termos abaixo. Há também um <a asp-action="Regras">resumo em linguagem simples, com exemplo</a>.
         </p>
 
         <section class="bb-contrato__resumo" aria-labelledby="resumoTitulo">
             <p class="bb-contrato__resumo-titulo" id="resumoTitulo">Em resumo</p>
             <ul class="bb-contrato__destaques">
                 <li><strong>85%</strong> do prêmio para os participantes</li>
-                <li><strong>10%</strong> de fundo de reserva; a sobra volta aos participantes</li>
-                <li><strong>5%</strong> do prêmio para o Administrador</li>
-                <li>Até <strong>R$ 400</strong> por participante em cada concurso</li>
-                <li>Contribuições via <strong>PIX</strong></li>
+                <li><strong>10%</strong> de fundo de reserva, que não é do Administrador; a sobra volta aos participantes</li>
+                <li><strong>5%</strong> do prêmio para o Administrador, só se houver prêmio</li>
+                <li>Valor enviado = valor apostado, sem taxa</li>
+                <li>Até <strong>R$ 400</strong> apostados por participante em cada concurso</li>
+                <li>Só para maiores de <strong>18 anos</strong></li>
+                <li>Valor apostado enviado via <strong>PIX</strong></li>
                 <li><strong>30 dias</strong> para reclamações após o sorteio</li>
             </ul>
             <p class="bb-hint mb-0">O resumo ajuda na leitura, mas o que vale são as cláusulas abaixo.</p>
@@ -142,12 +147,12 @@
         </ol>
 
         <div class="bb-contrato__fecho">
-            <p>Ao realizar o aporte, o participante declara ter lido e concordado com todos os termos deste contrato, comprometendo-se a cumpri-los integralmente.</p>
+            <p>Ao registrar o aceite ou enviar o valor, o participante declara ter lido e concordado com todos os termos deste contrato, comprometendo-se a cumpri-los integralmente.</p>
             <div class="bb-contrato__assinatura">
                 <span class="bb-contrato__linha" aria-hidden="true"></span>
                 <strong>Rafael Sant Anna</strong>
                 <span class="text-body-secondary">Administrador</span>
-                <span class="bb-hint mt-2">Joinville (SC) · versão de @atualizadoEm</span>
+                <span class="bb-hint mt-2">Joinville (SC) · versão de @atualizadoEm (@VersaoRegras.Atual)</span>
             </div>
         </div>
 

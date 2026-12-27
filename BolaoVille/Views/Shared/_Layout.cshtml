@@ -198,7 +198,9 @@
         </div>
         <div class="bb-footer__base">
             <span>&copy; @DateTime.Now.Year BolãoVille</span>
+            <a asp-controller="Home" asp-action="Regras">Regras</a>
             <a asp-controller="Home" asp-action="Contrato">Contrato de participação</a>
+            <a asp-controller="Home" asp-action="Privacy">Privacidade</a>
             @if (User.Identity?.IsAuthenticated == true)
             {
                 <span>Ambiente: <strong>@Ambiente.EnvironmentName</strong></span>

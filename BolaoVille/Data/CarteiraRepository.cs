@@ -764,8 +764,15 @@ namespace BolaoVille.Data
                     $"A distribuição ({Reais(total)}) passa do saldo do fundo de reserva ({Reais(fundo)} menos {Reais(despesas)} de despesas).");
             }
 
+            // O fundo não é do Administrador (cláusula 7): o saldo vai todo para os participantes.
+            if (total < fundo - despesas)
+            {
+                throw new InvalidOperationException(
+                    $"A distribuição ({Reais(total)}) não usa todo o saldo do fundo de reserva ({Reais(fundo - despesas)}): " +
+                    "o saldo vai inteiro para os participantes.");
+            }
+
             var cadastros = Cadastrados(porNormalizado.Keys);
-            var restante = fundo - despesas - total;
 
             var data = Creditar(concurso, TipoLancamento.ReservaConcurso,
                 Textos.Cortar($"Fundo de reserva do concurso {concurso.Titulo}", LancamentoCarteira.TamanhoDescricao),
@@ -773,8 +780,7 @@ namespace BolaoVille.Data
                 detalhe: $"Fundo de {Reais(fundo)}" +
                     (despesas > 0 ? $", despesas de {Reais(despesas)} ({descricaoDespesas?.Trim()})" : ", sem despesas") +
                     $". {Quantos(porNormalizado.Count, "participante")}: " +
-                    Valores(porNormalizado.Select(p => (cadastros[p.Key].Nome, p.Value))) +
-                    (restante > 0 ? $". {Reais(restante)} ficam com o administrador (parte da margem e centavos do arredondamento)" : string.Empty),
+                    Valores(porNormalizado.Select(p => (cadastros[p.Key].Nome, p.Value))),
                 jaLancado: $"O fundo de reserva de {concurso.Titulo} já foi distribuído.");
 
             return new DistribuicaoReserva(porNormalizado.Count, total, data);

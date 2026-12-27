@@ -150,6 +150,12 @@ namespace BolaoVille.Controllers
                 ModelState.AddModelError(nameof(modelo.PercentualReserva), "A soma dos percentuais do administrador e da reserva não pode passar de 100%.");
             }
 
+            // Valores que ainda existem no enum só para ler dados antigos (Jogo dos Animais) não são aceitos.
+            if (!CatalogoLoterias.Existe(modelo.Loteria))
+            {
+                ModelState.AddModelError(nameof(modelo.Loteria), "Escolha uma modalidade da lista.");
+            }
+
             // Os jogos vêm dos comprovantes: a modalidade não pode mudar depois deles.
             if (!modelo.Novo && modelo.Loteria != concurso.Loteria && concurso.Jogos.Count > 0)
             {

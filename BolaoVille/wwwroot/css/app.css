@@ -228,15 +228,6 @@
   --bb-lot-hero-bola-texto: #02612f;
 }
 
-/* Jogo dos Animais não é da Caixa: cor própria (verde-azulado). */
-.bb-lot-jogo-dos-animais {
-  --bb-lot: #0f766e;
-  --bb-lot-texto: #0f766e;
-  --bb-lot-bola: #0f766e;
-  --bb-lot-hero: #0f766e;
-  --bb-lot-hero-fim: #083f3b;
-}
-
 /* No tema escuro, só o texto na cor da modalidade precisa clarear. */
 [data-bs-theme="dark"] .bb-lot-mega-sena { --bb-lot-texto: #4ade80; }
 [data-bs-theme="dark"] .bb-lot-lotofacil { --bb-lot-texto: #e29ce1; }
@@ -244,7 +235,6 @@
 [data-bs-theme="dark"] .bb-lot-dupla-sena { --bb-lot-texto: #f0849a; }
 [data-bs-theme="dark"] .bb-lot-dia-de-sorte { --bb-lot-texto: #e3c021; }
 [data-bs-theme="dark"] .bb-lot-timemania { --bb-lot-texto: #fff200; }
-[data-bs-theme="dark"] .bb-lot-jogo-dos-animais { --bb-lot-texto: #2dd4bf; }
 
 [data-bs-theme="dark"],
 [data-bs-theme="dark"] .bb-lot {

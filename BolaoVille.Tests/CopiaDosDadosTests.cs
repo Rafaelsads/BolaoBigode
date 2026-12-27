@@ -87,7 +87,7 @@ public class CopiaDosDadosTests
             new[]
             {
                 "LEIA-ME.txt", "concursos.csv", "participantes.csv", "apostas.csv", "pix.csv", "jogos.csv", "fila.csv",
-                "premios-por-faixa.csv", "carteira.csv", "alteracoes.csv", "comprovantes.csv", pdfNaCopia
+                "premios-por-faixa.csv", "carteira.csv", "alteracoes.csv", "aceites-das-regras.csv", "comprovantes.csv", pdfNaCopia
             },
             zip.Entries.Select(e => e.FullName));
 
@@ -116,7 +116,8 @@ public class CopiaDosDadosTests
     {
         using var zip = Copia();
 
-        Assert.Equal(11, zip.Entries.Count);
+        Assert.Equal(12, zip.Entries.Count);
+        Assert.Equal(new[] { "Id;Nome;Versão;Aceito em;Declarou 18 anos ou mais" }, Linhas(zip, "aceites-das-regras.csv"));
         Assert.Equal(new[] { "Id;Nome;Administrador (isento do limite);Cadastrado em" }, Linhas(zip, "participantes.csv"));
     }
 

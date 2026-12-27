@@ -12,6 +12,10 @@
         DuplaSena = 3,
         DiaDeSorte = 4,
         Quina = 5,
+        /// <summary>
+        /// Modalidade removida do site. O valor fica só para o banco continuar
+        /// lendo registros antigos gravados com ele; não está no catálogo.
+        /// </summary>
         JogoDosAnimais = 6
     }
 }

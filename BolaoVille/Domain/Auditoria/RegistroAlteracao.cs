@@ -31,7 +31,8 @@ namespace BolaoVille.Domain.Auditoria
         DesfazerReserva = 19,
         EntradaAdmin = 20,
         SenhaIncorreta = 21,
-        VincularParticipantes = 22
+        VincularParticipantes = 22,
+        ExcluirAceite = 23
     }
 
     public static class AcoesAdmin
@@ -56,11 +57,12 @@ namespace BolaoVille.Domain.Auditoria
             AcaoAdmin.ExcluirLancamento => "Lançamento manual excluído",
             AcaoAdmin.RenomearParticipante => "Participante renomeado",
             AcaoAdmin.UnificarParticipantes => "Cadastros unificados",
-            AcaoAdmin.DefinirAdministrador => "Isenção do limite de aporte",
+            AcaoAdmin.DefinirAdministrador => "Isenção do limite por concurso",
             AcaoAdmin.DistribuirReserva => "Fundo de reserva distribuído",
             AcaoAdmin.DesfazerReserva => "Distribuição do fundo de reserva desfeita",
             AcaoAdmin.EntradaAdmin => "Entrada na administração",
             AcaoAdmin.SenhaIncorreta => "Senha incorreta no login",
+            AcaoAdmin.ExcluirAceite => "Aceite das regras excluído",
             _ => acao.ToString()
         };
 
@@ -78,6 +80,7 @@ namespace BolaoVille.Domain.Auditoria
             AcaoAdmin.EnviarComprovante or AcaoAdmin.ExcluirComprovante => "bi-file-earmark-pdf",
             AcaoAdmin.EntradaAdmin => "bi-box-arrow-in-right",
             AcaoAdmin.SenhaIncorreta => "bi-shield-exclamation",
+            AcaoAdmin.ExcluirAceite => "bi-file-earmark-check",
             _ => "bi-pencil"
         };
 
@@ -85,7 +88,7 @@ namespace BolaoVille.Domain.Auditoria
         public static bool Remove(AcaoAdmin acao) =>
             acao is AcaoAdmin.ExcluirConcurso or AcaoAdmin.ExcluirPix or AcaoAdmin.RemoverParticipante
                 or AcaoAdmin.ExcluirComprovante or AcaoAdmin.DesfazerPremio or AcaoAdmin.ExcluirLancamento
-                or AcaoAdmin.DesfazerReserva or AcaoAdmin.SenhaIncorreta;
+                or AcaoAdmin.DesfazerReserva or AcaoAdmin.SenhaIncorreta or AcaoAdmin.ExcluirAceite;
     }
 
     /// <summary>

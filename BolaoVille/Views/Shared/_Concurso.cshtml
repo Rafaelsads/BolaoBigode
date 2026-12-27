@@ -36,9 +36,9 @@
         @if (c.Margem > 0)
         {
             <article class="bb-kpi bb-kpi--atencao">
-                <p class="bb-kpi__topo"><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Margem</span></p>
+                <p class="bb-kpi__topo"><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Aposta do Adm (margem)</span></p>
                 <p class="bb-kpi__valor">@Moeda(c.Margem)</p>
-                <p class="bb-kpi__detalhe">Jogos a mais pagos pelo administrador, além do arrecadado</p>
+                <p class="bb-kpi__detalhe">Jogos a mais pagos pelo Adm, além do arrecadado; concorrem como aposta dele</p>
             </article>
         }
         else
@@ -134,11 +134,13 @@ else if (!string.IsNullOrEmpty(Model.ErroConferencia))
             </div>
             <div class="col-md-4">
                 <span class="bb-divisao__marca bb-divisao__parte--reserva" aria-hidden="true"></span>
-                <strong>@Pct(c.PercentualReserva) fundo de reserva</strong> · @Moeda(c.PremioReserva)
+                <strong>@Pct(c.PercentualReserva) fundo de reserva</strong> · @Moeda(c.PremioReserva)<br />
+                <span class="text-body-secondary">Para custos com o prêmio. Não é do Adm: a sobra volta aos participantes.</span>
             </div>
             <div class="col-md-4">
                 <span class="bb-divisao__marca bb-divisao__parte--admin" aria-hidden="true"></span>
-                <strong>@Pct(c.PercentualAdministrador) administrador</strong> · @Moeda(c.PremioAdministrador)
+                <strong>@Pct(c.PercentualAdministrador) para o Adm</strong> · @Moeda(c.PremioAdministrador)<br />
+                <span class="text-body-secondary">Pela organização, só se houver prêmio.</span>
             </div>
         </div>
     </div>
@@ -199,7 +201,7 @@ else if (!string.IsNullOrEmpty(Model.ErroConferencia))
                         @if (c.Margem > 0)
                         {
                             <tr class="text-body-secondary">
-                                <th scope="row" class="fw-normal fst-italic">Margem</th>
+                                <th scope="row" class="fw-normal fst-italic">Aposta do Adm (margem)</th>
                                 <td class="text-end">@Moeda(c.Margem)</td>
                                 <td class="text-end">@Pct(c.PercentualMargem)</td>
                                 <td class="text-end">@Moeda(c.PremioMargem)</td>

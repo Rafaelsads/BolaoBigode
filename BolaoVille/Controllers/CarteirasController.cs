@@ -495,10 +495,7 @@ namespace BolaoVille.Controllers
                 var valor = fundo - gasto;
                 var partes = ConcursoService.CalcularReserva(concurso, valor);
                 var distribuicao = _carteiras.DistribuirReserva(concurso.Id, partes.ToDictionary(p => p.Nome, p => p.Valor), fundo, gasto, descricao);
-                var restante = valor - distribuicao.Total;
-
-                TempData["Mensagem"] = $"Fundo de reserva distribuído na carteira de {distribuicao.Participantes} participante(s), total de {distribuicao.Total:C}."
-                    + (restante > 0 ? $" {restante:C} fica com o administrador (parte da margem e centavos do arredondamento)." : string.Empty);
+                TempData["Mensagem"] = $"Fundo de reserva distribuído na carteira de {distribuicao.Participantes} participante(s), total de {distribuicao.Total:C}.";
             }
             catch (InvalidOperationException ex)
             {

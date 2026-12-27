@@ -1,0 +1,178 @@
+@model BolaoVille.ViewModels.RegrasViewModel
+@{
+    ViewData["Title"] = "Regras do bolão";
+    ViewData["Subtitulo"] = "Em linguagem simples, com um exemplo. Leia e aceite antes de enviar o seu valor.";
+    var cultura = Brasil.Cultura;
+    var ex = Model.Exemplo;
+    string Moeda(decimal valor) => valor.ToString("C", cultura);
+    string Pct(decimal valor) => (valor / 100m).ToString("0.##%", cultura);
+}
+
+<section class="bb-card bb-contrato">
+    <div class="bb-card__body">
+        <p class="bb-hint">Versão de @VersaoRegras.DataPorExtenso (@VersaoRegras.Atual).</p>
+
+        <h2 class="bb-section__titulo">
+            <i class="bi bi-list-ol" aria-hidden="true"></i>
+            Como funciona
+        </h2>
+        <ol class="bb-passos">
+            <li>Você lê estas regras e registra o seu aceite no fim da página.</li>
+            <li>Pede a chave PIX no WhatsApp e envia o valor que quer apostar. <strong>O valor enviado é o seu valor apostado</strong>: não há taxa nem desconto.</li>
+            <li>Seu nome e o seu valor apostado entram na planilha do concurso, publicada aqui no site.</li>
+            <li>Todo o valor apostado vira jogos na Caixa. Os jogos e os comprovantes ficam publicados.</li>
+            <li>Se o bolão ganhar, o prêmio é dividido como explicado abaixo. Se não ganhar, ninguém recebe nada, nem o Adm.</li>
+        </ol>
+
+        <h2 class="bb-section__titulo mt-4">
+            <i class="bi bi-pie-chart" aria-hidden="true"></i>
+            Como o prêmio é dividido
+        </h2>
+        <ul>
+            <li>
+                <strong>@Pct(ex.PercentualParticipantes) para os participantes</strong>, na proporção do valor apostado por cada um.
+            </li>
+            <li>
+                <strong>@Pct(ex.PercentualReserva) para o fundo de reserva</strong>, que paga custos com o prêmio: impostos, contador,
+                advogado e reclamações. <strong>O fundo não é do Adm.</strong> O que não for gasto volta para os participantes,
+                na proporção do valor apostado, depois do prazo de 30 dias para reclamações.
+            </li>
+            <li>
+                <strong>@Pct(ex.PercentualAdministrador) para o Adm</strong>, pela organização do bolão. Combinado desde já e
+                só se houver prêmio.
+            </li>
+            <li>
+                <strong>Aposta do Adm:</strong> quando o Adm paga jogos além do valor arrecadado (a "margem"), essa parte concorre
+                como aposta dele e recebe a parte dela no prêmio, na mesma proporção dos participantes. A aposta do Adm não
+                recebe nada do fundo de reserva.
+            </li>
+            <li>
+                A divisão é feita em centavos. Os centavos que sobram da divisão vão para os participantes.
+            </li>
+        </ul>
+
+        <h2 class="bb-section__titulo mt-4">
+            <i class="bi bi-calculator" aria-hidden="true"></i>
+            Exemplo
+        </h2>
+        <p>
+            Você envia <strong>@Moeda(ex.ValorApostado)</strong>. O concurso arrecadou @Moeda(ex.TotalArrecadado) de todos os
+            participantes e o bolão recebeu <strong>@Moeda(ex.Premio)</strong> de prêmio.
+        </p>
+        <div class="table-responsive">
+            <table class="table bb-tabela mb-2">
+                <caption class="visually-hidden">Exemplo de divisão do prêmio</caption>
+                <tbody>
+                    <tr>
+                        <th scope="row">Seu valor apostado</th>
+                        <td>@Moeda(ex.ValorApostado) de @Moeda(ex.TotalArrecadado), ou @Pct(ex.ValorApostado * 100m / ex.TotalArrecadado) do total</td>
+                        <td class="text-end">@Moeda(ex.ValorApostado)</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Sua parte no prêmio</th>
+                        <td>@Pct(ex.PercentualParticipantes) do prêmio são @Moeda(ex.PremioDosParticipantes); a sua parte é @Pct(ex.ValorApostado * 100m / ex.TotalArrecadado) disso</td>
+                        <td class="text-end">@Moeda(ex.ParteNoPremio)</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Sua parte no fundo de reserva</th>
+                        <td>O fundo é de @Moeda(ex.FundoReserva). Se forem gastos @Moeda(ex.DespesasDoFundo), sobram @Moeda(ex.FundoReserva - ex.DespesasDoFundo); a sua parte é @Pct(ex.ValorApostado * 100m / ex.TotalArrecadado) disso</td>
+                        <td class="text-end">@Moeda(ex.ParteNoFundo)</td>
+                    </tr>
+                    <tr class="fw-semibold">
+                        <th scope="row">Você recebe</th>
+                        <td></td>
+                        <td class="text-end">@Moeda(ex.ParteNoPremio + ex.ParteNoFundo)</td>
+                    </tr>
+                    <tr class="text-body-secondary">
+                        <th scope="row" class="fw-normal">Parte do Adm</th>
+                        <td>@Pct(ex.PercentualAdministrador) do prêmio</td>
+                        <td class="text-end">@Moeda(ex.ParteDoAdministrador)</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="bb-hint">
+            O prêmio estimado que aparece no site é só uma referência e não é garantia de ganho. O valor dividido é o que a
+            Caixa efetivamente pagar ao bolão.
+        </p>
+
+        <h2 class="bb-section__titulo mt-4">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            Outras regras
+        </h2>
+        <ul>
+            <li>Só podem participar pessoas com 18 anos ou mais.</li>
+            <li>Cada participante pode apostar até R$ 400,00 por concurso (o Adm não tem esse limite).</li>
+            <li>Se uma falha impedir que o valor vire jogos, o valor não apostado é devolvido ou fica para um concurso futuro.</li>
+            <li>Você tem 30 dias, contados do sorteio, para contestar os valores do concurso. Depois disso, eles ficam aceitos.</li>
+            <li>Para dar transparência, o site publica o nome e o valor apostado de cada participante.</li>
+        </ul>
+        <p>
+            Estas regras resumem o <a asp-action="Contrato">contrato de participação</a>. Em caso de dúvida, vale o contrato.
+        </p>
+    </div>
+</section>
+
+<section class="bb-card mt-4" id="aceite" aria-labelledby="aceiteTitulo">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo" id="aceiteTitulo">
+            <i class="bi bi-check2-square" aria-hidden="true"></i>
+            Aceite das regras
+        </h2>
+    </div>
+    <div class="bb-card__body">
+        @if (Model.Registrado is AceiteRegras registrado)
+        {
+            <div class="alert alert-success" role="status">
+                <p class="fw-semibold mb-1">Aceite registrado.</p>
+                <p class="mb-0">
+                    @registrado.Nome aceitou as regras da versão @registrado.Versao em
+                    @Brasil.DeUtc(registrado.AceitoEm).ToString("dd/MM/yyyy 'às' HH:mm", cultura) (horário de Brasília).
+                </p>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.Bolao?.WhatsApp))
+            {
+                <a class="btn btn-success" href="@Model.Bolao.WhatsAppPedirPixAposAceite(registrado.Nome, registrado.Versao)" target="_blank" rel="noopener">
+                    <i class="bi bi-whatsapp" aria-hidden="true"></i>
+                    Pedir a chave PIX no WhatsApp
+                </a>
+            }
+        }
+        else
+        {
+            <form asp-action="Regras" asp-fragment="aceite" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                <div class="mb-3">
+                    <label asp-for="Aceite.Nome" class="form-label"></label>
+                    <input asp-for="Aceite.Nome" class="form-control" autocomplete="name" />
+                    <span asp-validation-for="Aceite.Nome" class="text-danger small"></span>
+                </div>
+
+                <div class="form-check">
+                    <input asp-for="Aceite.MaiorDeIdade" class="form-check-input" />
+                    <label asp-for="Aceite.MaiorDeIdade" class="form-check-label"></label>
+                </div>
+                <span asp-validation-for="Aceite.MaiorDeIdade" class="text-danger small d-block"></span>
+
+                <div class="form-check mt-2">
+                    <input asp-for="Aceite.LiEAceito" class="form-check-input" />
+                    <label asp-for="Aceite.LiEAceito" class="form-check-label">
+                        Li e aceito as regras e o <a asp-action="Contrato" target="_blank">contrato de participação</a>
+                        (versão @VersaoRegras.Atual)
+                    </label>
+                </div>
+                <span asp-validation-for="Aceite.LiEAceito" class="text-danger small d-block"></span>
+
+                <button type="submit" class="btn btn-primary mt-3">
+                    <i class="bi bi-check2" aria-hidden="true"></i>
+                    Registrar meu aceite
+                </button>
+                <p class="bb-hint mt-3 mb-0">
+                    Guardamos o seu nome, a versão aceita e a data e hora do aceite, como prova do que foi combinado. Veja a
+                    <a asp-action="Privacy">página de privacidade</a>.
+                </p>
+            </form>
+        }
+    </div>
+</section>

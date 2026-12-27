@@ -1,11 +1,15 @@
 using BolaoVille.Data;
 using BolaoVille.Domain;
+using BolaoVille.Domain.Bolao;
 using BolaoVille.Domain.Loterias;
 using BolaoVille.Services.Bolao;
 using BolaoVille.ViewModels;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 
 namespace BolaoVille.Controllers
@@ -16,13 +20,19 @@ namespace BolaoVille.Controllers
         private readonly ConcursoService _servico;
         private readonly BolaoOptions _bolao;
         private readonly IResultadosOficiais _resultados;
+        private readonly IAceiteRegrasRepository _aceites;
 
-        public HomeController(IConcursoRepository concursos, ConcursoService servico, IOptions<BolaoOptions> bolao, IResultadosOficiais resultados)
+        /// <summary>Limite de envios do formulário de aceite por endereço IP (veja o Program.cs).</summary>
+        public const string PoliticaAceite = "aceite-regras";
+
+        public HomeController(IConcursoRepository concursos, ConcursoService servico, IOptions<BolaoOptions> bolao,
+            IResultadosOficiais resultados, IAceiteRegrasRepository aceites)
         {
             _concursos = concursos;
             _servico = servico;
             _bolao = bolao.Value;
             _resultados = resultados;
+            _aceites = aceites;
         }
 
         /// <summary>Tela de entrada: PIX para participar e o concurso atual.</summary>
@@ -53,6 +63,51 @@ namespace BolaoVille.Controllers
             return View();
         }
 
+        /// <summary>Regras em linguagem simples, com exemplo numérico e o aceite.</summary>
+        [HttpGet]
+        public IActionResult Regras()
+        {
+            AceiteRegras registrado = null;
+
+            // A data vai em ticks (UTC): o TempData converteria um texto de data em DateTime com outro fuso.
+            if (TempData["AceiteNome"] is string nome && TempData["AceiteEm"] is string ticks
+                && long.TryParse(ticks, NumberStyles.None, CultureInfo.InvariantCulture, out var valor))
+            {
+                // O repositório sempre grava a versão em vigor.
+                registrado = new AceiteRegras(0, nome, VersaoRegras.Atual, new DateTime(valor, DateTimeKind.Utc));
+            }
+
+            return View(new RegrasViewModel { Bolao = _bolao, Registrado = registrado });
+        }
+
+        /// <summary>Registra o aceite da versão em vigor das regras (nome, versão e data).</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting(PoliticaAceite)]
+        public IActionResult Regras([Bind(Prefix = nameof(RegrasViewModel.Aceite))] AceiteRegrasForm aceite)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(new RegrasViewModel { Bolao = _bolao, Aceite = aceite ?? new AceiteRegrasForm() });
+            }
+
+            AceiteRegras registrado;
+
+            try
+            {
+                registrado = _aceites.Registrar(aceite.Nome, DateTime.UtcNow);
+            }
+            catch (ArgumentException ex)
+            {
+                ModelState.AddModelError($"{nameof(RegrasViewModel.Aceite)}.{nameof(AceiteRegrasForm.Nome)}", ex.Message);
+                return View(new RegrasViewModel { Bolao = _bolao, Aceite = aceite });
+            }
+
+            TempData["AceiteNome"] = registrado.Nome;
+            TempData["AceiteEm"] = registrado.AceitoEm.Ticks.ToString(CultureInfo.InvariantCulture);
+            return RedirectToAction(nameof(Regras), null, "aceite");
+        }
+
         public IActionResult Privacy()
         {
             return View();
@@ -75,9 +130,6 @@ namespace BolaoVille.Controllers
 
         public IActionResult JogoBase(int tipoConcurso) =>
             RedirectToActionPermanent(nameof(JogosController.Gerar), "Jogos", new { TipoConcurso = tipoConcurso });
-
-        public IActionResult JogoDosAnimais() =>
-            RedirectToActionPermanent(nameof(JogosController.Animais), "Jogos");
 
         public IActionResult ConfResultado() =>
             RedirectToActionPermanent(nameof(FerramentasController.ConferirResultado), "Ferramentas");

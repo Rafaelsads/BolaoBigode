@@ -1,10 +1,8 @@
 @model BolaoVille.ViewModels.JogoParametrosViewModel
 @{
-    var animais = Model.TipoConcurso == TipoConcurso.JogoDosAnimais;
-    var acao = animais ? "Animais" : "Gerar";
 }
 
-<form asp-controller="Jogos" asp-action="@acao" method="get" data-bb-processar class="bb-card">
+<form asp-controller="Jogos" asp-action="Gerar" method="get" data-bb-processar class="bb-card">
     <div class="bb-card__header">
         <h2 class="bb-card__titulo">
             <i class="bi bi-sliders" aria-hidden="true"></i>
@@ -30,14 +28,7 @@
                 <input asp-for="NumerosUsarNoJogoView" class="form-control"
                        placeholder="Ex.: 7,14,21" inputmode="numeric" autocomplete="off" />
                 <p class="bb-hint">
-                    @if (animais)
-                    {
-                        <text>Separados por vírgula. Se informados, só estes dígitos serão usados.</text>
-                    }
-                    else
-                    {
-                        <text>Separados por vírgula. Aparecerão em <strong>todos</strong> os jogos.</text>
-                    }
+                    Separados por vírgula. Aparecerão em <strong>todos</strong> os jogos.
                 </p>
                 <span asp-validation-for="NumerosUsarNoJogoView" class="text-danger small"></span>
             </div>
@@ -82,8 +73,8 @@
                 <i class="bi bi-play-fill" aria-hidden="true"></i>
                 Processar números
             </button>
-            <a class="btn btn-outline-secondary" asp-controller="Jogos" asp-action="@acao"
-               asp-route-TipoConcurso="@(animais ? null : (int?)Model.TipoConcurso)">
+            <a class="btn btn-outline-secondary" asp-controller="Jogos" asp-action="Gerar"
+               asp-route-TipoConcurso="@((int)Model.TipoConcurso)">
                 <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
                 Limpar
             </a>

@@ -242,11 +242,34 @@ namespace BolaoVille.Domain.Bolao
             Premio * PercentualRelativo(participante) / 100m;
 
         /// <summary>
-        /// Parte do participante em <paramref name="premio"/>, truncada no centavo
-        /// (a soma das partes nunca passa do prêmio): o valor pago na carteira.
+        /// Quanto de <paramref name="premio"/> vai para os participantes: o
+        /// percentual deles (cláusula 6.1) na proporção do total arrecadado sobre a
+        /// base do rateio (a parte da margem é da aposta do Adm, cláusula 9.2),
+        /// truncado no centavo.
         /// </summary>
+        public decimal PremioDosParticipantes(decimal premio)
+        {
+            var baseRateio = BaseRateio;
+            return baseRateio <= 0 || premio <= 0
+                ? 0
+                : TruncarNoCentavo(premio * PercentualParticipantes * TotalArrecadado / (100m * baseRateio));
+        }
+
+        /// <summary>
+        /// Parte de cada participante em <paramref name="premio"/>, na ordem de
+        /// <see cref="Participantes"/>: <see cref="PremioDosParticipantes"/>
+        /// dividido pelo valor apostado (<see cref="Rateio.Dividir"/>). Os centavos
+        /// da divisão também vão para os participantes. É o valor pago na carteira.
+        /// </summary>
+        public IReadOnlyList<(ParticipanteConcurso Participante, decimal Valor)> PartesDoPremio(decimal premio)
+        {
+            var partes = Rateio.Dividir(PremioDosParticipantes(premio), Participantes.Select(p => p.ValorApostado).ToList());
+            return Participantes.Select((p, i) => (p, partes[i])).ToList();
+        }
+
+        /// <summary>Parte de <paramref name="participante"/> em <paramref name="premio"/> (veja <see cref="PartesDoPremio"/>).</summary>
         public decimal ParteDoPremio(ParticipanteConcurso participante, decimal premio) =>
-            TruncarNoCentavo(premio * PercentualRelativo(participante) / 100m);
+            PartesDoPremio(premio).FirstOrDefault(p => ReferenceEquals(p.Participante, participante)).Valor;
 
         /// <summary>
         /// Se o concurso aceita vincular participantes com o saldo da carteira: só

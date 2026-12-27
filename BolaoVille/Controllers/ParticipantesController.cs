@@ -21,10 +21,12 @@ namespace BolaoVille.Controllers
         private const string ChaveSugestao = "UnificarSugestao";
 
         private readonly IParticipanteRepository _participantes;
+        private readonly IAceiteRegrasRepository _aceites;
 
-        public ParticipantesController(IParticipanteRepository participantes)
+        public ParticipantesController(IParticipanteRepository participantes, IAceiteRegrasRepository aceites)
         {
             _participantes = participantes;
+            _aceites = aceites;
         }
 
         [HttpGet]
@@ -35,8 +37,33 @@ namespace BolaoVille.Controllers
             return View(new ParticipantesViewModel
             {
                 Participantes = participantes,
-                Duplicados = ParticipanteRepository.GruposDeDuplicados(participantes)
+                Duplicados = ParticipanteRepository.GruposDeDuplicados(participantes),
+                Aceites = _aceites.UltimoPorNome()
             });
+        }
+
+        /// <summary>Aceites das regras registrados no site, do mais recente para o mais antigo.</summary>
+        [HttpGet]
+        public IActionResult Aceites()
+        {
+            return View(_aceites.Listar());
+        }
+
+        /// <summary>Exclui um aceite (por exemplo, a pedido do titular dos dados).</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult ExcluirAceite(long id)
+        {
+            if (_aceites.Excluir(id))
+            {
+                TempData["Mensagem"] = "Aceite excluído.";
+            }
+            else
+            {
+                TempData["Erro"] = "Aceite não encontrado.";
+            }
+
+            return RedirectToAction(nameof(Aceites));
         }
 
         [HttpGet]
@@ -182,8 +209,8 @@ namespace BolaoVille.Controllers
                 TempData["Mensagem"] = !mudou
                     ? "Nada mudou."
                     : administrador
-                        ? "Cadastro marcado como do administrador: fica isento do limite de aporte por concurso."
-                        : "Cadastro desmarcado como do administrador: volta a valer o limite de aporte por concurso.";
+                        ? "Cadastro marcado como do administrador: fica isento do limite por concurso."
+                        : "Cadastro desmarcado como do administrador: volta a valer o limite por concurso.";
                 return RedirectToAction(nameof(Editar), null, new { id }, "limite");
             }
             catch (InvalidOperationException ex)

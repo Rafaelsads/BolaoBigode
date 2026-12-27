@@ -303,7 +303,7 @@ namespace BolaoVille.Data
                 _db.Registrar(_origem, AcaoAdmin.UnificarParticipantes, participante: nomes[manterId],
                     detalhe: $"{Quantos(removidos.Count, "cadastro juntado", "cadastros juntados")} a {nomes[manterId]}: {Lista(removidos)}. " +
                         $"Passaram {Quantos(apostas, "aposta")}, {Quantos(pix, "PIX", "PIX")} e {Quantos(lancamentos, "lançamento")} da carteira" +
-                        (passaAdministrador ? ", e a marcação de administrador (isento do limite de aporte)" : string.Empty));
+                        (passaAdministrador ? ", e a marcação de administrador (isento do limite por concurso)" : string.Empty));
                 _db.SaveChanges();
 
                 return new ResultadoUnificacao(nomes[manterId], removidos, apostas, pix, lancamentos);
@@ -323,8 +323,8 @@ namespace BolaoVille.Data
             participante.Administrador = administrador;
             _db.Registrar(_origem, AcaoAdmin.DefinirAdministrador, participante: participante.Nome,
                 detalhe: administrador
-                    ? "Marcado como administrador: isento do limite de aporte por concurso (cláusula 3 do contrato)"
-                    : "Desmarcado como administrador: volta a valer o limite de aporte por concurso (cláusula 3 do contrato)");
+                    ? "Marcado como administrador: isento do limite por concurso (cláusula 3 do contrato)"
+                    : "Desmarcado como administrador: volta a valer o limite por concurso (cláusula 3 do contrato)");
             _db.SaveChanges();
             return true;
         }

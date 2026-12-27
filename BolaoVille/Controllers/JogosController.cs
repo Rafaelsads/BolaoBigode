@@ -24,18 +24,15 @@ namespace BolaoVille.Controllers
         private const int MaximoJogosPorEnvio = 5000;
 
         private readonly GeradorJogos _gerador;
-        private readonly GeradorJogoDosAnimais _geradorAnimais;
         private readonly IConcursoRepository _concursos;
         private readonly ILogger<JogosController> _logger;
 
         public JogosController(
             GeradorJogos gerador,
-            GeradorJogoDosAnimais geradorAnimais,
             IConcursoRepository concursos,
             ILogger<JogosController> logger)
         {
             _gerador = gerador;
-            _geradorAnimais = geradorAnimais;
             _concursos = concursos;
             _logger = logger;
         }
@@ -44,11 +41,6 @@ namespace BolaoVille.Controllers
         public IActionResult Gerar(JogoParametrosViewModel parametros)
         {
             parametros ??= new JogoParametrosViewModel();
-
-            if (parametros.TipoConcurso == TipoConcurso.JogoDosAnimais)
-            {
-                return RedirectToAction(nameof(Animais));
-            }
 
             var tipoInvalido = ModelState.TryGetValue(nameof(parametros.TipoConcurso), out var tipoInformado)
                 && tipoInformado.Errors.Count > 0;
@@ -163,39 +155,6 @@ namespace BolaoVille.Controllers
 
             TempData["Mensagem"] = mensagem;
             return this.VoltarAoConcurso(concurso.Id, "jogos-fila");
-        }
-
-        [HttpGet]
-        public IActionResult Animais(JogoParametrosViewModel parametros)
-        {
-            parametros ??= new JogoParametrosViewModel();
-            parametros.TipoConcurso = TipoConcurso.JogoDosAnimais;
-
-            var modelo = new JogoAnimaisViewModel
-            {
-                Titulo = CatalogoLoterias.Obter(TipoConcurso.JogoDosAnimais).Nome,
-                Parametros = parametros
-            };
-
-            if (ModelState.IsValid)
-            {
-                Executar(() => modelo.Resultado = _geradorAnimais.Gerar(parametros.ParaJogosCaixa()), TipoConcurso.JogoDosAnimais);
-            }
-
-            var gerados = modelo.Milhares.Count;
-            var historico = modelo.Resultado.MilharHistorico.Count;
-            var mostrarGerados = parametros.Processar && ModelState.IsValid && gerados > 0;
-
-            modelo.Abas = new[]
-            {
-                new AbaNav("parametros", "Gerar números", "bi-sliders", ativa: !mostrarGerados),
-                new AbaNav("gerados", "Números gerados", "bi-grid-3x3-gap", ativa: mostrarGerados,
-                    contador: gerados > 0 ? gerados.ToString() : null),
-                new AbaNav("historico", "Histórico", "bi-clock-history",
-                    contador: historico > 0 ? historico.ToString() : null)
-            };
-
-            return View(modelo);
         }
 
         /// <summary>

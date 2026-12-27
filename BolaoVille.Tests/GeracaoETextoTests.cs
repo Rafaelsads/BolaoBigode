@@ -80,39 +80,6 @@ public class GeracaoETextoTests
     }
 
     [Fact]
-    public void Jogo_dos_animais_com_poucos_digitos_permitidos_nao_entra_em_loop()
-    {
-        // Antes: "Utilizar números" com menos de 4 dígitos travava a requisição.
-        var gerador = new GeradorJogoDosAnimais(Repositorio(), new Random(1));
-
-        var resultado = gerador.Gerar(new JogosCaixa
-        {
-            TipoConcurso = TipoConcurso.JogoDosAnimais,
-            NumerosUsarNoJogoView = "1,2"
-        });
-
-        Assert.Empty(resultado.Jogo.JogosDaSorte);
-    }
-
-    [Fact]
-    public void Jogo_dos_animais_gera_milhares_validas_e_ineditas()
-    {
-        var gerador = new GeradorJogoDosAnimais(Repositorio(), new Random(3));
-
-        var resultado = gerador.Gerar(new JogosCaixa { TipoConcurso = TipoConcurso.JogoDosAnimais });
-
-        Assert.NotEmpty(resultado.Jogo.JogosDaSorte);
-        Assert.NotEmpty(resultado.CentenaHistorico);
-        Assert.All(resultado.Jogo.JogosDaSorte, milhar =>
-        {
-            var digitos = milhar.Split(',').Select(int.Parse).ToList();
-            Assert.Equal(4, digitos.Count);
-            Assert.All(digitos, d => Assert.InRange(d, 0, 9));
-            Assert.DoesNotContain(milhar, resultado.MilharHistorico);
-        });
-    }
-
-    [Fact]
     public void Dupla_sena_intercala_os_dois_sorteios()
     {
         var linhas = Repositorio().ObterLinhas(TipoConcurso.DuplaSena);

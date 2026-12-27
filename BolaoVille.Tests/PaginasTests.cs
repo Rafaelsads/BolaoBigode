@@ -1,4 +1,4 @@
-using BolaoVille.Domain;
+﻿using BolaoVille.Domain;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
@@ -69,8 +69,9 @@ public sealed class PaginasTests : IDisposable
         new("/participante/Ana%20Exemplo", "Quina de Natal"),
         new("/participante", "Nome do participante"),
         new("/participante?nome=exemplo", EvaCompleta),
-        new("/Home/Contrato"),
-        new("/Home/Privacy"),
+        new("/Home/Contrato", "Valor enviado = valor apostado"),
+        new("/Home/Regras", "Registrar meu aceite"),
+        new("/Home/Privacy", "Seus direitos"),
         new("/Admin/Entrar"),
         new("/saude", "ok"),
     }.Concat(CatalogoLoterias.Todas.Select(l => new Pagina($"/Resultados?loteria={l.Tipo}")));
@@ -90,11 +91,10 @@ public sealed class PaginasTests : IDisposable
         new("/Alteracoes", "Prêmio lançado nas carteiras"),
         new($"/Alteracoes?concurso={Aberto}", "Participantes vinculados"),
         new("/Ferramentas/TransformarString"),
-        new("/Jogos/Animais"),
+        new("/Participantes/Aceites", "Nenhum aceite ainda"),
     }
     .Concat(CatalogoLoterias.Todas.Select(l => new Pagina($"/Admin/Historico?loteria={l.Tipo}")))
     .Concat(CatalogoLoterias.Todas
-        .Where(l => l.Tipo != TipoConcurso.JogoDosAnimais)
         .Select(l => new Pagina($"/Jogos/Gerar?TipoConcurso={(int)l.Tipo}")));
 
     [Fact]
@@ -357,13 +357,13 @@ public sealed class PaginasTests : IDisposable
             Assert.Equal($"/Participantes/Editar/{davi}#limite", marcar.Headers.Location?.OriginalString);
         }
 
-        const string Selo = "title=\"Isento do limite de aporte por concurso (cláusula 3)\">Administrador</span>";
+        const string Selo = "title=\"Isento do limite por concurso (cláusula 3)\">Administrador</span>";
         editar = Texto(await cliente.GetStringAsync($"/Admin/Editar/{Aberto}"));
         Assert.DoesNotContain("acima do limite", editar);
         Assert.Contains(Selo, editar);
         Assert.Contains("R$ 450,00", editar);
         Assert.Contains(Selo, await cliente.GetStringAsync("/Participantes"));
-        Assert.Contains("Isenção do limite de aporte", await cliente.GetStringAsync("/Alteracoes"));
+        Assert.Contains("Isenção do limite por concurso", await cliente.GetStringAsync("/Alteracoes"));
     }
 
     [Fact]
@@ -702,7 +702,7 @@ public sealed class PaginasTests : IDisposable
 
             // Só participante, aposta e prêmio estimado: Ana tem R$ 14 de R$ 32, 14 × 85 ÷ 32 = 37,1875% dos R$ 600 milhões.
             var celular = texto[inicio..fim];
-            Assert.Contains("<th scope=\"col\">Participante</th> <th scope=\"col\" class=\"text-end\">Aposta</th> " +
+            Assert.Contains("<th scope=\"col\">Participante</th> <th scope=\"col\" class=\"text-end\">Valor apostado</th> " +
                 "<th scope=\"col\" class=\"text-end\">Prêmio estimado</th>", celular);
             Assert.Contains("<th scope=\"row\">Ana Exemplo</th> <td class=\"text-end\">R$ 14,00</td> " +
                 "<td class=\"text-end bb-planilha-celular__premio\">R$ 223.125.000,00</td>", celular);
@@ -889,6 +889,51 @@ public sealed class PaginasTests : IDisposable
             Assert.True(resposta.StatusCode == HttpStatusCode.OK, $"{endereco}: {(int)resposta.StatusCode}");
             Assert.Contains("<span>Gil/Lia Casal</span>", await resposta.Content.ReadAsStringAsync());
         }
+    }
+
+    [Fact]
+    public async Task Aceite_das_regras_fica_registrado_com_nome_versao_e_data()
+    {
+        using var cliente = NovoCliente();
+
+        // Sem declarar a maioridade, nada é gravado.
+        using var semMaioridade = await AceitarRegras(cliente, "Ana Exemplo", maiorDeIdade: false);
+        Assert.Equal(HttpStatusCode.OK, semMaioridade.StatusCode);
+        Assert.Contains("Só pessoas com 18 anos ou mais podem participar.", await semMaioridade.Content.ReadAsStringAsync());
+
+        // Nome que só fica curto depois de tirar os espaços: erro no campo, não erro 500.
+        using var curto = await AceitarRegras(cliente, " a    b ", maiorDeIdade: true);
+        Assert.Equal(HttpStatusCode.OK, curto.StatusCode);
+        Assert.Contains("Informe o nome completo", await curto.Content.ReadAsStringAsync());
+
+        using var aceito = await AceitarRegras(cliente, "  Ana   Exemplo ", maiorDeIdade: true);
+        Assert.Equal(HttpStatusCode.Redirect, aceito.StatusCode);
+        Assert.Equal("/Home/Regras#aceite", aceito.Headers.Location?.OriginalString);
+
+        var confirmacao = Texto(await cliente.GetStringAsync("/Home/Regras"));
+        Assert.Contains("Aceite registrado.", confirmacao);
+        Assert.Contains($"Ana Exemplo aceitou as regras da versão {VersaoRegras.Atual}", confirmacao);
+        Assert.Contains("Pedir a chave PIX no WhatsApp", confirmacao);
+
+        await Entrar(cliente);
+        var aceites = Texto(await cliente.GetStringAsync("/Participantes/Aceites"));
+        Assert.Contains("1 aceite", aceites);
+        Assert.Contains("Ana Exemplo", aceites);
+        Assert.Contains("Versão atual", Texto(await cliente.GetStringAsync("/Participantes")));
+    }
+
+    private static async Task<HttpResponseMessage> AceitarRegras(HttpClient cliente, string nome, bool maiorDeIdade)
+    {
+        var token = TokenAntiforgery.Match(await cliente.GetStringAsync("/Home/Regras"));
+        Assert.True(token.Success, "A página de regras não trouxe o token antiforgery.");
+
+        return await cliente.PostAsync("/Home/Regras", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Aceite.Nome"] = nome,
+            ["Aceite.MaiorDeIdade"] = maiorDeIdade ? "true" : "false",
+            ["Aceite.LiEAceito"] = "true",
+            ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token.Groups[1].Value)
+        }));
     }
 
     // Site ------------------------------------------------------------------

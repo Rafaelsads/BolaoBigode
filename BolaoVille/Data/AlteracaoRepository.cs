@@ -215,6 +215,10 @@ namespace BolaoVille.Data
 
         public static string Reais(decimal valor) => valor.ToString("C", Cultura);
 
+        /// <summary>Situação do concurso com o nome usado nas telas ("Apostado" aparece como "Jogos feitos").</summary>
+        public static string NomeSituacao(SituacaoConcurso situacao) =>
+            situacao == SituacaoConcurso.Apostado ? "Jogos feitos" : situacao.ToString();
+
         public static string Dia(DateOnly? data) => data?.ToString("dd/MM/yyyy", Cultura) ?? "—";
 
         public static string DiaHora(DateTime data) => data.ToString("dd/MM/yyyy HH:mm", Cultura);

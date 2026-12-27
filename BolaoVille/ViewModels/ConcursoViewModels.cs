@@ -355,8 +355,8 @@ namespace BolaoVille.ViewModels
 
         public Concurso Concurso => Dados.Concurso;
 
-        /// <summary>% para conferência: participantes + administrador.</summary>
-        public decimal PercentualConferencia => Concurso.PercentualParticipantes + Concurso.PercentualAdministrador;
+        /// <summary>% para conferência: participantes + fundo de reserva + administrador (o prêmio inteiro).</summary>
+        public decimal PercentualConferencia => Concurso.PercentualParticipantes + Concurso.PercentualReserva + Concurso.PercentualAdministrador;
 
         public decimal ValorConferencia => Concurso.Premio * PercentualConferencia / 100m;
 

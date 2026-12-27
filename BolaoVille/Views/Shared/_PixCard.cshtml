@@ -12,9 +12,18 @@
         @if (pix.Configurado)
         {
             <p class="mb-2 text-body-secondary">
-                Mande uma mensagem no WhatsApp que enviamos a chave PIX completa.
+                Antes de pagar, leia as regras e registre o seu aceite. Depois, peça a chave PIX completa no WhatsApp.
                 Depois do PIX, seu nome entra na planilha do próximo concurso pelo extrato.
             </p>
+            <p class="mb-2 small">
+                Exemplo: você envia <strong>R$ 100,00</strong>, e esse é o seu <strong>valor apostado</strong> (não há taxa).
+                Pela regra do contrato, se o bolão ganhar, 85% do prêmio vão para os participantes, na proporção do valor apostado; 10% para o
+                fundo de reserva, cuja sobra volta aos participantes; e 5% para o Adm (cada concurso mostra os seus percentuais).
+            </p>
+            <a class="btn btn-light mb-3" asp-controller="Home" asp-action="Regras" asp-fragment="aceite">
+                <i class="bi bi-card-checklist" aria-hidden="true"></i>
+                <span>Ler e aceitar as regras</span>
+            </a>
 
             <div class="bb-pix__chave">
                 <div>

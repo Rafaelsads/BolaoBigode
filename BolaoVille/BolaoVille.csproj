@@ -10,8 +10,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Histórico de sorteios: precisa acompanhar a aplicação publicada. -->
-    <None Update="JogosAnteriores\*.txt" CopyToPublishDirectory="PreserveNewest" />
     <!-- Modelo de português do Tesseract (OCR do extrato bancário). -->
     <None Update="Ocr\tessdata\*.traineddata" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

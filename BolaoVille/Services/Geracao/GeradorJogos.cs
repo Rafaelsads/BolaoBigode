@@ -101,7 +101,6 @@ namespace BolaoVille.Services.Geracao
             TipoConcurso.LotoFacil => new JogoLotoFacil(parametros),
             TipoConcurso.DiaDeSorte => new JogoDiaDeSorte(parametros),
             TipoConcurso.Quina => new JogoQuina(parametros),
-            TipoConcurso.JogoDosAnimais => new JogoDosAnimais(parametros),
             _ => throw new InvalidOperationException("Modalidade de loteria não suportada.")
         };
 

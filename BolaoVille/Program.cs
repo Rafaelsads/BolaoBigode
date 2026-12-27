@@ -101,15 +101,28 @@ builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(opcoes =>
 {
     opcoes.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    opcoes.OnRejected = (contexto, _) =>
+    {
+        contexto.HttpContext.Response.Headers.RetryAfter = "600";
+        return ValueTask.CompletedTask;
+    };
     opcoes.AddPolicy(AcessoController.PoliticaLogin, contexto =>
         RateLimitPartition.GetFixedWindowLimiter(
             contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1) }));
+
+    // Aceite das regras (formulário público): até 30 por 10 minutos por endereço IP
+    // (folga para quem está na mesma rede, como o Wi-Fi de casa ou do trabalho).
+    opcoes.AddPolicy(HomeController.PoliticaAceite, contexto =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(10) }));
 });
 
 // Dados
 // Arquivos de histórico: só para a carga inicial da tabela "sorteios" das
 // modalidades que a Caixa não publica (as demais vêm das APIs de resultados).
+// Hoje todas as modalidades do catálogo têm API: a pasta pode nem existir.
 builder.Services.AddSingleton(sp =>
 {
     var opcoes = sp.GetRequiredService<IOptions<HistoricoOptions>>().Value;
@@ -139,6 +152,7 @@ builder.Services.AddDbContext<BolaoDbContext>(opcoes => opcoes
 builder.Services.AddScoped<IConcursoRepository, ConcursoRepository>();
 builder.Services.AddScoped<ICarteiraRepository, CarteiraRepository>();
 builder.Services.AddScoped<IParticipanteRepository, ParticipanteRepository>();
+builder.Services.AddScoped<IAceiteRegrasRepository, AceiteRegrasRepository>();
 // Registro de alterações: os repositórios gravam o IP de quem fez cada alteração.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IOrigemAlteracao, OrigemAlteracaoHttp>();
@@ -183,7 +197,6 @@ builder.Services.AddHostedService<SincronizacaoResultadosService>();
 
 // Regras de negócio (os geradores guardam estado durante a execução: Transient)
 builder.Services.AddTransient<GeradorJogos>();
-builder.Services.AddTransient<GeradorJogoDosAnimais>();
 builder.Services.AddSingleton<ConferenciaService>();
 builder.Services.AddSingleton<ConcursoService>();
 
@@ -212,6 +225,7 @@ if (app.Configuration.GetValue("Banco:AplicarMigracoes", true))
 
     // Primeira execução: copia para o banco o histórico das modalidades sem API
     // (arquivos .txt). As outras são carregadas pela atualização automática.
+    // Hoje não há modalidade sem API, e a carga não faz nada.
     HistoricoCargaInicial.Executar(
         db,
         escopo.ServiceProvider.GetRequiredService<HistoricoArquivoRepository>(),

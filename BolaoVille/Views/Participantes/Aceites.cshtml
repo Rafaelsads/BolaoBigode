@@ -1,0 +1,71 @@
+@model IReadOnlyList<AceiteRegras>
+@{
+    ViewData["Title"] = "Aceites das regras";
+    ViewData["Subtitulo"] = $"Quem aceitou as regras no site, qual versão e quando. Versão em vigor: {VersaoRegras.Atual} ({VersaoRegras.DataPorExtenso}).";
+    var cultura = Brasil.Cultura;
+}
+
+<section class="bb-card">
+    <div class="bb-card__header">
+        <h2 class="bb-card__titulo">
+            <i class="bi bi-card-checklist" aria-hidden="true"></i>
+            @Textos.Quantos(Model.Count, "aceite")
+        </h2>
+        @if (Model.Count > 0)
+        {
+            <div class="bb-busca">
+                <label for="buscaAceite" class="visually-hidden">Procurar nome</label>
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" id="buscaAceite" class="form-control form-control-sm"
+                       placeholder="Procurar nome" autocomplete="off" data-bb-filtro="#tabelaAceites" />
+            </div>
+        }
+    </div>
+    <div class="bb-card__body p-0">
+        @if (Model.Count == 0)
+        {
+            <p class="text-body-secondary bb-card__nota">
+                Nenhum aceite ainda. Os participantes aceitam as regras na página
+                <a asp-controller="Home" asp-action="Regras">Regras</a>, antes de enviar o valor.
+            </p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover bb-tabela align-middle mb-0" id="tabelaAceites">
+                    <caption class="visually-hidden">Aceites das regras, do mais recente para o mais antigo</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Nome</th>
+                            <th scope="col">Versão</th>
+                            <th scope="col">Aceito em (Brasília)</th>
+                            <th scope="col"><span class="visually-hidden">Ações</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in Model)
+                        {
+                            <tr data-bb-filtro-texto="@a.Nome">
+                                <th scope="row">@a.Nome</th>
+                                <td>
+                                    <span class="bb-status @(a.VersaoAtual ? "bb-status--ok" : "bb-status--pendente")">@a.Versao</span>
+                                </td>
+                                <td>@Brasil.DeUtc(a.AceitoEm).ToString("dd/MM/yyyy HH:mm:ss", cultura)</td>
+                                <td class="text-end">
+                                    <form asp-action="ExcluirAceite" asp-route-id="@a.Id" method="post"
+                                          data-bb-confirmar="Excluir o aceite de @a.Nome (versão @a.Versao)? Use só a pedido da própria pessoa: o aceite é a prova do que foi combinado.">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
+                                            Excluir
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="bb-hint bb-card__nota" data-bb-filtro-vazio hidden>Nenhum aceite com esse nome.</p>
+        }
+    </div>
+</section>

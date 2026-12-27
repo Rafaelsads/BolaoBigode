@@ -5,9 +5,8 @@
     ViewData["Subtitulo"] = "Resultados oficiais usados nas estatísticas da geração de jogos e na conferência.";
     var cultura = Brasil.Cultura;
     var loteria = Model.Loteria;
-    var animais = loteria.Tipo == TipoConcurso.JogoDosAnimais;
     ViewData["Loteria"] = loteria;
-    var exemplo = animais ? "Ex.: 6,0,6,0" : "Ex.: " + string.Join(",", Enumerable.Range(0, loteria.DezenasSorteadas).Select(i => (loteria.DezenaMinima + i * 7) % loteria.DezenaMaxima + 1));
+    var exemplo = "Ex.: " + string.Join(",", Enumerable.Range(0, loteria.DezenasSorteadas).Select(i => (loteria.DezenaMinima + i * 7) % loteria.DezenaMaxima + 1));
 }
 
 <nav class="bb-lot-nav mb-4" aria-label="Loterias">
@@ -149,17 +148,10 @@
 
                 <div class="row g-3">
                     <div class="col-12">
-                        <label asp-for="Dezenas" class="form-label">@(Model.DuasExtracoes ? "1º sorteio" : animais ? "Milhar sorteada" : "Dezenas sorteadas")</label>
+                        <label asp-for="Dezenas" class="form-label">@(Model.DuasExtracoes ? "1º sorteio" : "Dezenas sorteadas")</label>
                         <input asp-for="Dezenas" class="form-control" placeholder="@exemplo" inputmode="numeric" autocomplete="off" required />
                         <p class="bb-hint">
-                            @if (animais)
-                            {
-                                <text>Os 4 dígitos na ordem, separados por vírgula.</text>
-                            }
-                            else
-                            {
-                                <text>@loteria.DezenasSorteadas dezenas de @loteria.DezenaMinima a @loteria.DezenaMaxima, separadas por vírgula.</text>
-                            }
+                            @loteria.DezenasSorteadas dezenas de @loteria.DezenaMinima a @loteria.DezenaMaxima, separadas por vírgula.
                         </p>
                     </div>
 
@@ -223,7 +215,7 @@
                                 <span class="bb-jogo__indice" title="Concurso">@(sorteio.NumeroConcurso ?? sorteio.Sequencia)@(Model.DuasExtracoes ? $"·{sorteio.Extracao}" : null)</span>
                                 @foreach (var dezena in sorteio.Dezenas)
                                 {
-                                    <span class="bb-bola bb-bola--sorteada">@(animais ? dezena.ToString() : dezena.ToString("00"))</span>
+                                    <span class="bb-bola bb-bola--sorteada">@dezena.ToString("00")</span>
                                 }
                                 <span class="ms-auto small text-body-secondary text-end">
                                     @(sorteio.Data.HasValue ? sorteio.Data.Value.ToString("dd/MM/yyyy", cultura) : null)

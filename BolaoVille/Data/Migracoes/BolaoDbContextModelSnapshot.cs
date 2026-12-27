@@ -22,6 +22,56 @@ namespace BolaoVille.Data.Migracoes
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BolaoVille.Data.AceiteRegrasEntidade", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AceitoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aceito_em");
+
+                    b.Property<bool>("DeclarouMaioridade")
+                        .HasColumnType("boolean")
+                        .HasColumnName("declarou_maioridade");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nome");
+
+                    b.Property<string>("NomeNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nome_normalizado");
+
+                    b.Property<string>("Versao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("versao");
+
+                    b.HasKey("Id")
+                        .HasName("pk_aceites_regras");
+
+                    b.HasIndex("AceitoEm")
+                        .HasDatabaseName("ix_aceites_regras_aceito_em");
+
+                    b.HasIndex("NomeNormalizado", "AceitoEm")
+                        .HasDatabaseName("ix_aceites_regras_nome_normalizado_aceito_em");
+
+                    b.ToTable("aceites_regras", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_aceites_regras_maioridade", "declarou_maioridade");
+                        });
+                });
+
             modelBuilder.Entity("BolaoVille.Data.AlteracaoEntidade", b =>
                 {
                     b.Property<long>("Id")

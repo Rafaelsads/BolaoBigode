@@ -146,7 +146,7 @@ public class LimiteAporteRepositorioTests
 
         Assert.True(Participantes(r => r.Obter(completo)).Administrador);
         Assert.Empty(Concursos(r => r.Obter("novo")).AcimaDoLimite(400m));
-        Assert.EndsWith("e a marcação de administrador (isento do limite de aporte)", Registros(AcaoAdmin.UnificarParticipantes).Single().Detalhe);
+        Assert.EndsWith("e a marcação de administrador (isento do limite por concurso)", Registros(AcaoAdmin.UnificarParticipantes).Single().Detalhe);
     }
 
     [Fact]

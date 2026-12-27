@@ -22,6 +22,7 @@ namespace BolaoVille.Navegacao
             var itens = new List<MenuItemViewModel>
             {
                 Item(GrupoBolao, "Início", "bi-house-door", "Home", "Index"),
+                Item(GrupoBolao, "Regras", "bi-card-checklist", "Home", "Regras"),
                 Item(GrupoBolao, "Concursos", "bi-collection", "Concursos", "Index"),
                 Item(GrupoBolao, "Resultados da Caixa", "bi-trophy", "Resultados", "Index"),
                 Item(GrupoBolao, "Conferir resultado", "bi-clipboard-check", "Ferramentas", "ConferirResultado")
@@ -32,6 +33,7 @@ namespace BolaoVille.Navegacao
                 itens.Add(Item(GrupoAdmin, "Gerenciar concursos", "bi-gear", "Admin", "Index"));
                 itens.Add(Item(GrupoAdmin, "Carteiras", "bi-wallet2", "Carteiras", "Index"));
                 itens.Add(Item(GrupoAdmin, "Participantes", "bi-people", "Participantes", "Index"));
+                itens.Add(Item(GrupoAdmin, "Aceites das regras", "bi-card-checklist", "Participantes", "Aceites"));
                 itens.Add(Item(GrupoAdmin, "Registro de alterações", "bi-journal-text", "Alteracoes", "Index"));
                 itens.Add(Item(GrupoAdmin, "Histórico de sorteios", "bi-clock-history", "HistoricoSorteios", "Historico"));
                 itens.Add(Item(GrupoAdmin, "Transformar string", "bi-arrow-left-right", "Ferramentas", "TransformarString"));
@@ -43,26 +45,16 @@ namespace BolaoVille.Navegacao
         }
 
         private static MenuItemViewModel ItemLoteria(Loteria loteria) =>
-            loteria.Tipo == TipoConcurso.JogoDosAnimais
-                ? new MenuItemViewModel
-                {
-                    Grupo = GrupoLoterias,
-                    Titulo = loteria.Nome,
-                    Icone = loteria.Icone,
-                    ClasseCss = loteria.ClasseCss,
-                    Controller = "Jogos",
-                    Action = "Animais"
-                }
-                : new MenuItemViewModel
-                {
-                    Grupo = GrupoLoterias,
-                    Titulo = loteria.Nome,
-                    Icone = loteria.Icone,
-                    ClasseCss = loteria.ClasseCss,
-                    Controller = "Jogos",
-                    Action = "Gerar",
-                    TipoConcurso = (int)loteria.Tipo
-                };
+            new MenuItemViewModel
+            {
+                Grupo = GrupoLoterias,
+                Titulo = loteria.Nome,
+                Icone = loteria.Icone,
+                ClasseCss = loteria.ClasseCss,
+                Controller = "Jogos",
+                Action = "Gerar",
+                TipoConcurso = (int)loteria.Tipo
+            };
 
         private static MenuItemViewModel Item(string grupo, string titulo, string icone, string controller, string action) => new()
         {

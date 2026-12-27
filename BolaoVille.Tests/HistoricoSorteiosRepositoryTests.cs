@@ -152,12 +152,6 @@ public class SorteioOficialTests
         Assert.Equal(new[] { 3, 9, 27, 33, 48, 60 }, ConcursoService.LerSorteioOficial(TipoConcurso.MegaSena, "60, 3 9;27-33,48"));
     }
 
-    [Fact]
-    public void Jogo_dos_animais_mantem_ordem_e_repeticao()
-    {
-        Assert.Equal(new[] { 6, 0, 6, 0 }, ConcursoService.LerSorteioOficial(TipoConcurso.JogoDosAnimais, "6,0,6,0"));
-    }
-
     [Theory]
     [InlineData("1,2,3,4,5")]          // dezenas a menos
     [InlineData("1,2,3,4,5,61")]       // fora do intervalo

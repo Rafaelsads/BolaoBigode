@@ -10,6 +10,9 @@ namespace BolaoVille.ViewModels
 
         public bool NaoEncontrado => StatusCode == 404;
 
+        /// <summary>Limite de envios atingido (429): tentar de novo em alguns minutos.</summary>
+        public bool MuitosEnvios => StatusCode == 429;
+
         public bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
     }
 }
