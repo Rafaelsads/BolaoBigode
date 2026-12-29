@@ -27,7 +27,7 @@ public class PendenciasTests
     [InlineData(75, "Falta apostar R$ 15,00 do arrecadado (dá para 2 jogos de R$ 6,00).")]
     [InlineData(66, "Falta apostar R$ 6,00 do arrecadado (dá para 1 jogo de R$ 6,00).")]
     [InlineData(63, "Falta apostar R$ 3,00 do arrecadado (menos que um jogo de R$ 6,00).")]
-    [InlineData(50, "Os jogos passam do arrecadado em R$ 10,00: é a margem do administrador, que diminui ao vincular mais participantes.")]
+    [InlineData(50, "Os jogos passam do arrecadado em R$ 10,00: é a margem, disponível para quem entrar de última hora. O que sobrar, assuma antes de encerrar: credite o valor na sua carteira de participante e vincule-se ao concurso.")]
     public void Valor_que_nao_virou_jogo_e_a_margem(decimal apostado, string aviso)
     {
         // 10 apostas de R$ 6,00 = R$ 60,00 em jogos.

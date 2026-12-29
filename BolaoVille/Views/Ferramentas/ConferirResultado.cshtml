@@ -317,7 +317,7 @@ else
                                 @if (c.Margem > 0)
                                 {
                                     <tr class="text-body-secondary">
-                                        <th scope="row" class="fw-normal fst-italic">Aposta do Adm (margem)</th>
+                                        <th scope="row" class="fw-normal fst-italic">@c.NomeMargem</th>
                                         <td class="text-end">@Moeda(c.Margem)</td>
                                         <td class="text-end">@Pct(c.PercentualMargem)</td>
                                         <td class="text-end">@Moeda(premioMargem)</td>
@@ -338,7 +338,7 @@ else
                 }
                 <p class="bb-hint bb-card__nota">
                     Do total ganho, @PctCurto(c.PercentualParticipantes) é dividido na proporção do valor apostado por cada um
-                    (a aposta do Adm entra com a margem);
+                    (a margem não repassada entra na conta e fica com o Adm);
                     @PctCurto(c.PercentualReserva) vai para o fundo de reserva (@Moeda(totalGanho * c.PercentualReserva / 100m)), que não é do Adm:
                     o que não for gasto volta para os participantes;
                     e @PctCurto(c.PercentualAdministrador) é a parte do Adm no prêmio (@Moeda(totalGanho * c.PercentualAdministrador / 100m)).

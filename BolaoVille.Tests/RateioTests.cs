@@ -74,7 +74,7 @@ public class RateioTests
     [Fact]
     public void Premio_dos_participantes_nao_inclui_a_parte_da_margem()
     {
-        // R$ 400 apostados e R$ 500 em jogos: R$ 100 de margem (aposta do Adm).
+        // R$ 400 apostados e R$ 500 em jogos: R$ 100 de margem ainda não assumida.
         var concurso = new Concurso
         {
             Premio = 10_000m,

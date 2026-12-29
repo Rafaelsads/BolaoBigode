@@ -36,9 +36,9 @@
         @if (c.Margem > 0)
         {
             <article class="bb-kpi bb-kpi--atencao">
-                <p class="bb-kpi__topo"><i class="bi bi-plus-circle" aria-hidden="true"></i><span>Aposta do Adm (margem)</span></p>
+                <p class="bb-kpi__topo"><i class="bi bi-plus-circle" aria-hidden="true"></i><span>@c.NomeMargem</span></p>
                 <p class="bb-kpi__valor">@Moeda(c.Margem)</p>
-                <p class="bb-kpi__detalhe">Jogos a mais pagos pelo Adm, além do arrecadado; concorrem como aposta dele</p>
+                <p class="bb-kpi__detalhe">Jogos a mais pagos pelo Adm para quem entrar de última hora; o que sobrar fica com ele, como participante</p>
             </article>
         }
         else
@@ -201,7 +201,7 @@ else if (!string.IsNullOrEmpty(Model.ErroConferencia))
                         @if (c.Margem > 0)
                         {
                             <tr class="text-body-secondary">
-                                <th scope="row" class="fw-normal fst-italic">Aposta do Adm (margem)</th>
+                                <th scope="row" class="fw-normal fst-italic">@c.NomeMargem</th>
                                 <td class="text-end">@Moeda(c.Margem)</td>
                                 <td class="text-end">@Pct(c.PercentualMargem)</td>
                                 <td class="text-end">@Moeda(c.PremioMargem)</td>

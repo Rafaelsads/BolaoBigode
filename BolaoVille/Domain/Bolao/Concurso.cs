@@ -181,11 +181,17 @@ namespace BolaoVille.Domain.Bolao
         /// <summary>
         /// Margem: excedente de jogos que o administrador paga além do valor
         /// arrecadado (ex.: R$ 1.000 em jogos e R$ 900 recebidos = R$ 100).
-        /// Diminui sozinha quando entram mais valores no concurso. No rateio, é a cota de
-        /// quem pagou o excedente.
+        /// Fica disponível para quem entrar de última hora e diminui sozinha quando
+        /// entram mais valores no concurso. O que sobrar o administrador assume antes
+        /// do sorteio como participante: crédito na carteira dele e vinculação ao
+        /// concurso, o que zera a margem.
         /// </summary>
         [JsonIgnore]
         public decimal Margem => Math.Max(0, TotalAplicado - TotalArrecadado);
+
+        /// <summary>Nome da margem nas telas: disponível até o encerramento; depois, o que ninguém assumiu.</summary>
+        [JsonIgnore]
+        public string NomeMargem => Situacao == SituacaoConcurso.Encerrado ? "Margem (não repassada)" : "Margem (disponível)";
 
         /// <summary>Base do rateio: total recebido mais a margem.</summary>
         [JsonIgnore]
@@ -244,7 +250,7 @@ namespace BolaoVille.Domain.Bolao
         /// <summary>
         /// Quanto de <paramref name="premio"/> vai para os participantes: o
         /// percentual deles (cláusula 6.1) na proporção do total arrecadado sobre a
-        /// base do rateio (a parte da margem é da aposta do Adm, cláusula 9.2),
+        /// base do rateio (a parte da margem ainda não assumida fica fora, cláusula 9),
         /// truncado no centavo.
         /// </summary>
         public decimal PremioDosParticipantes(decimal premio)

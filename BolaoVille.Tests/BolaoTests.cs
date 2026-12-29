@@ -71,6 +71,27 @@ public class BolaoTests
     }
 
     [Fact]
+    public void Margem_assumida_pelo_administrador_vira_aposta_comum_no_premio_e_no_fundo()
+    {
+        var concurso = new Concurso
+        {
+            Premio = 10_000m, ValorPorJogo = 5m, ApostasEfetivadas = 100,
+            Participantes = { new ParticipanteConcurso { Nome = "Ana", ValorApostado = 400m } }
+        };
+
+        Assert.Equal(100m, concurso.Margem);
+        Assert.Equal("Margem (disponível)", concurso.NomeMargem);
+        var parteDaAna = concurso.PartesDoPremio(10_000m)[0].Valor;
+
+        concurso.Participantes.Add(new ParticipanteConcurso { Nome = "Caio Admin", ValorApostado = 100m, Administrador = true });
+
+        // A margem zera, a parte da Ana no prêmio não muda e o Adm entra no fundo como os demais.
+        Assert.Equal(0m, concurso.Margem);
+        Assert.Equal(new[] { parteDaAna, 1_700m }, concurso.PartesDoPremio(10_000m).Select(p => p.Valor));
+        Assert.Equal(new[] { 800m, 200m }, ConcursoService.CalcularReserva(concurso, 1_000m).Select(p => p.Valor));
+    }
+
+    [Fact]
     public void Dinheiro_recebido_alem_dos_jogos_fica_a_realizar_sem_margem()
     {
         var concurso = new Concurso

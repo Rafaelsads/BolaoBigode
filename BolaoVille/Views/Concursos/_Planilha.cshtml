@@ -98,7 +98,7 @@
                     @if (c.Margem > 0)
                     {
                         <tr class="bb-planilha__admin">
-                            <td>Aposta do Adm (margem)</td>
+                            <td>@c.NomeMargem</td>
                             <td class="text-end">@Moeda(c.Margem)</td>
                             <td class="text-end">@Pct(c.PercentualMargem)</td>
                             <td class="text-end">@Numero(c.PremioMargem)</td>
@@ -134,7 +134,7 @@
                 <tr><th scope="row">R$ Total arrecadado</th><td>@Moeda(c.TotalArrecadado)</td></tr>
                 <tr><th scope="row">R$ Total aplicado em jogos</th><td>@Moeda(c.TotalAplicado)</td></tr>
                 <tr class="bb-planilha__destaque"><th scope="row">R$ À realizar</th><td>@Moeda(c.ARealizar)</td></tr>
-                <tr class="bb-planilha__destaque"><th scope="row">R$ Aposta do Adm (margem)</th><td>@Moeda(c.Margem)</td></tr>
+                <tr class="bb-planilha__destaque"><th scope="row">R$ @c.NomeMargem</th><td>@Moeda(c.Margem)</td></tr>
                 <tr class="bb-planilha__separador"><td colspan="2"></td></tr>
                 <tr class="bb-planilha__destaque bb-planilha__premio"><th scope="row">R$ Prêmio</th><td>@Numero(c.Premio)</td></tr>
                 <tr class="bb-planilha__separador"><td colspan="2"></td></tr>
@@ -171,8 +171,8 @@
     }
     <p class="bb-hint bb-nao-imprimir">
         ** Prêmio estimado = prêmio × % do participante. O % de cada um é o valor apostado × @Pct(c.PercentualParticipantes) ÷ (total arrecadado + margem).
-        Aposta do Adm (margem) é o excedente: valor de jogos a mais que o Adm paga além do arrecadado. Entra no rateio do prêmio como aposta dele,
-        diminui quando entram mais valores no concurso e não recebe parte do fundo de reserva, que não é do Adm.
+        Margem é o valor de jogos que o Adm paga a mais, além do arrecadado, para quem quiser entrar de última hora. Diminui quando entram
+        mais valores no concurso; o que sobrar o Adm assume antes do sorteio, como participante, e passa a aparecer no nome dele.
         O prêmio estimado é só uma referência, não é garantia.
     </p>
 </div>

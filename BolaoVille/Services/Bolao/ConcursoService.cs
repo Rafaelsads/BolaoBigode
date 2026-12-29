@@ -176,7 +176,8 @@ namespace BolaoVille.Services.Bolao
         /// Parte de cada participante no saldo do fundo de reserva (cláusula 7.2):
         /// <paramref name="valor"/> (o fundo menos as despesas pagas com ele)
         /// dividido só entre os participantes, pelo valor apostado de cada um. O
-        /// fundo não é do Administrador: a margem (aposta do Adm) não entra, e os
+        /// fundo não é do Administrador: a margem só entra depois de assumida por
+        /// um participante (inclusive o Administrador, pela carteira dele), e os
         /// centavos da divisão também vão para os participantes (<see cref="Rateio.Dividir"/>).
         /// </summary>
         public static IReadOnlyList<PremioParticipante> CalcularReserva(Concurso concurso, decimal valor)

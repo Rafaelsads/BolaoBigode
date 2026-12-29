@@ -1,8 +1,15 @@
 # Proposta de revisão do contrato, para análise do advogado
 
-Contrato publicado em `/Home/Contrato`, versão 2026-12-27. Este arquivo lista o que
+Contrato publicado em `/Home/Contrato`, versão 2026-12-29. Este arquivo lista o que
 **ainda não está no contrato** e sugere uma redação. Nada daqui foi publicado: são
 pontos para o advogado decidir antes de uma próxima versão.
+
+## Já alterado na versão 2026-12-29
+
+- Margem: existe só até o sorteio, para quem entrar de última hora. A sobra é assumida pelo
+  Administrador como participante, com os mesmos direitos, inclusive no saldo do fundo de
+  reserva (7.2, 9.1, 9.2). Substitui a regra da versão anterior, em que a margem não
+  participava do fundo.
 
 ## Já alterado na versão 2026-12-27
 

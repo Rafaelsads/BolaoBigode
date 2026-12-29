@@ -14,7 +14,7 @@ namespace BolaoVille.Tests;
 /// <summary>
 /// Cláusulas 7 e 14 do contrato: depois do prazo para reclamações, o saldo do
 /// fundo de reserva vai todo para os participantes, na proporção do valor
-/// apostado. O fundo não é do Administrador: a margem não entra.
+/// apostado. O fundo não é do Administrador: a margem só entra depois de assumida por um participante.
 /// </summary>
 public class FundoReservaTests
 {

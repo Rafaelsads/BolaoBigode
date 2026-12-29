@@ -11,15 +11,15 @@ namespace BolaoVille.Domain.Bolao
     public static class VersaoRegras
     {
         /// <summary>Identificador gravado no aceite (data da versão, aaaa-mm-dd).</summary>
-        public const string Atual = "2026-12-27";
+        public const string Atual = "2026-12-29";
 
         /// <summary>Data em que a versão passou a valer.</summary>
-        public static readonly DateOnly Data = new(2026, 12, 27);
+        public static readonly DateOnly Data = new(2026, 12, 29);
 
         /// <summary>Tamanho máximo do identificador (o da coluna no banco).</summary>
         public const int TamanhoMaximo = 20;
 
-        /// <summary>"27 de dezembro de 2026".</summary>
+        /// <summary>"29 de dezembro de 2026".</summary>
         public static string DataPorExtenso => Data.ToString("d 'de' MMMM 'de' yyyy", Brasil.Cultura);
     }
 
