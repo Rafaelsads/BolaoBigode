@@ -12,6 +12,14 @@ namespace BolaoVille.Domain.Jogos
     /// </summary>
     public static class ScriptCaixa
     {
+        /// <summary>
+        /// Os jogos têm quantidades de dezenas diferentes (ex.: favoritos de 15 com
+        /// gerados de 16 na Lotofácil). O script não muda a quantidade escolhida no
+        /// site da Caixa: as telas avisam para conferir o carrinho.
+        /// </summary>
+        public static bool QuantidadesDiferentes(IEnumerable<string> jogos) =>
+            jogos.Select(j => j.Split(',').Length).Distinct().Count() > 1;
+
         /// <param name="jogos">Jogos no formato "1,5,12,...".</param>
         public static string Montar(IReadOnlyCollection<string> jogos, int timeCoracao = 0, int diaDeSorte = 0)
         {

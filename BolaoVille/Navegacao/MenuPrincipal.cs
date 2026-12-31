@@ -38,6 +38,7 @@ namespace BolaoVille.Navegacao
                 itens.Add(Item(GrupoAdmin, "Histórico de sorteios", "bi-clock-history", "HistoricoSorteios", "Historico"));
                 itens.Add(Item(GrupoAdmin, "Transformar string", "bi-arrow-left-right", "Ferramentas", "TransformarString"));
                 itens.AddRange(CatalogoLoterias.Todas.Select(ItemLoteria));
+                itens.Add(Item(GrupoLoterias, "Jogos favoritos", "bi-star", "Favoritos", "Index"));
             }
 
             MarcarAtivo(itens, contexto);

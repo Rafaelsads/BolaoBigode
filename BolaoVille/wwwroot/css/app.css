@@ -1092,7 +1092,8 @@ html[data-bs-theme="dark"] .bb-footer {
   background: var(--bb-success-soft);
 }
 
-.bb-selo--pendente {
+.bb-selo--pendente,
+.bb-selo--favorito {
   color: var(--bb-accent);
   background: var(--bb-accent-soft);
 }

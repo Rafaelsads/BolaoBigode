@@ -25,15 +25,18 @@ namespace BolaoVille.Controllers
 
         private readonly GeradorJogos _gerador;
         private readonly IConcursoRepository _concursos;
+        private readonly IJogoFavoritoRepository _favoritos;
         private readonly ILogger<JogosController> _logger;
 
         public JogosController(
             GeradorJogos gerador,
             IConcursoRepository concursos,
+            IJogoFavoritoRepository favoritos,
             ILogger<JogosController> logger)
         {
             _gerador = gerador;
             _concursos = concursos;
+            _favoritos = favoritos;
             _logger = logger;
         }
 
@@ -50,6 +53,9 @@ namespace BolaoVille.Controllers
                 return NotFound();
             }
 
+            var favoritos = _favoritos.Listar(parametros.TipoConcurso);
+            parametros.TotalFavoritos = favoritos.Count;
+
             var modelo = new JogoViewModel
             {
                 Loteria = CatalogoLoterias.Obter(parametros.TipoConcurso),
@@ -65,6 +71,10 @@ namespace BolaoVille.Controllers
                 if (!parametros.Processar)
                 {
                     configuracao.TotalJogosEnviar = 0;
+                }
+                else if (parametros.IncluirFavoritos)
+                {
+                    configuracao.JogosFavoritos = favoritos.Select(f => f.Texto).ToList();
                 }
 
                 Executar(() => modelo.Jogo = _gerador.Gerar(configuracao), parametros.TipoConcurso);

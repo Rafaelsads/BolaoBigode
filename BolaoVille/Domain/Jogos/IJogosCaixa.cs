@@ -40,6 +40,12 @@ namespace BolaoVille.Domain.Jogos
         int RandNumeroAleatorioDe { get; set; }
         int RandNumeroAleatorioAte { get; set; }
 
+        /// <summary>
+        /// Jogos favoritos enviados junto ("1,5,12,..."): entram primeiro em
+        /// <see cref="JogosDaSorte"/> e contam em <see cref="TotalJogosEnviar"/>.
+        /// </summary>
+        List<string> JogosFavoritos { get; set; }
+
         List<string> JogosDaSorte { get; set; }
         List<string> JogosSimilares { get; set; }
         string JogosDaSorteStringPipe { get; }

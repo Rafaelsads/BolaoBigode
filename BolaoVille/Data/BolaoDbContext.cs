@@ -32,6 +32,9 @@ namespace BolaoVille.Data
         /// <summary>Jogos gerados e enviados ao concurso, aguardando o pagamento na Caixa.</summary>
         public DbSet<JogoFilaEntidade> JogosFila => Set<JogoFilaEntidade>();
 
+        /// <summary>Jogos favoritos de cada modalidade, para enviar junto com os gerados.</summary>
+        public DbSet<JogoFavoritoEntidade> JogosFavoritos => Set<JogoFavoritoEntidade>();
+
         public DbSet<ComprovanteEntidade> Comprovantes => Set<ComprovanteEntidade>();
 
         public DbSet<ComprovanteConteudoEntidade> ComprovantesConteudo => Set<ComprovanteConteudoEntidade>();
@@ -164,6 +167,15 @@ namespace BolaoVille.Data
                 // remove o jogo e o da fila volta a "não pago".
                 e.HasOne(j => j.Jogo).WithOne().HasForeignKey<JogoFilaEntidade>(j => j.JogoId).OnDelete(DeleteBehavior.SetNull);
                 e.ToTable(t => t.HasCheckConstraint("ck_jogos_fila_dezenas", "cardinality(dezenas) > 0"));
+            });
+
+            modelo.Entity<JogoFavoritoEntidade>(e =>
+            {
+                e.Property(f => f.Loteria).HasConversion<string>().HasMaxLength(30);
+                e.Property(f => f.Dezenas).IsRequired();
+                // As dezenas são gravadas em ordem crescente: o mesmo jogo não entra duas vezes nos favoritos.
+                e.HasIndex(f => new { f.Loteria, f.Dezenas }).IsUnique();
+                e.ToTable(t => t.HasCheckConstraint("ck_jogos_favoritos_dezenas", "cardinality(dezenas) > 0"));
             });
 
             modelo.Entity<ComprovanteEntidade>(e =>
@@ -470,6 +482,22 @@ namespace BolaoVille.Data
         public long? JogoId { get; set; }
 
         public JogoEntidade Jogo { get; set; }
+
+        public DateTime CriadoEm { get; set; }
+    }
+
+    /// <summary>
+    /// Jogo favorito de uma modalidade: fica guardado, sem concurso, para ser
+    /// enviado junto com os jogos gerados sempre que o administrador quiser.
+    /// </summary>
+    public class JogoFavoritoEntidade
+    {
+        public long Id { get; set; }
+
+        public TipoConcurso Loteria { get; set; }
+
+        /// <summary>Dezenas em ordem crescente.</summary>
+        public int[] Dezenas { get; set; }
 
         public DateTime CriadoEm { get; set; }
     }

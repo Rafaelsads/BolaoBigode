@@ -18,6 +18,7 @@ namespace BolaoVille.Domain.Loterias
             int dezenaMaxima,
             int dezenasSorteadas,
             int dezenasPorAposta,
+            int maximoDezenasPorAposta,
             IReadOnlyList<int> faixasPremiadas,
             IReadOnlyList<string> arquivosHistorico,
             string codigoApi = null)
@@ -30,6 +31,7 @@ namespace BolaoVille.Domain.Loterias
             DezenaMaxima = dezenaMaxima;
             DezenasSorteadas = dezenasSorteadas;
             DezenasPorAposta = dezenasPorAposta;
+            MaximoDezenasPorAposta = maximoDezenasPorAposta;
             FaixasPremiadas = faixasPremiadas;
             ArquivosHistorico = arquivosHistorico;
             CodigoApi = codigoApi;
@@ -64,6 +66,9 @@ namespace BolaoVille.Domain.Loterias
         /// dezenas equivalem a várias apostas simples (desdobramento).
         /// </summary>
         public int DezenasPorAposta { get; }
+
+        /// <summary>Quantidade máxima de dezenas que a Caixa aceita em uma aposta.</summary>
+        public int MaximoDezenasPorAposta { get; }
 
         /// <summary>Quantidades de acertos que geram prêmio, em ordem crescente.</summary>
         public IReadOnlyList<int> FaixasPremiadas { get; }

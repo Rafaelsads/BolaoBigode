@@ -14,6 +14,7 @@ namespace BolaoVille.Domain.Jogos
         private int _quantidadeDezenasJogoMaximo;
         private List<int> _numerosIgnorarJogo = new List<int>();
         private List<int> _numerosUsarNoJogo = new List<int>();
+        private List<string> _jogosFavoritos = new List<string>();
 
         public JogosCaixa()
         {
@@ -44,6 +45,7 @@ namespace BolaoVille.Domain.Jogos
             NumerosUsarNoJogoView = jogo.NumerosUsarNoJogoView;
             ConsiderarDe = jogo.ConsiderarDe;
             ConsiderarAte = jogo.ConsiderarAte;
+            JogosFavoritos = jogo.JogosFavoritos;
         }
 
         /// <summary>
@@ -107,6 +109,12 @@ namespace BolaoVille.Domain.Jogos
         }
 
         public string NumerosUsarNoJogoView { get; set; }
+
+        public List<string> JogosFavoritos
+        {
+            get => _jogosFavoritos;
+            set => _jogosFavoritos = value ?? new List<string>();
+        }
 
         public List<string> JogosDaSorte { get; set; } = new List<string>();
         public List<string> JogosSimilares { get; set; } = new List<string>();

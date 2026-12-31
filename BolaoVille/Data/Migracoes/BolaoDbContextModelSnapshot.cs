@@ -365,6 +365,43 @@ namespace BolaoVille.Data.Migracoes
                     b.ToTable("jogos", (string)null);
                 });
 
+            modelBuilder.Entity("BolaoVille.Data.JogoFavoritoEntidade", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.PrimitiveCollection<int[]>("Dezenas")
+                        .IsRequired()
+                        .HasColumnType("integer[]")
+                        .HasColumnName("dezenas");
+
+                    b.Property<string>("Loteria")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("loteria");
+
+                    b.HasKey("Id")
+                        .HasName("pk_jogos_favoritos");
+
+                    b.HasIndex("Loteria", "Dezenas")
+                        .IsUnique()
+                        .HasDatabaseName("ix_jogos_favoritos_loteria_dezenas");
+
+                    b.ToTable("jogos_favoritos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_jogos_favoritos_dezenas", "cardinality(dezenas) > 0");
+                        });
+                });
+
             modelBuilder.Entity("BolaoVille.Data.JogoFilaEntidade", b =>
                 {
                     b.Property<long>("Id")

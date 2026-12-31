@@ -1,0 +1,125 @@
+@model BolaoVille.ViewModels.FavoritosViewModel
+@{
+    var loteria = Model.Loteria;
+    ViewData["Title"] = "Jogos favoritos";
+    ViewData["Subtitulo"] = "Jogos guardados para apostar de novo: ao gerar, marque \"Enviar jogos favoritos\" para eles irem junto.";
+    ViewData["Loteria"] = loteria;
+
+    var faixa = loteria.DezenaMaxima - loteria.DezenaMinima + 1;
+    string Exemplo(int inicio) => string.Join(" ", Enumerable.Range(0, loteria.DezenasPorAposta)
+        .Select(i => loteria.DezenaMinima + (inicio + i * (faixa / loteria.DezenasPorAposta)) % faixa)
+        .Order()
+        .Select(d => d.ToString("00")));
+    var dezenas = loteria.DezenasPorAposta == loteria.MaximoDezenasPorAposta
+        ? $"{loteria.DezenasPorAposta}"
+        : $"{loteria.DezenasPorAposta} a {loteria.MaximoDezenasPorAposta}";
+}
+
+<nav class="bb-lot-nav mb-4" aria-label="Loterias">
+    @foreach (var item in CatalogoLoterias.Todas)
+    {
+        var total = Model.Totais.GetValueOrDefault(item.Tipo);
+        <a class="bb-lot-chip @item.ClasseCss"
+           asp-action="Index" asp-route-loteria="@item.Tipo" aria-current="@(item.Tipo == loteria.Tipo ? "page" : null)">
+            <i class="bi @item.Icone" aria-hidden="true"></i> @item.Nome@(total > 0 ? $" ({total})" : null)
+        </a>
+    }
+</nav>
+
+<div class="row g-4">
+    <div class="col-xl-5">
+        <form asp-action="Adicionar" method="post" class="bb-card" data-bb-processar>
+            <div class="bb-card__header">
+                <h2 class="bb-card__titulo">
+                    <i class="bi bi-plus-circle" aria-hidden="true"></i>
+                    Cadastrar favoritos da @loteria.Nome
+                </h2>
+            </div>
+            <div class="bb-card__body">
+                <input type="hidden" name="loteria" value="@loteria.Tipo" />
+                <label asp-for="Jogos" class="form-label"></label>
+                <textarea asp-for="Jogos" name="jogos" class="bb-script" rows="8" spellcheck="false" required
+                          placeholder="@($"{Exemplo(0)}\n{Exemplo(3)}")"></textarea>
+                <span asp-validation-for="Jogos" class="text-danger small"></span>
+                <p class="bb-hint">
+                    @dezenas dezenas de @loteria.DezenaMinima.ToString("00") a @loteria.DezenaMaxima.ToString("00") por jogo,
+                    separadas por espaço ou vírgula.
+                </p>
+                <button type="submit" class="btn btn-primary mt-2">
+                    <i class="bi bi-star" aria-hidden="true"></i>
+                    Cadastrar
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-xl-7">
+        <section class="bb-card">
+            <div class="bb-card__header">
+                <h2 class="bb-card__titulo">
+                    <i class="bi bi-star" aria-hidden="true"></i>
+                    Favoritos da @loteria.Nome
+                    <span class="badge text-bg-secondary rounded-pill">@Model.Favoritos.Count</span>
+                </h2>
+                @if (Model.Favoritos.Count > 0)
+                {
+                    <a class="btn btn-sm btn-primary" asp-controller="Jogos" asp-action="Gerar"
+                       asp-route-TipoConcurso="@((int)loteria.Tipo)" asp-route-IncluirFavoritos="true">
+                        <i class="bi bi-play-fill" aria-hidden="true"></i>
+                        Gerar com os favoritos
+                    </a>
+                }
+            </div>
+            <div class="bb-card__body">
+                @if (Model.Favoritos.Count == 0)
+                {
+                    <partial name="_EstadoVazio" model="@(new EstadoVazioViewModel
+                        {
+                            Icone = "bi-star",
+                            Titulo = "Nenhum favorito ainda",
+                            Descricao = $"Cadastre os jogos da {loteria.Nome} que você costuma repetir."
+                        })" />
+                }
+                else
+                {
+                    <form id="form-excluir-favorito" asp-action="Excluir" method="post" data-bb-confirmar="Excluir este jogo dos favoritos?">
+                        <input type="hidden" name="loteria" value="@loteria.Tipo" />
+                        <ol class="list-unstyled bb-grade mb-0">
+                            @for (var i = 0; i < Model.Favoritos.Count; i++)
+                            {
+                                var favorito = Model.Favoritos[i];
+                                <li class="bb-jogo">
+                                    <span class="bb-jogo__indice">@((i + 1).ToString("000"))</span>
+                                    @foreach (var dezena in favorito.Dezenas)
+                                    {
+                                        <span class="bb-bola bb-bola--escolhida">@dezena.ToString("00")</span>
+                                    }
+                                    <span class="bb-jogo__situacao">
+                                        @if (favorito.Dezenas.Count > loteria.DezenasPorAposta)
+                                        {
+                                            <span class="small text-body-secondary">@favorito.Dezenas.Count dezenas</span>
+                                        }
+                                        <button type="submit" name="id" value="@favorito.Id" class="btn btn-sm btn-link text-danger p-1" title="Excluir dos favoritos">
+                                            <i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Excluir o jogo @(i + 1) dos favoritos</span>
+                                        </button>
+                                    </span>
+                                </li>
+                            }
+                        </ol>
+                    </form>
+                    @if (Model.Favoritos.Count > 1)
+                    {
+                        <form asp-action="ExcluirTodos" method="post" class="mt-3"
+                              data-bb-confirmar="Excluir os @Model.Favoritos.Count jogos favoritos da @loteria.Nome?">
+                            <input type="hidden" name="loteria" value="@loteria.Tipo" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                Excluir todos
+                            </button>
+                        </form>
+                    }
+                }
+            </div>
+        </section>
+    </div>
+</div>

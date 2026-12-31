@@ -153,6 +153,7 @@ builder.Services.AddScoped<IConcursoRepository, ConcursoRepository>();
 builder.Services.AddScoped<ICarteiraRepository, CarteiraRepository>();
 builder.Services.AddScoped<IParticipanteRepository, ParticipanteRepository>();
 builder.Services.AddScoped<IAceiteRegrasRepository, AceiteRegrasRepository>();
+builder.Services.AddScoped<IJogoFavoritoRepository, JogoFavoritoRepository>();
 // Registro de alterações: os repositórios gravam o IP de quem fez cada alteração.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IOrigemAlteracao, OrigemAlteracaoHttp>();

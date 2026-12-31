@@ -63,6 +63,31 @@
                     <span asp-validation-for="TimeManiaTimeInicio" class="text-danger small"></span>
                 </div>
             }
+
+            <div class="col-12">
+                <div class="form-check">
+                    <input type="checkbox" class="form-check-input" id="IncluirFavoritos" name="IncluirFavoritos" value="true"
+                           checked="@(Model.IncluirFavoritos && Model.TotalFavoritos > 0)" disabled="@(Model.TotalFavoritos == 0)"
+                           aria-describedby="dicaFavoritos" />
+                    <label class="form-check-label" for="IncluirFavoritos">
+                        <i class="bi bi-star" aria-hidden="true"></i>
+                        Enviar jogos favoritos@(Model.TotalFavoritos > 0 ? $" ({Model.TotalFavoritos})" : null)
+                    </label>
+                </div>
+                <p class="bb-hint" id="dicaFavoritos">
+                    @if (Model.TotalFavoritos == 0)
+                    {
+                        <text>Nenhum favorito da @CatalogoLoterias.NomeDe(Model.TipoConcurso) ainda.</text>
+                        <a asp-controller="Favoritos" asp-action="Index" asp-route-loteria="@Model.TipoConcurso">Cadastrar favoritos</a>
+                    }
+                    else
+                    {
+                        <text>Vão todos, como foram cadastrados, e contam em "Utilizar X jogos": só o que faltar para o total é gerado.
+                        Com 0, vão só os favoritos.</text>
+                        <a asp-controller="Favoritos" asp-action="Index" asp-route-loteria="@Model.TipoConcurso">Ver ou alterar</a>
+                    }
+                </p>
+            </div>
         </div>
 
         <input type="hidden" name="TipoConcurso" value="@((int)Model.TipoConcurso)" />

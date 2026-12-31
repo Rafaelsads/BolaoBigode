@@ -94,6 +94,7 @@ public sealed class PaginasTests : IDisposable
         new("/Participantes/Aceites", "Nenhum aceite ainda"),
     }
     .Concat(CatalogoLoterias.Todas.Select(l => new Pagina($"/Admin/Historico?loteria={l.Tipo}")))
+    .Concat(CatalogoLoterias.Todas.Select(l => new Pagina($"/Favoritos?loteria={l.Tipo}", $"Cadastrar favoritos da {l.Nome}")))
     .Concat(CatalogoLoterias.Todas
         .Select(l => new Pagina($"/Jogos/Gerar?TipoConcurso={(int)l.Tipo}")));
 
@@ -920,6 +921,75 @@ public sealed class PaginasTests : IDisposable
         Assert.Contains("1 aceite", aceites);
         Assert.Contains("Ana Exemplo", aceites);
         Assert.Contains("Versão atual", Texto(await cliente.GetStringAsync("/Participantes")));
+    }
+
+    [Fact]
+    public async Task Favoritos_sao_cadastrados_enviados_com_os_gerados_e_excluidos()
+    {
+        using var cliente = NovoCliente();
+        await Entrar(cliente);
+        Assert.Contains("Nenhum favorito da Mega-Sena ainda", await cliente.GetStringAsync("/Jogos/Gerar?TipoConcurso=0"));
+
+        using (await Enviar(cliente, "/Favoritos/Adicionar", new() { new("loteria", "MegaSena"), new("jogos", "01 04 22 34 47 51\n03 05 12 18 25 38\n51 47 34 22 04 01") }))
+        {
+        }
+
+        var lista = Texto(await cliente.GetStringAsync("/Favoritos"));
+        Assert.Contains("2 jogos cadastrados nos favoritos da Mega-Sena. 1 jogo repetido foi ignorado.", lista);
+        Assert.Contains("Mega-Sena (2)", lista);
+
+        // A opção é de quem gera: sem marcar, os favoritos não vão; marcada, contam no total.
+        Assert.DoesNotContain("bb-selo--favorito", await cliente.GetStringAsync("/Jogos/Gerar?TipoConcurso=0&TotalJogosEnviar=5&Processar=true"));
+        var gerados = Texto(await cliente.GetStringAsync("/Jogos/Gerar?TipoConcurso=0&TotalJogosEnviar=5&Processar=true&IncluirFavoritos=true"));
+        Assert.Contains("<strong>5</strong> jogo(s): 2 favoritos e 3 gerados", gerados);
+        Assert.Contains("let arrayNumeros = &quot;1,4,22,34,47,51|3,5,12,18,25,38|", gerados);
+
+        // Só os favoritos, enviados à fila do concurso.
+        var pagina = await cliente.GetStringAsync("/Jogos/Gerar?TipoConcurso=0&TotalJogosEnviar=0&Processar=true&IncluirFavoritos=true");
+        var jogos = Regex.Match(pagina, "<textarea name=\"jogos\"[^>]*>([^<]*)</textarea>");
+        Assert.True(jogos.Success);
+        using (await Enviar(cliente, "/Jogos/EnviarAoConcurso", new() { new("concursoId", Aberto), new("tipoConcurso", "MegaSena"), new("jogos", WebUtility.HtmlDecode(jogos.Groups[1].Value)) }))
+        {
+        }
+
+        Assert.Equal(new[] { "1,4,22,34,47,51", "3,5,12,18,25,38" }, Concursos(r => r.Obter(Aberto)).Fila.Skip(2).Select(f => f.Dezenas));
+
+        using (var db = _banco.CriarContexto())
+        {
+            var id = db.JogosFavoritos.OrderBy(f => f.Id).First().Id;
+            using var excluir = await Enviar(cliente, "/Favoritos/Excluir", new() { new("loteria", "MegaSena"), new("id", $"{id}") });
+        }
+
+        Assert.Contains("Jogo 01 04 22 34 47 51 excluído dos favoritos.", await cliente.GetStringAsync("/Favoritos"));
+        using (await Enviar(cliente, "/Favoritos/ExcluirTodos", new() { new("loteria", "MegaSena") }))
+        {
+        }
+
+        Assert.Contains("Nenhum favorito ainda", await cliente.GetStringAsync("/Favoritos"));
+    }
+
+    [Fact]
+    public async Task Favorito_invalido_volta_ao_campo_com_o_que_foi_digitado()
+    {
+        using var cliente = NovoCliente();
+        await Entrar(cliente);
+        var token = TokenAntiforgery.Match(await cliente.GetStringAsync("/Favoritos?loteria=Quina"));
+
+        using var resposta = await cliente.PostAsync("/Favoritos/Adicionar", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["loteria"] = "Quina",
+            ["jogos"] = "1 2 3 4 5\n7 8 99 10 11",
+            ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token.Groups[1].Value)
+        }));
+
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        var html = await resposta.Content.ReadAsStringAsync();
+        Assert.Contains("O jogo 2 tem dezenas fora do intervalo da Quina", html);
+        Assert.Contains("7 8 99 10 11</textarea>", html);
+        Assert.Contains("Nenhum favorito ainda", html);
+
+        using var invalida = await cliente.GetAsync("/Favoritos?loteria=NaoExiste");
+        Assert.Equal(HttpStatusCode.NotFound, invalida.StatusCode);
     }
 
     private static async Task<HttpResponseMessage> AceitarRegras(HttpClient cliente, string nome, bool maiorDeIdade)

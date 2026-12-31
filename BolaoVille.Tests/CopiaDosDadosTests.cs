@@ -80,13 +80,18 @@ public class CopiaDosDadosTests
         Concursos(r => { r.DefinirPremiosFaixa(Natal, new Dictionary<int, decimal> { [2] = 4.5m }); return 0; });
         Carteiras(r => r.LancarPremios(Natal, new Dictionary<string, decimal> { ["Ana Exemplo"] = 2.55m }, null));
 
+        using (var db = _banco.CriarContexto())
+        {
+            new JogoFavoritoRepository(db).Adicionar(TipoConcurso.Quina, new[] { "5,4,3,2,1" });
+        }
+
         using var zip = Copia();
         var pdfNaCopia = $"comprovantes/{Natal}/{arquivo}";
 
         Assert.Equal(
             new[]
             {
-                "LEIA-ME.txt", "concursos.csv", "participantes.csv", "apostas.csv", "pix.csv", "jogos.csv", "fila.csv",
+                "LEIA-ME.txt", "concursos.csv", "participantes.csv", "apostas.csv", "pix.csv", "jogos.csv", "fila.csv", "jogos-favoritos.csv",
                 "premios-por-faixa.csv", "carteira.csv", "alteracoes.csv", "aceites-das-regras.csv", "comprovantes.csv", pdfNaCopia
             },
             zip.Entries.Select(e => e.FullName));
@@ -101,6 +106,7 @@ public class CopiaDosDadosTests
         Assert.Contains(Linhas(zip, "participantes.csv"), l => l.Contains(";\"'=SOMA(1;2)\";Não;", StringComparison.Ordinal));
         Assert.Contains(Linhas(zip, "pix.csv"), l => l.StartsWith(";27/11/2026 13:01:00;270001;CRED PIX CHAVE;Ana Exemplo;Ana Exemplo;20,00;", StringComparison.Ordinal));
         Assert.Contains($"quina-de-natal;1;5,12,30,40,50;{pdfNaCopia}", Linhas(zip, "jogos.csv"));
+        Assert.Contains(Linhas(zip, "jogos-favoritos.csv"), l => l.StartsWith("Quina;1,2,3,4,5;", StringComparison.Ordinal));
         Assert.Contains("quina-de-natal;2;4,50", Linhas(zip, "premios-por-faixa.csv"));
         Assert.Contains(Linhas(zip, "carteira.csv"), l => l.Contains(";Ana Exemplo;", StringComparison.Ordinal)
             && l.Contains(";Prêmio de concurso;", StringComparison.Ordinal) && l.Contains(";quina-de-natal;2,55;", StringComparison.Ordinal));
@@ -116,7 +122,7 @@ public class CopiaDosDadosTests
     {
         using var zip = Copia();
 
-        Assert.Equal(12, zip.Entries.Count);
+        Assert.Equal(13, zip.Entries.Count);
         Assert.Equal(new[] { "Id;Nome;Versão;Aceito em;Declarou 18 anos ou mais" }, Linhas(zip, "aceites-das-regras.csv"));
         Assert.Equal(new[] { "Id;Nome;Administrador (isento do limite);Cadastrado em" }, Linhas(zip, "participantes.csv"));
     }

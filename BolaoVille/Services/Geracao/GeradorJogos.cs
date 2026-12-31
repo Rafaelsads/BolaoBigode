@@ -56,7 +56,9 @@ namespace BolaoVille.Services.Geracao
             var jogo = CriarConfiguracao(parametros);
             jogo.NumerosIgnorarJogo = ListaNumeros.Ler(parametros.NumerosIgnorarJogoView);
             jogo.NumerosUsarNoJogo = ListaNumeros.Ler(parametros.NumerosUsarNoJogoView);
-            jogo.TotalJogosEnviar = parametros.TotalJogosEnviar ?? 0;
+            // Os favoritos vão todos e contam no total pedido: só o que falta é gerado.
+            var total = Math.Max(parametros.TotalJogosEnviar ?? 0, jogo.JogosFavoritos.Count);
+            jogo.TotalJogosEnviar = total - jogo.JogosFavoritos.Count;
             jogo.ConsiderarDe = Math.Max(0, parametros.ConsiderarDe ?? 0);
             jogo.ConsiderarAte = parametros.ConsiderarAte ?? 100;
 
@@ -85,6 +87,9 @@ namespace BolaoVille.Services.Geracao
             {
                 GerarJogos(historicoSorteios);
             }
+
+            jogo.JogosDaSorte.InsertRange(0, jogo.JogosFavoritos);
+            jogo.TotalJogosEnviar = total;
 
             return jogo;
         }
@@ -151,7 +156,11 @@ namespace BolaoVille.Services.Geracao
                 return;
             }
 
-            var gerador = new GeradorPorPerfil(_jogo, historicoSorteios, _historico.ObterCombinacoesHistoricas(), _random);
+            // Um favorito já vai na lista: não pode ser gerado de novo.
+            var favoritos = _jogo.JogosFavoritos.Select(j => CombinacaoHelper.ObterChave(ListaNumeros.Ler(j)));
+            var bloqueadas = _historico.ObterCombinacoesHistoricas().Concat(favoritos);
+
+            var gerador = new GeradorPorPerfil(_jogo, historicoSorteios, bloqueadas, _random);
             _jogo.JogosDaSorte = gerador.Gerar();
         }
 
@@ -171,7 +180,8 @@ namespace BolaoVille.Services.Geracao
 
             ValidarGeracaoPossivel(historicoSorteios);
 
-            var jogosAceitos = new List<List<int>>();
+            // Os gerados também não podem ser parecidos demais com os favoritos.
+            var jogosAceitos = _jogo.JogosFavoritos.Select(ListaNumeros.Ler).ToList();
             var tentativasSemNovoJogo = 0;
 
             while (_jogo.JogosDaSorte.Count < _jogo.TotalJogosEnviar &&

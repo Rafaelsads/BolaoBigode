@@ -16,7 +16,7 @@ namespace BolaoVille.Data
     /// <summary>
     /// Cópia dos dados do bolão para o administrador guardar onde quiser: um ZIP
     /// com um CSV por tabela (concursos, participantes, apostas, PIX, jogos, fila,
-    /// prêmios por faixa, carteira, registro de alterações e comprovantes) e os
+    /// jogos favoritos, prêmios por faixa, carteira, registro de alterações e comprovantes) e os
     /// PDFs dos comprovantes. É uma cópia para consulta: para restaurar o banco,
     /// vale o backup da hospedagem.
     /// </summary>
@@ -63,6 +63,7 @@ namespace BolaoVille.Data
             Pix(zip);
             Jogos(zip);
             Fila(zip);
+            Favoritos(zip);
             PremiosPorFaixa(zip);
             Carteira(zip);
             Alteracoes(zip);
@@ -90,6 +91,7 @@ namespace BolaoVille.Data
                 - pix.csv: os PIX importados do extrato do banco (entram na carteira; só os antigos têm concurso).
                 - jogos.csv: os jogos lidos dos comprovantes.
                 - fila.csv: os jogos enviados para a fila de pagamento na Caixa.
+                - jogos-favoritos.csv: os jogos favoritos de cada modalidade.
                 - premios-por-faixa.csv: o valor do prêmio de cada faixa, informado depois do sorteio.
                 - carteira.csv: as entradas e saídas das carteiras dos participantes.
                 - alteracoes.csv: o registro de alterações (o que mudou, quando e o IP de quem alterou).
@@ -172,6 +174,14 @@ namespace BolaoVille.Data
                     .Select(f => new { f.Concurso.Slug, f.Ordem, f.Dezenas, Pago = f.JogoId != null, f.CriadoEm })
                     .AsEnumerable()
                     .Select(f => new[] { Texto(f.Slug), Inteiro(f.Ordem), Dezenas(f.Dezenas), SimNao(f.Pago), Momento(f.CriadoEm) }));
+
+        private void Favoritos(ZipArchive zip) =>
+            GravarCsv(zip, "jogos-favoritos.csv",
+                new[] { "Modalidade", "Dezenas", "Cadastrado em" },
+                _db.JogosFavoritos.AsNoTracking()
+                    .OrderBy(f => f.Loteria).ThenBy(f => f.Id)
+                    .AsEnumerable()
+                    .Select(f => new[] { Texto(Modalidade(f.Loteria)), Dezenas(f.Dezenas), Momento(f.CriadoEm) }));
 
         private void PremiosPorFaixa(ZipArchive zip) =>
             GravarCsv(zip, "premios-por-faixa.csv",

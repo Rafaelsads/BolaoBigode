@@ -299,6 +299,10 @@
                                     <p class="bb-hint mb-0">
                                         O script inclui só os @jogosNaoPagos.Count jogo(s) não pago(s): cole no console do navegador
                                         na página de apostas da @(CatalogoLoterias.ObterOuNulo(atual.Loteria)?.Nome ?? "loteria") no site da Caixa.
+                                        @if (ScriptCaixa.QuantidadesDiferentes(jogosNaoPagos))
+                                        {
+                                            <strong>Os jogos têm quantidades de dezenas diferentes, e o script não muda a quantidade escolhida no site: confira o carrinho antes de pagar.</strong>
+                                        }
                                     </p>
                                 }
                                 <p class="bb-hint">

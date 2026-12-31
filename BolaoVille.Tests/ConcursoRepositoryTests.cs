@@ -59,7 +59,7 @@ public sealed class PostgresFixture : IDisposable
     public void Limpar()
     {
         using var db = CriarContexto();
-        db.Database.ExecuteSqlRaw("TRUNCATE concursos, participantes, sorteios, alteracoes, aceites_regras RESTART IDENTITY CASCADE");
+        db.Database.ExecuteSqlRaw("TRUNCATE concursos, participantes, sorteios, alteracoes, aceites_regras, jogos_favoritos RESTART IDENTITY CASCADE");
     }
 }
 

@@ -1,5 +1,6 @@
 using BolaoVille.Domain.Jogos;
 using BolaoVille.Domain.Loterias;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System.ComponentModel.DataAnnotations;
 
 namespace BolaoVille.ViewModels
@@ -41,6 +42,13 @@ namespace BolaoVille.ViewModels
 
         /// <summary>Apenas a Timemania usa a posição do time do coração.</summary>
         public bool ExigeTimeDoCoracao => TipoConcurso == TipoConcurso.TimeMania;
+
+        /// <summary>Envia os jogos favoritos da modalidade junto com os gerados.</summary>
+        public bool IncluirFavoritos { get; set; }
+
+        /// <summary>Quantos favoritos a modalidade tem (para a opção na tela).</summary>
+        [BindNever]
+        public int TotalFavoritos { get; set; }
 
         /// <summary>
         /// Enviado pelo botão "Processar números". Ao abrir a tela pelo menu o

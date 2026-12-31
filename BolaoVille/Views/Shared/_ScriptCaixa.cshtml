@@ -26,6 +26,13 @@ else
             </span>
         </div>
         <div class="bb-card__body">
+            @if (ScriptCaixa.QuantidadesDiferentes(Model.JogosDaSorteExibir))
+            {
+                <div class="alert alert-warning small" role="note">
+                    Os jogos têm quantidades de dezenas diferentes, e o script não muda a quantidade escolhida no site da Caixa:
+                    confira o carrinho antes de pagar.
+                </div>
+            }
             <div class="bb-script-host">
                 <textarea id="scriptCaixa" class="bb-script" rows="25" spellcheck="false"
                           aria-label="Script de inclusão automática dos jogos">@ScriptCaixa.Montar(Model.JogosDaSorteExibir, Model.TimeManiaTimeInicio, Model.DiaDeSorteInicio)</textarea>

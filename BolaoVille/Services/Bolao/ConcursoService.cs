@@ -94,6 +94,32 @@ namespace BolaoVille.Services.Bolao
         }
 
         /// <summary>
+        /// Lê os jogos favoritos digitados: as regras de <see cref="LerJogos"/> e o
+        /// máximo de dezenas da aposta. Sem o máximo, vários jogos colados na mesma
+        /// linha virariam um jogo só, com dezenas demais.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">Jogo fora das regras da loteria (mensagem para o usuário).</exception>
+        public static List<string> LerFavoritos(TipoConcurso tipo, string texto)
+        {
+            var loteria = CatalogoLoterias.Obter(tipo);
+            var jogos = LerJogos(tipo, texto);
+
+            for (var i = 0; i < jogos.Count; i++)
+            {
+                var dezenas = ListaNumeros.Ler(jogos[i]).Count;
+
+                if (dezenas > loteria.MaximoDezenasPorAposta)
+                {
+                    throw new InvalidOperationException(
+                        $"O jogo {i + 1} tem {dezenas} dezenas; a {loteria.Nome} aceita no máximo {loteria.MaximoDezenasPorAposta}. " +
+                        "Digite um jogo por linha.");
+                }
+            }
+
+            return jogos;
+        }
+
+        /// <summary>
         /// Lê o resultado oficial de um sorteio para o histórico: exatamente a
         /// quantidade de dezenas sorteadas, no intervalo da loteria e sem
         /// repetição.
